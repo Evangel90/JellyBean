@@ -1,201 +1,268 @@
 'use client';
-// GENERATED from design/ChildGoals.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
+// The child's goals: how far each family goal has got, what this child added, and adding more from
+// their own jar. Saving is the thing to celebrate here.
 import Link from 'next/link';
-import { Fragment } from 'react';
-import { DCLogic, useDC } from '@/lib/dc';
-import { BeanMark } from '@/components/art/Bean';
+import { useEffect, useState } from 'react';
+import { Bean } from '@/components/art/Bean';
+import { BeanFace } from '@/components/BeanFace';
+import { Banner } from '@/components/Bits';
+import { ChildShell, kidHref } from '@/components/ChildShell';
+import { GoalPicture } from '@/components/goals/GoalPicture';
+import { goalAction, percent, remaining } from '@/components/goals/api';
+import '@/components/goals/goals.css';
+import { ccd, useApi } from '@/lib/live';
 
-class Logic extends DCLogic {
-  renderVals() {
-    const s = this.state || {};
-    const done = s.done != null ? s.done : !!this.props.celebrate;
-    const pick = s.pick ?? 1;
-    const vals = [0.5, 1, 2];
-    const saved = done ? 40 : 14;
-    const amts = vals.map((v, i) => ({ label: v.toFixed(2), on: i === pick ? 'true' : 'false', pick: () => this.setState({ pick: i }), bg: i === pick ? 'var(--brand-soft)' : 'var(--surface)', fg: i === pick ? 'var(--brand-ink)' : 'var(--text)', border: i === pick ? 'var(--brand)' : 'var(--border-strong)' }));
-    const cur = 'goals';
-    const nav = [['home','Home','i-home','/kid'],['chat','Bean','i-chat','/kid/chat'],['shop','Shop','i-store','/kid/shop'],['goals','Goals','i-target','/kid/goals'],['me','My jar','i-clock','/kid/activity']].map(([id, label, icon, href]) => ({ label, icon, href, cur: id === cur ? 'page' : 'false', fg: id === cur ? 'var(--brand-ink)' : 'var(--text-2)', bg: id === cur ? 'var(--brand-soft)' : 'transparent' }));
-    return {
-      theme: this.props.theme ?? 'light', done, amts, nav,
-      pct: Math.round(saved / 40 * 100), pctW: Math.round(saved / 40 * 100) + '%',
-      saved: saved + ' of 40', left: String(40 - saved),
-      after: (4.5 - vals[pick]).toFixed(2), pickLabel: vals[pick].toFixed(2),
-      add: () => this.setState({ done: true }), reset: () => this.setState({ done: false })
-    };
+// Amounts a child can pick, in microCCD. Only the ones their jar and the goal allow are shown.
+const PRESETS = [250_000n, 500_000n, 1_000_000n, 2_000_000n, 5_000_000n];
+const CONFETTI = [
+  ['6%', '26px', 'var(--bean-grape)', '-30deg', '0ms'], ['19%', '58px', 'var(--bean-tangerine)', '20deg', '90ms'],
+  ['33%', '18px', 'var(--bean-cherry)', '40deg', '160ms'], ['48%', '50px', 'var(--bean-honey)', '-15deg', '40ms'],
+  ['62%', '22px', 'var(--bean-sky)', '30deg', '210ms'], ['76%', '60px', 'var(--bean-mint)', '-40deg', '120ms'],
+  ['89%', '28px', 'var(--bean-grape)', '25deg', '260ms'],
+];
+
+/** Amounts for children: "0.50", but "2" instead of "2.00". */
+const kid = (micro) => ccd(micro).replace(/\.00$/, '');
+
+function words(err) {
+  if (err.unsure) return 'I’m not sure if it went in. Please ask your grown-up to check before you try again.';
+  switch (err.code) {
+    case 'not_enough_balance': return 'Your jar does not have enough for that right now. Nothing was taken.';
+    case 'agent_paused': return 'Adding is paused right now. Please ask your grown-up. Nothing was taken.';
+    case 'agent_revoked': case 'agent_cannot_add': return 'You can’t add to this goal. Please ask your grown-up. Nothing was taken.';
+    case 'above_amount_needed': return 'The goal needs less than that now. Pick a smaller amount. Nothing was taken.';
+    case 'goal_not_open': return 'This goal is already full. Nothing was taken.';
+    default: return 'That did not work. Nothing was taken from your jar. You can try again later.';
   }
 }
 
-export default function ChildGoals(props) {
-  const v = useDC(Logic, props);
+function Confetti() {
   return (
-    <>
-      <div className="jb child" data-theme={v.theme} style={{ width: "100%", display: "flex", flexDirection: "column" }}>
-        <header style={{ display: "flex", alignItems: "center", gap: "12px", padding: "16px clamp(16px, 3vw, 32px)", flexWrap: "wrap" }}>
-          <h1 className="t-h2" style={{ marginRight: "auto" }}>
-            Goals
-          </h1>
-          <span className="row" style={{ gap: "8px" }}>
-            <span className="t-sm t-3">
-              My jar
-            </span>
-            <span className="amt" style={{ fontSize: "22px" }}>
-              4.50
-              <span className="cur">
-                CCD
-              </span>
-            </span>
-            <span className="testnet">
-              Testnet
-            </span>
-          </span>
-        </header>
-        <main style={{ flex: "1", padding: "0 clamp(16px, 3vw, 32px) 32px", display: "flex", flexWrap: "wrap", gap: "24px", alignItems: "flex-start" }}>
-          {v.done ? (
-            <>
-              <section className="card col" style={{ flex: "1 1 100%", alignItems: "center", textAlign: "center", gap: "16px", padding: "40px 24px", borderRadius: "var(--r-xl)", background: "var(--pos-soft)", borderColor: "transparent", position: "relative", overflow: "hidden" }}>
-                <svg viewBox="0 0 600 120" style={{ position: "absolute", inset: "0 0 auto 0", width: "100%", height: "120px" }} aria-hidden="true">
-                  <ellipse cx="60" cy="30" rx="10" ry="6" fill="#7B5CF0" transform="rotate(-30 60 30)"></ellipse>
-                  <ellipse cx="140" cy="70" rx="10" ry="6" fill="#F08A4B" transform="rotate(20 140 70)"></ellipse>
-                  <ellipse cx="230" cy="24" rx="10" ry="6" fill="#E5566F" transform="rotate(40 230 24)"></ellipse>
-                  <ellipse cx="380" cy="40" rx="10" ry="6" fill="#F2B84B" transform="rotate(-15 380 40)"></ellipse>
-                  <ellipse cx="470" cy="80" rx="10" ry="6" fill="#4CA7E8" transform="rotate(30 470 80)"></ellipse>
-                  <ellipse cx="545" cy="28" rx="10" ry="6" fill="#3DBE8B" transform="rotate(-40 545 28)"></ellipse>
-                </svg>
-                <span className="avatar xl av-grape">
-                  <BeanMark />
-                </span>
-                <h2 className="t-h1">
-                  You did it, together!
-                </h2>
-                <p style={{ fontSize: "20px", maxWidth: "520px" }}>
-                  The family saved 40 for the zoo trip. Robin will plan the day.
-                </p>
-                <span className="pill pill-active" style={{ height: "36px", fontSize: "16px" }}>
-                  <span className="ic i-target" aria-hidden="true"></span>
-                  Goal reached · 40 of 40
-                </span>
-                <button className="btn btn-secondary" onClick={v.reset}>
-                  Back to goals
-                </button>
-              </section>
-            </>
-          ) : null}
-          <section className="card col" style={{ flex: "999 1 460px", minWidth: "0", gap: "18px", borderWidth: "2px", borderRadius: "var(--r-xl)", padding: "28px" }}>
-            <div className="row" style={{ gap: "16px" }}>
-              <span style={{ width: "96px", height: "96px", borderRadius: "24px", background: "#DCF2E6", display: "grid", placeItems: "center", flex: "none" }}>
-                <svg viewBox="0 0 160 120" width="80" aria-hidden="true">
-                  <circle cx="122" cy="30" r="14" fill="#F2B84B"></circle>
-                  <path d="M0 104 Q40 70 80 96 T160 90 V120 H0z" fill="#3DBE8B"></path>
-                  <ellipse cx="96" cy="82" rx="22" ry="14" fill="#7B5CF0"></ellipse>
-                  <circle cx="116" cy="72" r="9" fill="#7B5CF0"></circle>
-                </svg>
-              </span>
-              <div className="col" style={{ gap: "4px" }}>
-                <span className="t-sm t-3">
-                  Family goal
-                </span>
-                <h2 className="t-h3">
-                  Trip to the zoo
-                </h2>
-              </div>
-            </div>
-            <div className="col" style={{ gap: "8px" }}>
-              <div className="progress" role="progressbar" aria-label="Zoo goal" aria-valuenow={v.pct} aria-valuemin="0" aria-valuemax="100">
-                <span style={{ width: v.pctW }}></span>
-              </div>
-              <div className="row between" style={{ fontSize: "18px" }}>
-                <strong>
-                  {v.saved}
-                  {" saved"}
-                </strong>
-                <span className="t-2">
-                  {v.left}
-                  {" to go"}
-                </span>
-              </div>
-            </div>
-            <div className="row wrap" style={{ gap: "10px" }}>
-              <span className="row" style={{ gap: "6px", fontSize: "15px" }}>
-                <span className="avatar sm av-tangerine">
-                  <BeanMark />
-                </span>
-                You 4
-              </span>
-              <span className="row" style={{ gap: "6px", fontSize: "15px" }}>
-                <span className="avatar sm av-sky">
-                  <BeanMark />
-                </span>
-                Leo 2
-              </span>
-              <span className="row" style={{ gap: "6px", fontSize: "15px" }}>
-                <span className="avatar sm" style={{ "--av-bg": "var(--surface-3)", color: "var(--text)", fontWeight: "700", fontSize: "13px" }}>
-                  R
-                </span>
-                Robin 8
-              </span>
-            </div>
-            <hr className="divider" />
-            <h3 className="t-h4" style={{ fontSize: "20px" }}>
-              Add from my jar
-            </h3>
-            <div className="row wrap" style={{ gap: "10px" }} role="group" aria-label="How much to add">
-              {(v.amts ?? []).map((a, i0) => (
-                <Fragment key={i0}>
-                  <button type="button" className="btn" aria-pressed={a.on} onClick={a.pick} style={{ minWidth: "96px", background: a.bg, color: a.fg, border: `2px solid ${a.border}` }}>
-                    {"+ "}
-                    {a.label}
-                  </button>
-                </Fragment>
-              ))}
-            </div>
-            <p className="t-2" style={{ fontSize: "16px" }}>
-              {"Your jar will have "}
-              <strong>
-                {v.after}
-              </strong>
-              {" left. Money in a goal stays there until the family uses it."}
-            </p>
-            <button className="btn btn-primary" onClick={v.add} style={{ alignSelf: "flex-start", minWidth: "220px" }}>
-              <span className="ic i-target" aria-hidden="true"></span>
-              {"Add "}
-              {v.pickLabel}
-              {" to the zoo"}
-            </button>
-          </section>
-          <section className="card col" style={{ flex: "1 1 300px", gap: "14px", borderWidth: "2px", borderRadius: "var(--r-xl)" }}>
-            <span className="t-sm t-3">
-              My own goal
-            </span>
-            <div className="row" style={{ gap: "12px" }}>
-              <span style={{ width: "56px", height: "56px", borderRadius: "16px", background: "#FFE7D7", display: "grid", placeItems: "center" }}>
-                <span className="ic i-gift lg" aria-hidden="true" style={{ color: "#9E4116" }}></span>
-              </span>
-              <h2 className="t-h4" style={{ fontSize: "20px" }}>
-                Game console
-              </h2>
-            </div>
-            <div className="progress" role="progressbar" aria-label="Game console goal" aria-valuenow="4" aria-valuemin="0" aria-valuemax="100">
-              <span style={{ width: "4%" }}></span>
-            </div>
-            <span className="t-2" style={{ fontSize: "16px" }}>
-              2 of 50 · a long one, and that’s okay
-            </span>
-            <button className="btn btn-secondary btn-sm" style={{ alignSelf: "flex-start" }}>
-              Add
-            </button>
-          </section>
-        </main>
-        <nav aria-label="Main" style={{ position: "sticky", bottom: "0", display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: "6px", padding: "10px 16px 14px", background: "var(--surface)", borderTop: "2px solid var(--border)" }}>
-          {(v.nav ?? []).map((t, i0) => (
-            <Fragment key={i0}>
-              <Link href={t.href} aria-current={t.cur} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "4px", minHeight: "60px", borderRadius: "18px", textDecoration: "none", fontWeight: "600", fontSize: "14px", color: t.fg, background: t.bg }}>
-                <span className={`ic ${t.icon} lg`} aria-hidden="true"></span>
-                {t.label}
-              </Link>
-            </Fragment>
-          ))}
-        </nav>
+    <span className="goal-confetti" aria-hidden="true">
+      {CONFETTI.map(([x, y, c, r, d]) => <i key={x} style={{ '--x': x, '--y': y, '--c': c, '--r': r, '--d': d }}></i>)}
+    </span>
+  );
+}
+
+function Chips({ goal, tokenId }) {
+  const rows = goal.contributions ?? [];
+  const mine = BigInt(goal.mineMicroCcd ?? '0');
+  const others = rows.filter((row) => row.member !== tokenId);
+  if (goal.historyUnavailable) return <p className="t-sm t-2">I can’t see who added what right now. The total is still right.</p>;
+  return (
+    <div className="row wrap" style={{ gap: 8 }}>
+      <span className="goal-chip me">
+        <span className="who"><span className="ic i-check sm" aria-hidden="true"></span></span>
+        {mine > 0n ? `You added ${kid(mine)}` : 'You have not added yet'}
+      </span>
+      {others.map((row) => (
+        <span key={row.member} className="goal-chip">
+          {row.member === '0' ? (
+            <span className="who"><span className="ic i-users sm" aria-hidden="true"></span></span>
+          ) : (
+            <BeanFace className={`sm av-${row.avatar ?? 'grape'}`} style={{ width: 28, height: 28 }} />
+          )}
+          {row.member === '0' ? 'Grown-ups' : row.name} {kid(row.amountMicroCcd)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function GoalCard({ goal, tokenId, agent, jar, busy, onAdd }) {
+  const [pick, setPick] = useState(null);
+  const pct = percent(goal);
+  const left = remaining(goal);
+  const reached = goal.status === 'reached';
+  const sending = busy === goal.id;
+  const paused = agent && agent.status !== 'active';
+
+  const most = jar == null ? 0n : left < jar ? left : jar;
+  const options = PRESETS.filter((amount) => amount <= most);
+  // The exact rest, when the jar can cover it: one tap finishes the goal.
+  if (jar != null && left > 0n && left <= jar && !options.includes(left)) options.push(left);
+  const shown = options.slice(-4);
+  const chosen = pick != null && shown.includes(pick) ? pick : null;
+
+  return (
+    <article className={`card col ${reached ? 'goal-cheer' : ''}`} style={{ gap: 18, borderWidth: 2, borderRadius: 'var(--r-xl)', padding: 'clamp(18px, 4vw, 28px)' }}>
+      {reached ? <Confetti /> : null}
+      <div className="row" style={{ gap: 16, marginTop: reached ? 64 : 0 }}>
+        <GoalPicture picture={goal.picture} size={76} />
+        <div className="col" style={{ gap: 2, minWidth: 0 }}>
+          <span className="t-sm t-3">Family goal</span>
+          <h2 className="t-h3" style={{ overflowWrap: 'anywhere' }}>{goal.name}</h2>
+        </div>
       </div>
-    </>
+
+      {reached ? (
+        <div className="col goal-pop" style={{ gap: 6 }}>
+          <strong className="t-h2">You did it, together!</strong>
+          <p style={{ fontSize: 20 }}>The family saved {kid(goal.savedMicroCcd)} for {goal.name}.</p>
+        </div>
+      ) : null}
+
+      <div className="col" style={{ gap: 8 }}>
+        <div className="progress goal-bar big" role="progressbar" aria-label={`${goal.name}: ${pct} percent saved`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+          <span style={{ width: `${pct}%` }}></span>
+        </div>
+        <div className="row between wrap" style={{ gap: 6, fontSize: 18 }}>
+          <strong>{kid(goal.savedMicroCcd)} of {kid(goal.targetMicroCcd)} saved</strong>
+          <span className="t-2">{reached ? 'Goal reached' : `${kid(left)} to go`}</span>
+        </div>
+      </div>
+
+      <Chips goal={goal} tokenId={tokenId} />
+
+      {reached ? (
+        <p className="t-2" style={{ fontSize: 16 }}>Your grown-up will use the money for the goal. Saving a bit at a time really works.</p>
+      ) : (
+        <>
+          <hr className="divider" />
+          <h3 className="t-h4" style={{ fontSize: 20 }}>Add from my jar</h3>
+          {paused ? (
+            <p className="t-2" style={{ fontSize: 16 }}>Adding is paused right now. Your grown-up can turn it back on.</p>
+          ) : jar == null ? (
+            <p className="t-2" style={{ fontSize: 16 }}>I’m looking in your jar…</p>
+          ) : !shown.length ? (
+            <p className="t-2" style={{ fontSize: 16 }}>
+              Your jar has {kid(jar)}. That is not enough to add right now. You can earn more with a lesson.
+            </p>
+          ) : (
+            <>
+              <div className="goal-amounts" role="group" aria-label="How much to add">
+                {shown.map((amount) => (
+                  <button key={amount.toString()} type="button" className="btn btn-secondary" aria-pressed={chosen === amount} disabled={Boolean(busy)} onClick={() => setPick(amount)}>
+                    + {kid(amount)}
+                  </button>
+                ))}
+              </div>
+              <p className="t-2" style={{ fontSize: 16 }} aria-live="polite">
+                {chosen != null ? <>Your jar will have <strong>{kid(jar - chosen)}</strong> left. </> : 'Pick how much to add. '}
+                Money in a goal stays there until the family uses it.
+              </p>
+              <button type="button" className="btn btn-primary" style={{ alignSelf: 'flex-start', maxWidth: '100%', whiteSpace: 'normal', paddingBlock: 12, lineHeight: 1.25 }} disabled={chosen == null || Boolean(busy)} onClick={() => onAdd(goal, chosen)}>
+                <span className="ic i-target" aria-hidden="true"></span>
+                {sending ? 'Adding…' : chosen != null ? `Add ${kid(chosen)} to the goal` : 'Add to the goal'}
+              </button>
+              {sending ? <p className="t-2" role="status" style={{ fontSize: 16 }}>I’m putting it in the goal. This takes about half a minute.</p> : null}
+            </>
+          )}
+        </>
+      )}
+    </article>
+  );
+}
+
+export default function ChildGoals({ tokenId = '1628' }) {
+  const agentApi = useApi(`/agents/${tokenId}`);
+  const goalsApi = useApi(`/goals?agent=${tokenId}`);
+  const [busy, setBusy] = useState(null); // id of the goal being added to
+  const [jarAfter, setJarAfter] = useState(null); // the jar after adding on this screen, until the server catches up
+  const [note, setNote] = useState(null); // { kind: 'pos' | 'warn', text }
+
+  const agent = agentApi.data;
+  const goals = goalsApi.data?.goals ?? [];
+  const active = goals.filter((g) => g.status === 'open' || g.status === 'reached');
+  const finished = goals.filter((g) => g.status === 'paid' || g.status === 'cancelled');
+  const jarText = jarAfter ?? agent?.balanceMicroCcd ?? null;
+  const jar = jarText != null ? BigInt(jarText) : null;
+  const reloadGoals = goalsApi.reload;
+
+  // Someone else in the family may add at any time.
+  useEffect(() => {
+    if (busy) return undefined;
+    const timer = setInterval(() => document.visibilityState === 'visible' && reloadGoals(), 20_000);
+    return () => clearInterval(timer);
+  }, [busy, reloadGoals]);
+
+  const add = async (goal, amount) => {
+    setBusy(goal.id);
+    setNote(null);
+    try {
+      const result = await goalAction(`/agents/${tokenId}/goals/${goal.id}/contribute`, { amountMicroCcd: amount.toString() });
+      if (jar != null) setJarAfter((jar - amount).toString());
+      setNote(
+        result.goal?.status === 'reached'
+          ? { kind: 'pos', text: `You added ${kid(amount)} and the goal is full. Well done!` }
+          : { kind: 'pos', text: `You added ${kid(amount)} to ${goal.name}. Nice saving!` },
+      );
+    } catch (err) {
+      setNote({ kind: 'warn', text: words(err) });
+    } finally {
+      setBusy(null);
+      reloadGoals();
+    }
+  };
+
+  return (
+    <ChildShell
+      current="goals"
+      agent={tokenId}
+      title="Goals"
+      avatar={agent?.profile?.avatar ?? 'tangerine'}
+      aside={
+        <span className="row" style={{ gap: 6 }}>
+          <span className="t-sm t-3 hide-phone">My jar</span>
+          {jarText != null ? (
+            <span className="amt" style={{ fontSize: 20 }}>{ccd(jarText)}<span className="cur">CCD</span></span>
+          ) : (
+            <span className="sk" style={{ width: 72, height: 24 }} aria-hidden="true"></span>
+          )}
+        </span>
+      }
+    >
+      {goalsApi.error && !goalsApi.data ? (
+        <Banner kind="warn">
+          <strong>I can’t see the goals right now.</strong> It’s not your fault.{' '}
+          <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={goalsApi.reload}>Try again</button>
+        </Banner>
+      ) : null}
+      {agentApi.error && !agent ? (
+        <Banner kind="warn"><strong>I can’t see your jar right now.</strong> You can look at the goals, but we can’t add yet.</Banner>
+      ) : null}
+      {note ? (
+        <div className={`banner ${note.kind}`} role="status" style={{ fontSize: 17, alignItems: 'center' }}>
+          <span className={`ic ${note.kind === 'pos' ? 'i-check' : 'i-info'} lg`} aria-hidden="true"></span>
+          <div>{note.text}</div>
+        </div>
+      ) : null}
+
+      {goalsApi.loading && !goalsApi.data ? <div className="sk" style={{ height: 360, borderRadius: 'var(--r-xl)' }} aria-hidden="true"></div> : null}
+
+      {active.map((goal) => (
+        <GoalCard key={goal.id} goal={goal} tokenId={tokenId} agent={agent} jar={jar} busy={busy} onAdd={add} />
+      ))}
+
+      {goalsApi.data && !active.length ? (
+        <section className="card col" style={{ alignItems: 'center', textAlign: 'center', gap: 12, padding: '40px 24px', borderWidth: 2, borderRadius: 'var(--r-xl)' }}>
+          <Bean color="mint" face mood="happy" size={96} />
+          <h2 className="t-h3">{finished.length ? 'No goals right now' : 'No goals yet'}</h2>
+          <p className="t-2" style={{ maxWidth: 420 }}>
+            A goal is something the whole family saves for. Ask your grown-up to start one. Then you can add to it from your jar.
+          </p>
+          <Link className="btn btn-secondary" href={kidHref('/kid', tokenId)}>Back to home</Link>
+        </section>
+      ) : null}
+
+      {finished.length ? (
+        <section className="card col" style={{ gap: 14, borderWidth: 2, borderRadius: 'var(--r-xl)' }}>
+          <h2 className="t-h4" style={{ fontSize: 20 }}>Finished goals</h2>
+          {finished.map((goal) => (
+            <div key={goal.id} className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
+              <GoalPicture picture={goal.picture} size={48} />
+              <div className="col" style={{ gap: 2, minWidth: 0 }}>
+                <strong style={{ overflowWrap: 'anywhere' }}>{goal.name}</strong>
+                <span className="t-2" style={{ fontSize: 16 }}>
+                  {goal.status === 'paid'
+                    ? `The family saved ${kid(goal.savedMicroCcd)}.${BigInt(goal.mineMicroCcd ?? '0') > 0n ? ` You added ${kid(goal.mineMicroCcd)}.` : ''}`
+                    : 'This goal was stopped. The money went back to the family, not to your jar. Your grown-up can tell you more.'}
+                </span>
+              </div>
+            </div>
+          ))}
+        </section>
+      ) : null}
+    </ChildShell>
   );
 }

@@ -1,327 +1,432 @@
 'use client';
-// GENERATED from design/Goals.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
-import Link from 'next/link';
-import { Fragment } from 'react';
-import { DCLogic, useDC } from '@/lib/dc';
-import { Logo } from '@/components/Logo';
-import { BeanMark } from '@/components/art/Bean';
+// Shared family goals for the parent. Each goal has its own account on Concordium: progress is that
+// account's balance and "who added" is read from its history.
+import { useEffect, useRef, useState } from 'react';
+import { BeanFace } from '@/components/BeanFace';
+import { Amount, Banner, ExplorerLink } from '@/components/Bits';
+import { ParentShell } from '@/components/ParentShell';
+import { GoalPicture, PICTURES } from '@/components/goals/GoalPicture';
+import { goalAction, percent, remaining, toMicro } from '@/components/goals/api';
+import '@/components/goals/goals.css';
+import { ccd, shortHash, useApi } from '@/lib/live';
 
-class Logic extends DCLogic {
-  renderVals() {
-    const members = [
-      { name: 'Robin', amt: '8.00', pct: '57%', av: '', bean: false, initial: 'R' },
-      { name: 'Maya', amt: '4.00', pct: '29%', av: 'av-tangerine', bean: true, initial: '' },
-      { name: 'Leo', amt: '2.00', pct: '14%', av: 'av-sky', bean: true, initial: '' }
-    ];
-    return { theme: this.props.theme ?? 'light', members };
-  }
+const STATUS = {
+  open: { cls: 'pill-verified', icon: 'i-target', label: 'Open' },
+  reached: { cls: 'pill-active', icon: 'i-check', label: 'Target reached' },
+  paid: { cls: 'pill-unverified', icon: 'i-check', label: 'Paid out' },
+  cancelled: { cls: 'pill-unverified', icon: 'i-x', label: 'Cancelled' },
+};
+
+function GoalPill({ status }) {
+  const s = STATUS[status] ?? STATUS.open;
+  return (
+    <span className={`pill ${s.cls}`}>
+      <span className={`ic ${s.icon}`} aria-hidden="true"></span>
+      {s.label}
+    </span>
+  );
 }
 
-export default function Goals(props) {
-  const v = useDC(Logic, props);
+const day = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
+
+function Contributions({ goal }) {
+  const total = BigInt(goal.savedMicroCcd);
+  const rows = goal.contributions ?? [];
+  const share = (amount) => (total > 0n ? `${Math.min(100, Number((BigInt(amount) * 100n) / total))}%` : '0%');
   return (
-    <>
-      <div className="jb" data-theme={v.theme} style={{ width: "100%" }}>
-        <div className="shell">
-          <aside className="side" aria-label="Main">
-            <Logo href="/parent" style={{ padding: "4px 12px 20px" }} />
-            <Link className="nav" href="/parent">
-              <span className="ic i-home" aria-hidden="true"></span>
-              Family
-            </Link>
-            <Link className="nav" href="/parent/timeline">
-              <span className="ic i-clock" aria-hidden="true"></span>
-              Timeline
-            </Link>
-            <Link className="nav" href="/parent/treasury">
-              <span className="ic i-wallet" aria-hidden="true"></span>
-              Treasury
-            </Link>
-            <Link className="nav" href="/parent/goals" aria-current="page">
-              <span className="ic i-target" aria-hidden="true"></span>
-              Goals
-            </Link>
-            <Link className="nav" href="/parent/shop">
-              <span className="ic i-store" aria-hidden="true"></span>
-              Family shop
-            </Link>
-            <Link className="nav" href="/parent/lessons">
-              <span className="ic i-book" aria-hidden="true"></span>
-              Lessons
-            </Link>
-            <Link className="nav" href="/parent/settings">
-              <span className="ic i-settings" aria-hidden="true"></span>
-              Settings
-            </Link>
-          </aside>
-          <div className="main">
-            <header className="mbar">
-              <strong>
-                Shared goals
-              </strong>
-              <span className="testnet" style={{ marginLeft: "auto" }}>
-                Testnet
-              </span>
-            </header>
-            <header className="topbar">
-              <span className="t-sm" style={{ fontWeight: "600" }}>
-                Shared goals
-              </span>
-              <span className="testnet" style={{ marginLeft: "auto" }}>
-                Testnet
-              </span>
-            </header>
-            <main className="page">
-              <div className="section-head">
-                <div className="col" style={{ gap: "4px" }}>
-                  <h1 className="t-h2">
-                    Shared goals
-                  </h1>
-                  <p className="t-2">
-                    Save together. Money in a goal is locked until you pay it out or cancel.
-                  </p>
-                </div>
-                <button className="btn btn-primary">
-                  <span className="ic i-plus" aria-hidden="true"></span>
-                  New goal
-                </button>
-              </div>
-              <div className="split">
-                <div className="col" style={{ gap: "20px", minWidth: "0" }}>
-                  <article className="card" style={{ padding: "0", overflow: "hidden" }}>
-                    <div style={{ display: "flex", flexWrap: "wrap" }}>
-                      <div style={{ flex: "1 1 220px", minHeight: "200px", background: "#DCF2E6", display: "grid", placeItems: "center" }}>
-                        <svg viewBox="0 0 160 120" width="180" aria-hidden="true">
-                          <circle cx="122" cy="30" r="14" fill="#F2B84B"></circle>
-                          <path d="M0 104 Q40 70 80 96 T160 90 V120 H0z" fill="#3DBE8B"></path>
-                          <path d="M30 96 v-40 M24 60 q6-14 12 0 M30 56 q-10-6-14 4 M30 56 q10-6 14 4" stroke="#12704F" strokeWidth="4" fill="none" strokeLinecap="round"></path>
-                          <ellipse cx="96" cy="82" rx="22" ry="14" fill="#7B5CF0"></ellipse>
-                          <circle cx="116" cy="72" r="9" fill="#7B5CF0"></circle>
-                          <circle cx="119" cy="70" r="2" fill="#1C1A2B"></circle>
-                          <path d="M84 94 v10 M104 94 v10" stroke="#7B5CF0" strokeWidth="6" strokeLinecap="round"></path>
-                        </svg>
-                      </div>
-                      <div className="col" style={{ flex: "2 1 320px", gap: "14px", padding: "24px", minWidth: "0" }}>
-                        <div className="row between wrap">
-                          <h2 className="t-h3">
-                            Family trip to the zoo
-                          </h2>
-                          <span className="pill pill-active">
-                            <span className="ic i-check" aria-hidden="true"></span>
-                            Open
-                          </span>
-                        </div>
-                        <div className="row wrap" style={{ gap: "10px", alignItems: "baseline" }}>
-                          <span className="amt lg">
-                            14.00
-                            <span className="cur">
-                              CCD
-                            </span>
-                          </span>
-                          <span className="t-2">
-                            of 40.00 CCD
-                          </span>
-                          <span className="testnet">
-                            Testnet
-                          </span>
-                        </div>
-                        <div className="progress lg" role="progressbar" aria-label="Family trip to the zoo progress" aria-valuenow="35" aria-valuemin="0" aria-valuemax="100">
-                          <span style={{ width: "35%" }}></span>
-                        </div>
-                        <span className="t-sm t-3">
-                          35% · 26.00 CCD to go · who can add: everyone
-                        </span>
-                        <div className="row wrap" style={{ gap: "8px" }}>
-                          <button className="btn btn-secondary btn-sm">
-                            <span className="ic i-plus sm" aria-hidden="true"></span>
-                            Add money
-                          </button>
-                          <button className="btn btn-secondary btn-sm" disabled title="Available when the target is reached">
-                            Pay out
-                          </button>
-                          <button className="btn btn-ghost btn-sm" style={{ color: "var(--neg)" }}>
-                            Cancel goal…
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </article>
-                  <section className="card col" style={{ gap: "14px" }}>
-                    <h2 className="t-h4">
-                      Contributions
-                    </h2>
-                    {(v.members ?? []).map((m, i0) => (
-                      <Fragment key={i0}>
-                        <div className="row" style={{ gap: "12px" }}>
-                          <span className={`avatar ${m.av}`} style={{ fontWeight: "700" }}>
-                            {m.bean ? (
-                              <>
-                                <BeanMark />
-                              </>
-                            ) : null}
-                            {m.initial}
-                          </span>
-                          <div className="grow col" style={{ gap: "6px" }}>
-                            <div className="row between">
-                              <strong className="t-sm">
-                                {m.name}
-                              </strong>
-                              <span className="amt t-sm">
-                                {m.amt}
-                                <span className="cur">
-                                  CCD
-                                </span>
-                              </span>
-                            </div>
-                            <div className="progress" style={{ height: "8px" }} aria-hidden="true">
-                              <span style={{ width: m.pct, background: "var(--brand)" }}></span>
-                            </div>
-                          </div>
-                        </div>
-                      </Fragment>
-                    ))}
-                    <a className="xlink" href="#" style={{ alignSelf: "flex-start" }}>
-                      {"goal contract 8Kd1…2wQn "}
-                      <span className="ic i-external" aria-hidden="true"></span>
-                    </a>
-                  </section>
-                  <section className="card col" style={{ gap: "10px" }}>
-                    <h2 className="t-label">
-                      Finished
-                    </h2>
-                    <div className="row between">
-                      <div className="row">
-                        <span className="tl-ico in">
-                          <span className="ic i-check" aria-hidden="true"></span>
-                        </span>
-                        <div>
-                          <strong className="t-sm">
-                            Board game night
-                          </strong>
-                          <div className="t-xs t-3">
-                            Paid out 12 Oct · 15.00 CCD
-                          </div>
-                        </div>
-                      </div>
-                      <a className="xlink" href="#">
-                        {"c09e…11f2 "}
-                        <span className="ic i-external" aria-hidden="true"></span>
-                      </a>
-                    </div>
-                  </section>
-                </div>
-                <aside className="card col" style={{ gap: "16px" }} aria-label="Create a goal">
-                  <h2 className="t-h4">
-                    Create a goal
-                  </h2>
-                  <div className="field">
-                    <label htmlFor="g-name">
-                      Name
-                    </label>
-                    <input id="g-name" className="input" defaultValue="New bikes" />
-                  </div>
-                  <div className="field">
-                    <span className="lbl">
-                      Picture
-                    </span>
-                    <div className="row wrap" style={{ gap: "8px" }}>
-                      <button className="btn btn-icon" aria-pressed="true" aria-label="Wheels picture" style={{ background: "var(--brand-soft)", color: "var(--brand-ink)", border: "2px solid var(--brand)" }}>
-                        <span className="ic i-target" aria-hidden="true"></span>
-                      </button>
-                      <button className="btn btn-secondary btn-icon" aria-label="Gift picture">
-                        <span className="ic i-gift" aria-hidden="true"></span>
-                      </button>
-                      <button className="btn btn-secondary btn-icon" aria-label="Home picture">
-                        <span className="ic i-home" aria-hidden="true"></span>
-                      </button>
-                      <button className="btn btn-secondary btn-icon" aria-label="Book picture">
-                        <span className="ic i-book" aria-hidden="true"></span>
-                      </button>
-                    </div>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="g-target">
-                      Target
-                    </label>
-                    <div className="input-group">
-                      <input id="g-target" defaultValue="120.00" />
-                      <span className="unit">
-                        CCD
-                      </span>
-                    </div>
-                  </div>
-                  <div className="field">
-                    <span className="lbl">
-                      Who can add
-                    </span>
-                    <label className="checkbox on">
-                      <span className="box">
-                        <span className="ic i-check sm" aria-hidden="true"></span>
-                      </span>
-                      Maya
-                    </label>
-                    <label className="checkbox on">
-                      <span className="box">
-                        <span className="ic i-check sm" aria-hidden="true"></span>
-                      </span>
-                      Leo
-                    </label>
-                    <label className="checkbox on">
-                      <span className="box">
-                        <span className="ic i-check sm" aria-hidden="true"></span>
-                      </span>
-                      Robin (you)
-                    </label>
-                    <label className="checkbox">
-                      <span className="box"></span>
-                      Sam (co-guardian, invited)
-                    </label>
-                  </div>
-                  <button className="btn btn-primary">
-                    <span className="ic i-wallet" aria-hidden="true"></span>
-                    Create · sign in wallet
-                  </button>
-                  <hr className="divider" />
-                  <span className="t-label">
-                    Empty state
-                  </span>
-                  <div className="well col" style={{ alignItems: "center", textAlign: "center", gap: "6px" }}>
-                    <span className="ic i-target lg" aria-hidden="true" style={{ color: "var(--text-3)" }}></span>
-                    <strong className="t-sm">
-                      No goals yet
-                    </strong>
-                    <span className="t-xs t-3">
-                      A shared goal is the easiest way to show saving works.
-                    </span>
-                  </div>
-                </aside>
-              </div>
-            </main>
-            <nav className="tabbar" aria-label="Main">
-              <Link href="/parent">
-                <span className="ic i-home" aria-hidden="true"></span>
-                Family
-              </Link>
-              <Link href="/parent/timeline">
-                <span className="ic i-clock" aria-hidden="true"></span>
-                Timeline
-              </Link>
-              <Link href="/parent/treasury">
-                <span className="ic i-wallet" aria-hidden="true"></span>
-                Treasury
-              </Link>
-              <Link href="/parent/goals" aria-current="page">
-                <span className="ic i-target" aria-hidden="true"></span>
-                Goals
-              </Link>
-              <Link href="/parent/settings">
-                <span className="ic i-settings" aria-hidden="true"></span>
-                More
-              </Link>
-            </nav>
+    <div className="col" style={{ gap: 12 }}>
+      <h3 className="t-label">Who added</h3>
+      {goal.historyUnavailable ? (
+        <p className="t-sm t-2">The account history could not be reached just now, so who added what is not shown. The total above comes straight from the chain and is current.</p>
+      ) : null}
+      {!goal.historyUnavailable && !rows.length ? <p className="t-sm t-2">Nobody has added yet.</p> : null}
+      {rows.map((row) => (
+        <div key={row.member} className="goal-member">
+          {row.member === '0' ? (
+            <span className="avatar sm" style={{ color: 'var(--text-2)' }}><span className="ic i-wallet sm" aria-hidden="true"></span></span>
+          ) : (
+            <BeanFace className={`sm av-${row.avatar ?? 'grape'}`} />
+          )}
+          <div className="col" style={{ gap: 6, minWidth: 0 }}>
+            <div className="row between" style={{ gap: 8 }}>
+              <strong className="t-sm" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.member === '0' ? 'You (treasury)' : row.name}</strong>
+              <Amount value={ccd(row.amountMicroCcd)} className="t-sm" />
+            </div>
+            <div className="progress brand" style={{ height: 8 }} aria-hidden="true"><span style={{ width: share(row.amountMicroCcd) }}></span></div>
+          </div>
+        </div>
+      ))}
+      {BigInt(goal.otherMicroCcd ?? '0') > 0n ? (
+        <p className="t-xs t-3">{ccd(goal.otherMicroCcd)} CCD arrived from accounts outside your family.</p>
+      ) : null}
+    </div>
+  );
+}
+
+function GoalCard({ goal, busy, canSign, onAdd, onAsk }) {
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [problem, setProblem] = useState(null);
+  const pct = percent(goal);
+  const left = remaining(goal);
+  const mine = busy?.goalId === goal.id;
+  const locked = Boolean(busy) || !canSign;
+
+  const submit = async (event) => {
+    event.preventDefault();
+    const micro = toMicro(draft);
+    if (!micro) return setProblem('Enter an amount in CCD, for example 2.50.');
+    if (BigInt(micro) > left) return setProblem(`Only ${ccd(left)} CCD is still needed.`);
+    setProblem(null);
+    if (await onAdd(goal, micro)) {
+      setAdding(false);
+      setDraft('');
+    }
+  };
+
+  return (
+    <article className="card col" style={{ gap: 18 }}>
+      <div className="row" style={{ gap: 16, alignItems: 'flex-start' }}>
+        <GoalPicture picture={goal.picture} size={64} />
+        <div className="col grow" style={{ gap: 6 }}>
+          <div className="row between wrap" style={{ gap: 8 }}>
+            <h2 className="t-h4" style={{ fontSize: 'var(--fs-xl)', overflowWrap: 'anywhere' }}>{goal.name}</h2>
+            <GoalPill status={goal.status} />
+          </div>
+          <div className="row wrap" style={{ gap: 10, alignItems: 'baseline' }}>
+            <Amount value={ccd(goal.savedMicroCcd)} className="lg" />
+            <span className="t-2">of {ccd(goal.targetMicroCcd)} CCD</span>
           </div>
         </div>
       </div>
-    </>
+
+      <div className="col" style={{ gap: 8 }}>
+        <div className="progress lg goal-bar" role="progressbar" aria-label={`${goal.name} progress`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+          <span style={{ width: `${pct}%` }}></span>
+        </div>
+        <span className="t-sm t-3">
+          {goal.status === 'reached' ? `${pct}% · target reached · ready to pay out` : `${pct}% · ${ccd(left)} CCD to go`} · {goal.canAdd === 'all' ? 'every child can add' : `${goal.canAdd.length} ${goal.canAdd.length === 1 ? 'child' : 'children'} can add`}
+        </span>
+      </div>
+
+      {adding ? (
+        <form className="well col" style={{ gap: 10 }} onSubmit={submit}>
+          <label className="t-sm" style={{ fontWeight: 650 }} htmlFor={`add-${goal.id}`}>Add from the family treasury</label>
+          <div className="row wrap" style={{ gap: 8 }}>
+            <div className="input-group" style={{ flex: '1 1 140px', maxWidth: 220 }}>
+              <input id={`add-${goal.id}`} inputMode="decimal" placeholder="0.00" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus disabled={mine} />
+              <span className="unit">CCD</span>
+            </div>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={mine} onClick={() => setDraft(ccd(left).replace(/,/g, ''))}>The rest ({ccd(left)})</button>
+          </div>
+          {problem ? <span className="t-sm" role="alert" style={{ color: 'var(--neg)', fontWeight: 600 }}>{problem}</span> : null}
+          <span className="t-xs t-3">The treasury also pays the network fee for the transfer.</span>
+          <div className="row wrap" style={{ gap: 8 }}>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={locked}>{mine ? 'Sending… about half a minute' : 'Send to the goal'}</button>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={mine} onClick={() => { setAdding(false); setProblem(null); }}>Close</button>
+          </div>
+        </form>
+      ) : (
+        <div className="row wrap" style={{ gap: 8 }}>
+          {goal.status === 'open' ? (
+            <button type="button" className="btn btn-secondary btn-sm" disabled={locked} onClick={() => setAdding(true)}>
+              <span className="ic i-plus sm" aria-hidden="true"></span>Add money
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={`btn btn-sm ${goal.status === 'reached' ? 'btn-primary' : 'btn-secondary'}`}
+            disabled={locked || goal.status !== 'reached'}
+            title={goal.status === 'reached' ? undefined : 'Available when the target is reached'}
+            onClick={() => onAsk({ kind: 'payout', goal })}
+          >
+            <span className="ic i-wallet sm" aria-hidden="true"></span>Pay out
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" style={{ color: 'var(--neg)' }} disabled={locked} onClick={() => onAsk({ kind: 'cancel', goal })}>
+            Cancel goal…
+          </button>
+          {mine ? <span className="t-sm t-2" role="status">{busy.label}</span> : null}
+        </div>
+      )}
+      {goal.status === 'open' ? <span className="t-xs t-3">Pay out becomes available when the target is reached.</span> : null}
+
+      <hr className="divider" />
+      <Contributions goal={goal} />
+      <div className="row between wrap" style={{ gap: 8 }}>
+        <span className="t-xs t-3">The savings sit in the goal’s own account on Concordium.</span>
+        <ExplorerLink href={goal.explorerUrl}>goal account {shortHash(goal.address)}</ExplorerLink>
+      </div>
+    </article>
+  );
+}
+
+function Confirm({ ask, busy, feePaidBy, onYes, onNo }) {
+  const noRef = useRef(null);
+  const closeRef = useRef(null);
+  closeRef.current = busy ? null : onNo;
+  useEffect(() => {
+    noRef.current?.focus();
+    const onKey = (event) => event.key === 'Escape' && closeRef.current?.();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const { kind, goal } = ask;
+  const saved = `${ccd(goal.savedMicroCcd)} CCD`;
+  const empty = BigInt(goal.savedMicroCcd) === 0n;
+  return (
+    <div className="dialog-scrim goal-modal" onClick={(e) => e.target === e.currentTarget && !busy && onNo()}>
+      <div className="dialog col" role="dialog" aria-modal="true" aria-labelledby="goal-confirm-title" style={{ gap: 14 }}>
+        <h2 className="t-h4" id="goal-confirm-title">{kind === 'payout' ? `Pay out “${goal.name}”?` : `Cancel “${goal.name}”?`}</h2>
+        {kind === 'payout' ? (
+          <p className="t-sm t-2">All {saved} in the goal’s account is sent to your family treasury, ready for you to spend on the goal. The goal is then finished and nobody can add to it.</p>
+        ) : empty ? (
+          <p className="t-sm t-2">Nothing has been saved yet, so no money moves. The goal is closed and nobody can add to it.</p>
+        ) : (
+          <>
+            <p className="t-sm t-2">The {saved} saved so far goes back to the <strong>family treasury</strong>, not to each child who added it.</p>
+            <p className="t-sm t-2">If you want a child to get their share back, top up their agent from the treasury afterwards. The list of who added what stays on this page.</p>
+          </>
+        )}
+        <dl className="sig-preview">
+          <dt>Moves</dt><dd>{empty ? 'Nothing' : saved}</dd>
+          <dt>To</dt><dd>Family treasury</dd>
+          <dt>Network fee</dt><dd>{feePaidBy === 'sender' ? 'Taken from the goal' : 'Sponsored, nothing is taken from the goal'}</dd>
+        </dl>
+        <p className="t-xs t-3">This cannot be undone.</p>
+        <div className="row wrap" style={{ gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" ref={noRef} className="btn btn-secondary btn-sm" disabled={busy} onClick={onNo}>Keep the goal</button>
+          <button type="button" className={`btn btn-sm ${kind === 'payout' ? 'btn-primary' : 'btn-danger'}`} disabled={busy} onClick={onYes}>
+            {busy ? 'Sending… about half a minute' : kind === 'payout' ? 'Pay out to treasury' : 'Cancel the goal'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CreateGoal({ pictures, canSign, busy, onCreate, nameRef }) {
+  const [name, setName] = useState('');
+  const [picture, setPicture] = useState('target');
+  const [target, setTarget] = useState('');
+  const [problem, setProblem] = useState(null);
+  const creating = busy?.kind === 'create';
+
+  const submit = async (event) => {
+    event.preventDefault();
+    const clean = name.trim();
+    if (!clean) return setProblem('Give the goal a name.');
+    const micro = toMicro(target);
+    if (!micro) return setProblem('Enter a target in CCD, for example 40.');
+    setProblem(null);
+    if (await onCreate({ name: clean, picture, targetMicroCcd: micro })) {
+      setName('');
+      setTarget('');
+    }
+  };
+
+  return (
+    <form className="card col" style={{ gap: 16 }} aria-label="Create a goal" onSubmit={submit}>
+      <h2 className="t-h4">Create a goal</h2>
+      <div className="field">
+        <label htmlFor="g-name">Name</label>
+        <input id="g-name" ref={nameRef} className="input" maxLength={40} placeholder="What are you saving for?" value={name} onChange={(e) => setName(e.target.value)} disabled={creating} />
+      </div>
+      <div className="field">
+        <span className="lbl" id="g-pic">Picture</span>
+        <div className="row wrap" style={{ gap: 8 }} role="group" aria-labelledby="g-pic">
+          {pictures.map((key) => (
+            <button
+              key={key}
+              type="button"
+              className="btn btn-secondary btn-icon"
+              aria-pressed={picture === key}
+              aria-label={`${PICTURES[key]?.label ?? key} picture`}
+              disabled={creating}
+              onClick={() => setPicture(key)}
+              style={picture === key ? { background: 'var(--brand-soft)', color: 'var(--brand-ink)', borderColor: 'var(--brand)', boxShadow: '0 3px 0 var(--brand)' } : undefined}
+            >
+              <span className={`ic i-${key}`} aria-hidden="true"></span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <label htmlFor="g-target">Target</label>
+        <div className="input-group">
+          <input id="g-target" inputMode="decimal" placeholder="0.00" value={target} onChange={(e) => setTarget(e.target.value)} disabled={creating} />
+          <span className="unit">CCD</span>
+        </div>
+      </div>
+      <p className="t-xs t-3">Every child’s agent in your family can add to it, and so can you from the treasury.</p>
+      {problem ? <span className="t-sm" role="alert" style={{ color: 'var(--neg)', fontWeight: 600 }}>{problem}</span> : null}
+      <button type="submit" className="btn btn-primary" disabled={Boolean(busy) || !canSign}>
+        <span className="ic i-target" aria-hidden="true"></span>
+        {creating ? 'Creating…' : 'Create goal'}
+      </button>
+      <span className="t-xs t-3" role="status">
+        {creating ? 'Opening the goal’s account on Concordium. This takes about half a minute.' : 'Creating a goal opens a new account on Concordium to hold the savings. Opening it is free.'}
+      </span>
+    </form>
+  );
+}
+
+export default function Goals() {
+  const { data, error, loading, reload } = useApi('/goals');
+  const [busy, setBusy] = useState(null); // { kind, goalId?, label }
+  const [ask, setAsk] = useState(null); // { kind: 'payout' | 'cancel', goal }
+  const [notice, setNotice] = useState(null); // { kind, text, url? }
+  const nameRef = useRef(null);
+
+  // Children add from their own screens, so look again now and then.
+  useEffect(() => {
+    if (busy) return undefined;
+    const timer = setInterval(() => document.visibilityState === 'visible' && reload(), 20_000);
+    return () => clearInterval(timer);
+  }, [busy, reload]);
+
+  const goals = data?.goals ?? [];
+  const active = goals.filter((g) => g.status === 'open' || g.status === 'reached');
+  const finished = goals.filter((g) => g.status === 'paid' || g.status === 'cancelled');
+  const canSign = Boolean(data?.devSigner);
+  const pictures = data?.pictures ?? Object.keys(PICTURES);
+
+  const run = async (state, work, done) => {
+    setBusy(state);
+    setNotice(null);
+    try {
+      const result = await work();
+      setNotice(done(result));
+      return true;
+    } catch (err) {
+      setNotice({
+        kind: 'neg',
+        text: err.unsure
+          ? `It is not certain whether this went through (${err.message}). Check the goal’s account before trying again.`
+          : `${err.message} No money moved.`,
+      });
+      return false;
+    } finally {
+      setBusy(null);
+      reload();
+    }
+  };
+
+  const create = (input) =>
+    run({ kind: 'create', label: 'Creating…' }, () => goalAction('/goals', input), (r) => ({
+      kind: 'pos',
+      text: `“${input.name}” is open. Its account is on Concordium and ready for savings.`,
+      url: r.goal?.explorerUrl,
+      link: 'See the account',
+    }));
+
+  const add = (goal, micro) =>
+    run({ kind: 'add', goalId: goal.id, label: 'Sending…' }, () => goalAction(`/goals/${goal.id}/contribute`, { amountMicroCcd: micro }), (r) => ({
+      kind: 'pos',
+      text: r.goal?.status === 'reached'
+        ? `Added ${ccd(micro)} CCD from the treasury. “${goal.name}” has reached its target and can be paid out.`
+        : `Added ${ccd(micro)} CCD from the treasury to “${goal.name}”.`,
+      url: r.explorerUrl,
+      link: 'See the transfer',
+    }));
+
+  const confirm = async () => {
+    const { kind, goal } = ask;
+    await run(
+      { kind, goalId: goal.id, label: kind === 'payout' ? 'Paying out…' : 'Cancelling…' },
+      () => goalAction(`/goals/${goal.id}/${kind}`),
+      (r) => ({
+        kind: 'pos',
+        text: BigInt(r.returnedMicroCcd ?? '0') > 0n
+          ? `${kind === 'payout' ? 'Paid out' : 'Cancelled'} “${goal.name}”. ${ccd(r.returnedMicroCcd)} CCD went to the family treasury.`
+          : `“${goal.name}” is closed. It held no money, so nothing moved.`,
+        url: r.explorerUrl,
+        link: 'See the transfer',
+      }),
+    );
+    setAsk(null);
+  };
+
+  return (
+    <ParentShell current="goals" title="Shared goals" crumbs={[{ label: 'Shared goals' }]}>
+      <div className="section-head">
+        <div className="col" style={{ gap: 4 }}>
+          <h1 className="t-h2">Shared goals</h1>
+          <p className="t-2">Save together. Money in a goal stays in the goal’s own account until you pay it out or cancel.</p>
+        </div>
+        <button type="button" className="btn btn-primary" onClick={() => { nameRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); nameRef.current?.focus({ preventScroll: true }); }}>
+          <span className="ic i-plus" aria-hidden="true"></span>New goal
+        </button>
+      </div>
+
+      {error ? (
+        <Banner kind="neg"><strong>The goals could not be loaded.</strong> {error.message}. <button type="button" className="btn btn-ghost btn-sm" onClick={reload}>Try again</button></Banner>
+      ) : null}
+      {data && !canSign ? (
+        <Banner kind="info" icon="i-wallet"><strong>Connect your wallet to make changes.</strong> Creating, adding and paying out each need your signature.</Banner>
+      ) : null}
+      {notice ? (
+        <Banner kind={notice.kind} icon={notice.kind === 'pos' ? 'i-check' : 'i-alert'}>
+          {notice.text} {notice.url ? <ExplorerLink href={notice.url}>{notice.link}</ExplorerLink> : null}
+        </Banner>
+      ) : null}
+
+      <div className="split">
+        <div className="col" style={{ gap: 20, minWidth: 0 }}>
+          {loading && !data ? <div className="card sk" style={{ height: 320 }} aria-hidden="true"></div> : null}
+
+          {active.map((goal) => (
+            <GoalCard key={goal.id} goal={goal} busy={busy} canSign={canSign} onAdd={add} onAsk={setAsk} />
+          ))}
+
+          {data && !active.length ? (
+            <section className="card col" style={{ alignItems: 'center', textAlign: 'center', gap: 8, padding: '36px 24px' }}>
+              <span className="ic i-target xl" aria-hidden="true" style={{ color: 'var(--text-3)' }}></span>
+              <h2 className="t-h4">{finished.length ? 'No open goals' : 'No goals yet'}</h2>
+              <p className="t-sm t-2" style={{ maxWidth: 420 }}>
+                A shared goal lets the whole family save for one thing. Children add from their own jar, you add from the treasury, and everyone sees the same progress.
+              </p>
+            </section>
+          ) : null}
+
+          {finished.length ? (
+            <section className="card col" style={{ gap: 14 }}>
+              <h2 className="t-label">Finished</h2>
+              {finished.map((goal) => (
+                <div key={goal.id} className="row between wrap" style={{ gap: 10 }}>
+                  <div className="row" style={{ minWidth: 0 }}>
+                    <span className={`tl-ico ${goal.status === 'paid' ? 'in' : 'out'}`} style={{ flex: 'none' }}>
+                      <span className={`ic ${goal.status === 'paid' ? 'i-check' : 'i-x'}`} aria-hidden="true"></span>
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <strong className="t-sm" style={{ overflowWrap: 'anywhere' }}>{goal.name}</strong>
+                      <div className="t-xs t-3">
+                        {goal.status === 'paid' ? 'Paid out' : 'Cancelled'} {day(goal.closed?.at)} · {ccd(goal.closed?.returnedMicroCcd ?? '0')} CCD to the family treasury
+                      </div>
+                    </div>
+                  </div>
+                  {goal.closed?.explorerUrl ? (
+                    <ExplorerLink href={goal.closed.explorerUrl}>{shortHash(goal.closed.transaction)}</ExplorerLink>
+                  ) : (
+                    <ExplorerLink href={goal.explorerUrl}>account {shortHash(goal.address)}</ExplorerLink>
+                  )}
+                </div>
+              ))}
+            </section>
+          ) : null}
+        </div>
+
+        <aside className="col" style={{ gap: 20 }}>
+          <CreateGoal pictures={pictures} canSign={canSign} busy={busy} onCreate={create} nameRef={nameRef} />
+          <section className="card col" style={{ gap: 10 }}>
+            <h2 className="t-label">How goals work</h2>
+            <p className="t-sm t-2">Each goal gets its own account on Concordium. Its balance is the progress you see, so nobody has to take a number on trust.</p>
+            <p className="t-sm t-2">A paused or revoked agent cannot add. Nobody can add more than the goal still needs.</p>
+            <p className="t-sm t-2">Paying out or cancelling sends everything in the goal to the family treasury. Cancelling does not send each child’s share back to them.</p>
+          </section>
+        </aside>
+      </div>
+
+      {ask ? <Confirm ask={ask} busy={Boolean(busy)} feePaidBy={data?.feePaidBy} onYes={confirm} onNo={() => setAsk(null)} /> : null}
+    </ParentShell>
   );
 }

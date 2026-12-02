@@ -24,7 +24,7 @@ import { familyRoutes } from './family.ts';
 import { shopRoutes } from './shop.ts';
 import { allowanceRoutes } from './allowance.ts';
 import { lessonNames, lessonRoutes } from './lessons.ts';
-import { goalRoutes } from './goals.ts';
+import { goalNames, goalRoutes } from './goals.ts';
 import { familyItemNames, familyShopRoutes } from './familyshop.ts';
 import { chatRoutes } from './chat.ts';
 
@@ -145,7 +145,7 @@ export function createApi() {
     const outside = await fetch(`${merchantUrl}/items`, { signal: AbortSignal.timeout(5_000) })
       .then(async (res) => (await res.json()) as { id: string; name: string }[])
       .catch(() => []);
-    const names = { ...Object.fromEntries(outside.map((i) => [i.id, i.name])), ...familyItemNames(), ...lessonNames() };
+    const names = { ...Object.fromEntries(outside.map((i) => [i.id, i.name])), ...familyItemNames(), ...lessonNames(), ...goalNames() };
     itemCache = { at: Date.now(), names };
     return names;
   };
