@@ -8,3 +8,4 @@ dist
 *.log
 .DS_Store
 .next-agent
+apps/web/tsconfig.tsbuildinfo
