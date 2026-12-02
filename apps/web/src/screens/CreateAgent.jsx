@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { BadgeQr } from '@/components/BadgeQr';
 import { BeanFace } from '@/components/BeanFace';
 import { Banner, CopyButton, ExplorerLink } from '@/components/Bits';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { band, ccd, shortHash, useApi } from '@/lib/live';
 import { useTheme } from '@/lib/theme';
 
@@ -193,7 +194,7 @@ export default function CreateAgent() {
 
   return (
     <div className="jb" data-theme={theme} style={{ width: '100%' }}>
-      <header style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '14px clamp(16px, 4vw, 40px)', borderBottom: '1px solid var(--border)', background: 'var(--surface)', flexWrap: 'wrap' }}>
+      <header style={{ display: 'flex', alignItems: 'center', gap: 'clamp(8px, 2cqi, 16px)', padding: '10px clamp(12px, 4vw, 40px)', borderBottom: '1px solid var(--border)', background: 'var(--surface)', flexWrap: 'wrap' }}>
         <Link className="btn btn-ghost btn-icon" href="/parent" aria-label="Close and go back to Family"><span className="ic i-x" aria-hidden="true"></span></Link>
         <strong>New agent</strong>
         <ol className="hsteps hide-narrow" style={{ marginLeft: 'auto' }}>
@@ -204,6 +205,7 @@ export default function CreateAgent() {
           ))}
         </ol>
         <span className="testnet" style={{ marginLeft: 'auto' }}>Testnet</span>
+        <ThemeToggle />
       </header>
 
       <main style={{ maxWidth: 1120, margin: '0 auto', padding: 'clamp(24px, 4vw, 56px) clamp(16px, 4vw, 40px)', display: 'flex', flexWrap: 'wrap', gap: 32, alignItems: 'flex-start' }}>

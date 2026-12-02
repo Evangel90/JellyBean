@@ -1,278 +1,206 @@
 'use client';
-// GENERATED from design/MerchantDocs.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
+// Guide for shops: how to put the JellyBean guard in front of a priced route.
+// The code and the refusal reasons mirror packages/guard/src/index.ts; keep them in step with it.
 import Link from 'next/link';
-import { Fragment } from 'react';
-import { DCLogic, useDC } from '@/lib/dc';
+import { useState } from 'react';
 import { Logo } from '@/components/Logo';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { useTheme } from '@/lib/theme';
 
-class Logic extends DCLogic {
-  renderVals() {
-    const cur = (this.state && this.state.c) || 'ok';
-    const T = {
-      ok: { amt: '1.00', age: '6', cls: 'pos', icon: 'i-check', head: 'Sold — within the rules', body: 'Agent #1628 · band 8–12 · verified adult', rec: '4c9e…01ab', json: '{ "ok": true, "payTo": "3kBx…Qm7P", "band": "8-12" }' },
-      age: { amt: '1.50', age: '13', cls: 'neg', icon: 'i-x', head: 'Refused — age limit', body: 'Item is 13+. Agent is in band 8–12.', rec: '77d2…e0f4', json: '{ "ok": false, "reason": "age_limit" }' },
-      over: { amt: '50.00', age: '6', cls: 'neg', icon: 'i-x', head: 'Refused — over the limit', body: '50.00 CCD is more than the 2.00 CCD limit per purchase.', rec: '9a04…5c1d', json: '{ "ok": false, "reason": "over_limit", "limit": "2.00" }' }
-    };
-    const cases = [['ok','Within rules'],['age','Age 13+'],['over','50 CCD']].map(([id, label]) => ({ label, on: id === cur ? 'true' : 'false', pick: () => this.setState({ c: id }) }));
-    return { theme: this.props.theme ?? 'light', t: T[cur], cases };
-  }
+const DEMO_BADGE = 'JyP9Vd7z2nNJMgAatVwM3';
+
+const CODE = `import express from 'express';
+import { sell, type GuardConfig, type Item } from '@jellybean/guard';
+
+const items: Item[] = [
+  { id: 'book-001', name: 'The Money Tree', priceMicroCcd: 1_000_000n },
+  { id: 'game-13', name: 'Space Raiders', priceMicroCcd: 1_500_000n, minAge: 13 },
+];
+
+const config: GuardConfig = {
+  payTo: process.env.SHOP_ADDRESS,             // account that receives payment
+  facilitatorUrl: process.env.FACILITATOR_URL, // x402 facilitator: verifies, sponsors, settles
+  signer: {                                    // signs refusal reports so they are recorded on chain
+    address: process.env.SHOP_ADDRESS,
+    signingKey: process.env.SHOP_SIGNING_KEY,
+  },
+  requireAdultProof: true,                     // refuse agents with no 18+ proof behind them
+};
+
+const app = express();
+
+app.get(
+  '/buy/:id',
+  sell(
+    config,
+    (req) => items.find((item) => item.id === req.params.id), // findItem
+    (item) => ({ thanks: \`Enjoy \${item.name}\` }),              // deliver, after settlement
+  ),
+);`;
+
+const CONFIG = [
+  ['payTo', 'string', 'The Concordium account that receives payment.'],
+  ['facilitatorUrl', 'string', 'Base URL of the x402 facilitator that verifies, sponsors and settles the payment.'],
+  ['signer', '{ address, signingKey }', 'Optional. Your account and its signing key. Refusal reports are signed with it; without it a refusal still reaches the buyer but is not recorded on chain.'],
+  ['requireAdultProof', 'boolean', 'Optional. When true, agents whose owner has no recorded 18+ proof are refused.'],
+];
+
+const FLOW = [
+  ['No badge, or the rules say no', '403', '{ refused: true, reason, detail, item, auditTransaction? }'],
+  ['Rules pass, no payment yet', '402', '{ x402Version, error: "payment_required", accepts: [requirements], item, agent }'],
+  ['Rules pass and the payment settles', '200', '{ item, delivered, receipt: { transaction, payer } }'],
+];
+
+const REASONS = [
+  ['no_badge', 'Before payment', 'The request had no x-agent-badge header.'],
+  ['unknown_agent', 'Before payment', 'The badge does not resolve to a registered agent.'],
+  ['revoked', 'Before payment', 'The owner has revoked the agent. It can never pay again.'],
+  ['paused', 'Before payment', 'The parent has paused the agent for now.'],
+  ['no_adult_proof', 'Before payment', 'You set requireAdultProof and no 18+ proof is recorded behind the agent.'],
+  ['age_gate', 'Before payment', 'The item’s minAge is above the lowest age in the agent’s band, or no band is set.'],
+  ['over_cap', 'Before payment', 'The price is above the per-purchase limit the parent set, or no limit is set.'],
+  ['registry_unavailable', 'Before payment', 'The Agent Registry could not be read. The guard fails closed.'],
+  ['bad_memo', 'At payment', 'The payment memo does not name this agent and this item.'],
+  ['payment_invalid', 'At payment', 'The payment header could not be read, or the facilitator rejected it.'],
+  ['wrong_wallet', 'At payment', 'The payment did not come from the agent’s registered wallet.'],
+  ['settlement_failed', 'At payment', 'The facilitator could not settle the payment. Nothing was delivered.'],
+];
+
+function CopyCode({ text }) {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setDone(true);
+      setTimeout(() => setDone(false), 1500);
+    } catch {
+      // Clipboard can be blocked; the code can still be selected by hand.
+    }
+  };
+  return (
+    <button type="button" className="btn btn-secondary btn-sm" onClick={copy}>
+      <span className={`ic ${done ? 'i-check' : 'i-copy'} sm`} aria-hidden="true"></span>
+      <span aria-live="polite">{done ? 'Copied' : 'Copy'}</span>
+    </button>
+  );
 }
 
-export default function MerchantDocs(props) {
-  const v = useDC(Logic, props);
+export default function MerchantDocs() {
+  const theme = useTheme();
   return (
-    <>
-      <div className="jb" data-theme={v.theme} style={{ width: "100%" }}>
-        <nav style={{ display: "flex", alignItems: "center", gap: "16px", padding: "18px clamp(16px, 4vw, 56px)", borderBottom: "1px solid var(--border)", flexWrap: "wrap" }}>
-          <Logo href="/" />
-          <span className="t-sm t-3">
-            for merchants
-          </span>
-          <div className="row" style={{ marginLeft: "auto", gap: "8px" }}>
-            <span className="testnet">
-              Testnet
-            </span>
-            <Link className="btn btn-secondary btn-sm hide-phone" href="/store">
-              See a live shop
-            </Link>
+    <div className="jb" data-theme={theme} style={{ width: '100%', minHeight: '100dvh' }}>
+      <a className="skip" href="#main">Skip to content</a>
+      <nav className="pubbar" aria-label="Site">
+        <Logo href="/" />
+        <span className="t-sm t-3 hide-phone">for shops</span>
+        <span className="testnet" style={{ marginLeft: 'auto' }}>Testnet</span>
+        <Link className="btn btn-secondary btn-sm hide-phone" href="/store">See a live shop</Link>
+        <ThemeToggle />
+      </nav>
+
+      <main id="main" className="pubmain" style={{ gap: 'clamp(32px, 5cqi, 56px)' }}>
+        <header className="col" style={{ gap: 14, maxWidth: 760 }}>
+          <span className="t-label">Guide for shops</span>
+          <h1 className="t-h1">Check the badge. Then take the payment.</h1>
+          <p className="t-lead">
+            A child’s agent shows your shop a badge. The guard reads that agent’s record on Concordium, applies the
+            rules its parent wrote there, and only then lets an x402 payment through. If the answer is no, the buyer
+            gets a plain reason and the parent sees the refusal on chain.
+          </p>
+          <div className="row wrap">
+            <Link className="btn btn-primary" href={`/check?badge=${DEMO_BADGE}`}><span className="ic i-shield" aria-hidden="true"></span>Check a live badge</Link>
+            <Link className="btn btn-secondary show-phone-only" href="/store">See a live shop</Link>
           </div>
-        </nav>
-        <main style={{ maxWidth: "1180px", margin: "0 auto", padding: "clamp(28px, 5vw, 64px) clamp(16px, 4vw, 40px)", display: "flex", flexDirection: "column", gap: "48px" }}>
-          <header className="col" style={{ gap: "14px", maxWidth: "720px" }}>
-            <span className="t-label">
-              Merchant guide
-            </span>
-            <h1 className="t-h1">
-              Check the badge. Then take the payment.
-            </h1>
-            <p className="t-lead">
-              One call tells you if a child’s agent may buy this item at this price. If not, you get a plain reason to show at checkout. Every answer is recorded on chain, so parents see it too.
-            </p>
-          </header>
-          <ol className="g3" style={{ listStyle: "none", margin: "0", padding: "0" }}>
-            <li className="card col" style={{ gap: "10px" }}>
-              <span className="n" style={{ width: "28px", height: "28px", borderRadius: "50%", display: "grid", placeItems: "center", background: "var(--brand)", color: "var(--on-brand)", fontWeight: "700" }}>
-                1
-              </span>
-              <h2 className="t-h4">
-                Install the SDK
-              </h2>
-              <p className="t-sm t-2">
-                npm package for Node and the browser. No account needed on testnet.
-              </p>
-              <span className="hash">
-                npm i @jellybean/check
-              </span>
+        </header>
+
+        <ol className="g3" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          {[
+            ['Add the guard', <>It is the <span className="t-mono">@jellybean/guard</span> package in this repository (<span className="t-mono">packages/guard</span>). It is not published to npm yet.</>],
+            ['Describe what you sell', <>Each item has an id, a name and a price in microCCD. Add <span className="t-mono">minAge</span> to anything with an age limit.</>],
+            ['Put sell() on the priced route', <>It checks the badge and the rules, asks for payment, settles it, then calls your <span className="t-mono">deliver</span>.</>],
+          ].map(([title, body], i) => (
+            <li key={title} className="card col" style={{ gap: 10 }}>
+              <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--brand)', color: 'var(--on-brand)', fontWeight: 700, fontSize: 14 }}>{i + 1}</span>
+              <h2 className="t-h4">{title}</h2>
+              <p className="t-sm t-2">{body}</p>
             </li>
-            <li className="card col" style={{ gap: "10px" }}>
-              <span className="n" style={{ width: "28px", height: "28px", borderRadius: "50%", display: "grid", placeItems: "center", background: "var(--brand)", color: "var(--on-brand)", fontWeight: "700" }}>
-                2
-              </span>
-              <h2 className="t-h4">
-                Tag items with a minimum age
-              </h2>
-              <p className="t-sm t-2">
-                Optional. Items without one are open to every age band.
-              </p>
-              <span className="row" style={{ gap: "6px" }}>
-                <span className="age">
-                  6+
-                </span>
-                <span className="age">
-                  13+
-                </span>
-              </span>
-            </li>
-            <li className="card col" style={{ gap: "10px" }}>
-              <span className="n" style={{ width: "28px", height: "28px", borderRadius: "50%", display: "grid", placeItems: "center", background: "var(--brand)", color: "var(--on-brand)", fontWeight: "700" }}>
-                3
-              </span>
-              <h2 className="t-h4">
-                Check before you charge
-              </h2>
-              <p className="t-sm t-2">
-                Call check() with the badge, the amount and the age. Sell on ok, refuse with the reason otherwise.
-              </p>
-              <span className="row" style={{ gap: "6px" }}>
-                <span className="chain chain-ccd">
-                  <span className="glyph" aria-hidden="true"></span>
-                  Concordium
-                </span>
-                <span className="chain chain-eth">
-                  <span className="glyph" aria-hidden="true"></span>
-                  Ethereum
-                </span>
-              </span>
-            </li>
-          </ol>
-          <section className="split" style={{ alignItems: "start" }}>
-            <div className="col" style={{ gap: "12px", minWidth: "0" }}>
-              <div className="section-head">
-                <h2 className="t-h3">
-                  Code
-                </h2>
-                <div className="seg" role="group" aria-label="Language">
-                  <button type="button" aria-pressed="true">
-                    TypeScript
-                  </button>
-                  <button type="button" aria-pressed="false">
-                    HTTP
-                  </button>
-                  <button type="button" aria-pressed="false">
-                    Solidity
-                  </button>
+          ))}
+        </ol>
+
+        <section className="col" style={{ gap: 14 }} aria-labelledby="md-code">
+          <div className="section-head">
+            <h2 className="t-h3" id="md-code">An Express shop, start to finish</h2>
+            <CopyCode text={CODE} />
+          </div>
+          <pre className="code" tabIndex={0} aria-label="Example code"><code>{CODE}</code></pre>
+          <p className="t-sm t-2" style={{ maxWidth: '70ch' }}>
+            The signature is <span className="t-mono">sell(config, findItem, deliver)</span> and it returns an Express handler.
+            The agent sends its badge in the <span className="t-mono">x-agent-badge</span> header and, once it has seen the
+            price, its payment in <span className="t-mono">payment-signature</span>. To run the rule check on its own, call{' '}
+            <span className="t-mono">checkAgent(badge, item, config)</span>.
+          </p>
+        </section>
+
+        <div className="g2">
+          <section className="card col" style={{ gap: 4 }} aria-labelledby="md-config">
+            <h2 className="t-h4" id="md-config">GuardConfig</h2>
+            <dl className="deflist">
+              {CONFIG.map(([name, type, text]) => (
+                <div key={name}>
+                  <dt><span className="t-mono" style={{ fontWeight: 650 }}>{name}</span> <span className="t-mono t-3">{type}</span></dt>
+                  <dd className="t-sm t-2">{text}</dd>
                 </div>
-              </div>
-              <div style={{ position: "relative" }}>
-                <pre className="t-mono" style={{ margin: "0", background: "#1C1A2B", color: "#E8E5F5", padding: "24px", borderRadius: "var(--r-lg)", fontSize: "13px", lineHeight: "1.75", overflowX: "auto" }}>
-                  {"import { check } from \"@jellybean/check\"; const result = await check({ badge: \"JyP9Vd7z2nNJMgAatVwM3\", // from QR or agent request amount: { value: \"1.50\", asset: \"CCD\" }, minAge: 13, // from your item merchant: \"kite-and-pebble\", }); if (result.ok) { await charge(result.payTo, \"1.50\"); } else { showRefusal(result.reason, result.message); // reason: \"age_limit\" | \"over_limit\" | \"paused\" // | \"revoked\" | \"no_verified_adult\" }"}
-                </pre>
-                <button className="btn btn-sm" style={{ position: "absolute", top: "12px", right: "12px", background: "#2C2A40", color: "#E8E5F5" }}>
-                  <span className="ic i-copy sm" aria-hidden="true"></span>
-                  Copy
-                </button>
-              </div>
-              <div className="card flat" style={{ padding: "4px 20px" }}>
-                <div className="rule">
-                  <div>
-                    <div className="name t-mono" style={{ fontSize: "13px" }}>
-                      age_limit
-                    </div>
-                    <div className="desc">
-                      Item’s minimum age is above the agent’s band
-                    </div>
-                  </div>
-                  <span className="t-sm t-2">
-                    “This item is for older buyers.”
-                  </span>
-                  <span></span>
-                </div>
-                <div className="rule">
-                  <div>
-                    <div className="name t-mono" style={{ fontSize: "13px" }}>
-                      over_limit
-                    </div>
-                    <div className="desc">
-                      Amount is more than the limit per purchase
-                    </div>
-                  </div>
-                  <span className="t-sm t-2">
-                    “That’s over this agent’s limit.”
-                  </span>
-                  <span></span>
-                </div>
-                <div className="rule">
-                  <div>
-                    <div className="name t-mono" style={{ fontSize: "13px" }}>
-                      paused
-                    </div>
-                    <div className="desc">
-                      The guardian paused this agent
-                    </div>
-                  </div>
-                  <span className="t-sm t-2">
-                    “This agent is paused right now.”
-                  </span>
-                  <span></span>
-                </div>
-                <div className="rule">
-                  <div>
-                    <div className="name t-mono" style={{ fontSize: "13px" }}>
-                      no_verified_adult
-                    </div>
-                    <div className="desc">
-                      No valid adult proof, or revoked
-                    </div>
-                  </div>
-                  <span className="t-sm t-2">
-                    “We can’t accept this agent.”
-                  </span>
-                  <span></span>
-                </div>
-              </div>
-            </div>
-            <aside className="card pad-lg col" style={{ gap: "16px" }}>
-              <div className="row between">
-                <h2 className="t-h4">
-                  Live test
-                </h2>
-                <span className="testnet">
-                  Testnet
-                </span>
-              </div>
-              <div className="field">
-                <label htmlFor="mt-badge">
-                  Badge
-                </label>
-                <div className="input-group">
-                  <input id="mt-badge" defaultValue="JyP9Vd7z2nNJMgAatVwM3" style={{ fontFamily: "var(--font-mono)", fontSize: "13px" }} />
-                </div>
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                <div className="field">
-                  <label htmlFor="mt-amt">
-                    Amount
-                  </label>
-                  <div className="input-group">
-                    <input id="mt-amt" defaultValue={v.t.amt} />
-                    <span className="unit">
-                      CCD
-                    </span>
-                  </div>
-                </div>
-                <div className="field">
-                  <label htmlFor="mt-age">
-                    Min age
-                  </label>
-                  <div className="input-group">
-                    <input id="mt-age" defaultValue={v.t.age} />
-                    <span className="unit">
-                      yrs
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div className="field">
-                <span className="lbl">
-                  Try a case
-                </span>
-                <div className="seg" role="group" aria-label="Test case">
-                  {(v.cases ?? []).map((c, i0) => (
-                    <Fragment key={i0}>
-                      <button type="button" aria-pressed={c.on} onClick={c.pick}>
-                        {c.label}
-                      </button>
-                    </Fragment>
-                  ))}
-                </div>
-              </div>
-              <button className="btn btn-primary btn-block">
-                Run check
-              </button>
-              <div className={`banner ${v.t.cls}`} aria-live="polite">
-                <span className={`ic ${v.t.icon}`} aria-hidden="true"></span>
-                <div className="col" style={{ gap: "4px" }}>
-                  <strong>
-                    {v.t.head}
-                  </strong>
-                  <span>
-                    {v.t.body}
-                  </span>
-                  <a className="xlink" href="#">
-                    {"record "}
-                    {v.t.rec}
-                    {" "}
-                    <span className="ic i-external" aria-hidden="true"></span>
-                  </a>
-                </div>
-              </div>
-              <pre className="t-mono" style={{ margin: "0", background: "var(--surface-2)", padding: "14px", borderRadius: "var(--r-md)", fontSize: "12px", lineHeight: "1.6", whiteSpace: "pre-wrap" }}>
-                {v.t.json}
-              </pre>
-            </aside>
+              ))}
+            </dl>
           </section>
-        </main>
-      </div>
-    </>
+          <section className="card col" style={{ gap: 4 }} aria-labelledby="md-flow">
+            <h2 className="t-h4" id="md-flow">What your route answers</h2>
+            <dl className="deflist">
+              {FLOW.map(([when, status, body]) => (
+                <div key={status}>
+                  <dt><span className="age" style={{ marginRight: 8 }}>{status}</span>{when}</dt>
+                  <dd className="t-mono t-2" style={{ fontSize: 'var(--fs-xs)', overflowWrap: 'anywhere' }}>{body}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="t-xs t-3" style={{ paddingTop: 10 }}>The agent is checked twice: before the price is quoted and again when the payment arrives.</p>
+          </section>
+        </div>
+
+        <section className="col" style={{ gap: 14 }} aria-labelledby="md-reasons">
+          <div className="col" style={{ gap: 6, maxWidth: 720 }}>
+            <h2 className="t-h3" id="md-reasons">Every reason the guard can refuse</h2>
+            <p className="t-2">
+              A refusal answers <span className="t-mono">403</span> with one of these in <span className="t-mono">reason</span> and
+              a sentence in <span className="t-mono">detail</span>. Nothing is charged. When the agent is known and you gave
+              a <span className="t-mono">signer</span>, the refusal is also written to the chain, where the parent reads it.
+            </p>
+          </div>
+          <div className="card flat reasons" role="table" aria-label="Refusal reasons">
+            <div role="row" className="reasons-head">
+              <span role="columnheader">Reason</span><span role="columnheader">When</span><span role="columnheader">What it means</span>
+            </div>
+            {REASONS.map(([code, when, text]) => (
+              <div role="row" key={code}>
+                <span role="cell" className="t-mono" style={{ fontWeight: 650 }}>{code}</span>
+                <span role="cell" className="t-xs t-3">{when}</span>
+                <span role="cell" className="t-sm t-2">{text}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="card pad-lg row wrap between" style={{ gap: 20, background: 'var(--brand-soft)', borderColor: 'transparent', boxShadow: 'none' }}>
+          <div className="col" style={{ gap: 6, flex: '1 1 320px' }}>
+            <h2 className="t-h3">See it working on the test network</h2>
+            <p className="t-2">The badge check reads a real agent from the Concordium Agent Registry. Kite &amp; Pebble is a shop running this guard.</p>
+          </div>
+          <div className="row wrap">
+            <Link className="btn btn-primary" href={`/check?badge=${DEMO_BADGE}`}>Check a live badge</Link>
+            <Link className="btn btn-secondary" href="/store">Visit Kite &amp; Pebble</Link>
+          </div>
+        </section>
+      </main>
+    </div>
   );
 }

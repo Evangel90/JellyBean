@@ -1,316 +1,130 @@
 'use client';
-// GENERATED from design/Settings.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
+// Settings: only what is real in this build. Appearance, the accounts behind the family, and the network.
 import Link from 'next/link';
-import { Fragment } from 'react';
-import { DCLogic, useDC } from '@/lib/dc';
-import { Logo } from '@/components/Logo';
+import { useEffect, useState } from 'react';
+import { Amount, Banner, CopyButton, ExplorerLink } from '@/components/Bits';
+import { ParentShell } from '@/components/ParentShell';
+import { ccd, useApi } from '@/lib/live';
+import { setTheme, useTheme } from '@/lib/theme';
 
-class Logic extends DCLogic {
-  renderVals() {
-    const N = [
-      ['Refusals','When a shop says no to an agent',1,0],
-      ['Requests from kids','“Ask a parent” approvals · later',1,1],
-      ['Low treasury','Below 2 weeks of allowance',1,1],
-      ['Goal reached','Any shared goal hits its target',1,0],
-      ['Weekly summary','Mondays, after allowance · later',0,1]
-    ];
-    const notes = N.map(([name, desc, p, m]) => ({ name, desc, push: p ? 'on' : '', pushB: p ? 'true' : 'false', mail: m ? 'on' : '', mailB: m ? 'true' : 'false' }));
-    return { theme: this.props.theme ?? 'light', notes };
+const THEMES = [['light', 'Light'], ['dark', 'Dark'], ['', 'Match device']];
+const MORE = [
+  ['/parent/shop', 'i-store', 'Family shop', 'Things and treats you sell to your children'],
+  ['/parent/lessons', 'i-book', 'Lessons', 'Money lessons and the reward for finishing one'],
+  ['/parent/onboarding', 'i-shield', 'Prove you are over 18', 'How the adult proof works and where it stands'],
+  ['/check', 'i-qr', 'Check a badge', 'What a shop sees when it looks up an agent'],
+  ['/kid', 'i-chat', 'Child view', 'The screens your child uses'],
+  ['/merchants', 'i-bag', 'Guide for shops', 'How a shop adds the badge check'],
+];
+
+function storedTheme() {
+  try {
+    const stored = window.localStorage.getItem('jb-theme');
+    return stored === 'light' || stored === 'dark' ? stored : '';
+  } catch {
+    return '';
   }
 }
 
-export default function Settings(props) {
-  const v = useDC(Logic, props);
+function Account({ label, note, account, children }) {
   return (
-    <>
-      <div className="jb" data-theme={v.theme} style={{ width: "100%" }}>
-        <div className="shell">
-          <aside className="side" aria-label="Main">
-            <Logo href="/parent" style={{ padding: "4px 12px 20px" }} />
-            <Link className="nav" href="/parent">
-              <span className="ic i-home" aria-hidden="true"></span>
-              Family
-            </Link>
-            <Link className="nav" href="/parent/timeline">
-              <span className="ic i-clock" aria-hidden="true"></span>
-              Timeline
-            </Link>
-            <Link className="nav" href="/parent/treasury">
-              <span className="ic i-wallet" aria-hidden="true"></span>
-              Treasury
-            </Link>
-            <Link className="nav" href="/parent/goals">
-              <span className="ic i-target" aria-hidden="true"></span>
-              Goals
-            </Link>
-            <Link className="nav" href="/parent/shop">
-              <span className="ic i-store" aria-hidden="true"></span>
-              Family shop
-            </Link>
-            <Link className="nav" href="/parent/lessons">
-              <span className="ic i-book" aria-hidden="true"></span>
-              Lessons
-            </Link>
-            <Link className="nav" href="/parent/settings" aria-current="page">
-              <span className="ic i-settings" aria-hidden="true"></span>
-              Settings
-            </Link>
-          </aside>
-          <div className="main">
-            <header className="mbar">
-              <strong>
-                Settings
-              </strong>
-              <span className="testnet" style={{ marginLeft: "auto" }}>
-                Testnet
-              </span>
-            </header>
-            <header className="topbar">
-              <span className="t-sm" style={{ fontWeight: "600" }}>
-                Settings
-              </span>
-              <span className="testnet" style={{ marginLeft: "auto" }}>
-                Testnet
-              </span>
-            </header>
-            <main className="page">
-              <h1 className="t-h2">
-                Settings
-              </h1>
-              <div className="g2" style={{ alignItems: "start" }}>
-                <div className="col" style={{ gap: "20px" }}>
-                  <section className="card col" style={{ gap: "14px" }}>
-                    <h2 className="t-h4">
-                      Profile
-                    </h2>
-                    <div className="field">
-                      <label htmlFor="s-name">
-                        Name your family sees
-                      </label>
-                      <input id="s-name" className="input" defaultValue="Robin" />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="s-mail">
-                        Email for notifications
-                      </label>
-                      <input id="s-mail" className="input" defaultValue="robin@example.com" />
-                      <span className="hint">
-                        Optional. Never shared with shops.
-                      </span>
-                    </div>
-                    <div className="field">
-                      <span className="lbl">
-                        Theme
-                      </span>
-                      <div className="seg" role="group" aria-label="Theme">
-                        <button type="button" aria-pressed="false">
-                          Light
-                        </button>
-                        <button type="button" aria-pressed="false">
-                          Dark
-                        </button>
-                        <button type="button" aria-pressed="true">
-                          Match device
-                        </button>
-                      </div>
-                    </div>
-                  </section>
-                  <section className="card col" style={{ gap: "14px" }}>
-                    <h2 className="t-h4">
-                      {"Wallet & verification"}
-                    </h2>
-                    <div className="row between wrap">
-                      <div className="row">
-                        <span className="chain chain-ccd">
-                          <span className="glyph" aria-hidden="true"></span>
-                          Concordium
-                        </span>
-                        <span className="hash">
-                          {"4Gm2…x8Rt "}
-                          <span className="ic i-copy" aria-hidden="true"></span>
-                        </span>
-                      </div>
-                      <span className="pill pill-active">
-                        <span className="ic i-check" aria-hidden="true"></span>
-                        Connected
-                      </span>
-                    </div>
-                    <div className="row between wrap">
-                      <span className="pill pill-verified">
-                        <span className="ic i-shield" aria-hidden="true"></span>
-                        Verified adult
-                      </span>
-                      <a className="xlink" href="#">
-                        {"proof 3kBx…Qm7P · 14 Nov "}
-                        <span className="ic i-external" aria-hidden="true"></span>
-                      </a>
-                    </div>
-                    <p className="t-xs t-3">
-                      Your proof says “over 18” and nothing else. If you switch wallets you’ll prove again with the new one.
-                    </p>
-                    <div className="row wrap" style={{ gap: "8px" }}>
-                      <button className="btn btn-secondary btn-sm">
-                        Switch wallet
-                      </button>
-                      <button className="btn btn-ghost btn-sm">
-                        Disconnect
-                      </button>
-                    </div>
-                  </section>
-                  <section className="card col" style={{ gap: "12px" }}>
-                    <div className="row between">
-                      <h2 className="t-h4">
-                        Co-guardians
-                      </h2>
-                      <button className="btn btn-secondary btn-sm">
-                        <span className="ic i-plus sm" aria-hidden="true"></span>
-                        Invite
-                      </button>
-                    </div>
-                    <p className="t-sm t-2">
-                      A second adult who can pause agents and approve requests. They must prove they’re over 18 with their own wallet.
-                    </p>
-                    <div className="row between">
-                      <div className="row">
-                        <span className="avatar" style={{ "--av-bg": "var(--surface-3)", color: "var(--text)", fontWeight: "700" }}>
-                          R
-                        </span>
-                        <div>
-                          <strong className="t-sm">
-                            Robin (you)
-                          </strong>
-                          <div className="t-xs t-3">
-                            Owner
-                          </div>
-                        </div>
-                      </div>
-                      <span className="pill pill-verified">
-                        <span className="ic i-shield" aria-hidden="true"></span>
-                        Verified
-                      </span>
-                    </div>
-                    <div className="row between">
-                      <div className="row">
-                        <span className="avatar" style={{ "--av-bg": "var(--surface-3)", color: "var(--text)", fontWeight: "700" }}>
-                          S
-                        </span>
-                        <div>
-                          <strong className="t-sm">
-                            Sam
-                          </strong>
-                          <div className="t-xs t-3">
-                            Invited 30 Nov · link expires in 5 days
-                          </div>
-                        </div>
-                      </div>
-                      <span className="pill pill-unverified">
-                        <span className="ic i-clock" aria-hidden="true"></span>
-                        Not yet verified
-                      </span>
-                    </div>
-                  </section>
-                </div>
-                <div className="col" style={{ gap: "20px" }}>
-                  <section className="card" style={{ padding: "20px 24px 8px" }}>
-                    <div className="section-head">
-                      <h2 className="t-h4">
-                        Notifications
-                      </h2>
-                      <span className="t-xs t-3">
-                        Push · Email
-                      </span>
-                    </div>
-                    {(v.notes ?? []).map((n, i0) => (
-                      <Fragment key={i0}>
-                        <div className="rule">
-                          <div>
-                            <div className="name">
-                              {n.name}
-                            </div>
-                            <div className="desc">
-                              {n.desc}
-                            </div>
-                          </div>
-                          <span className={`switch ${n.push}`} role="switch" aria-checked={n.pushB} aria-label={`${n.name} push`}>
-                            <span className="track" aria-hidden="true"></span>
-                          </span>
-                          <span className={`switch ${n.mail}`} role="switch" aria-checked={n.mailB} aria-label={`${n.name} email`}>
-                            <span className="track" aria-hidden="true"></span>
-                          </span>
-                        </div>
-                      </Fragment>
-                    ))}
-                  </section>
-                  <section className="card col" style={{ gap: "12px" }}>
-                    <h2 className="t-h4">
-                      {"Data & privacy"}
-                    </h2>
-                    <div className="well col" style={{ gap: "8px" }}>
-                      <div className="row t-sm">
-                        <span className="ic i-check sm" aria-hidden="true" style={{ color: "var(--pos)" }}></span>
-                        We keep: first names, bean choice, age band, rules, activity
-                      </div>
-                      <div className="row t-sm">
-                        <span className="ic i-x sm" aria-hidden="true" style={{ color: "var(--text-3)" }}></span>
-                        We never keep: photos, birthdates, surnames, locations
-                      </div>
-                      <div className="row t-sm">
-                        <span className="ic i-info sm" aria-hidden="true" style={{ color: "var(--info)" }}></span>
-                        On chain (public, permanent): band, limits, status, payments, refusals
-                      </div>
-                    </div>
-                    <div className="row wrap" style={{ gap: "8px" }}>
-                      <button className="btn btn-secondary btn-sm">
-                        <span className="ic i-external sm" aria-hidden="true"></span>
-                        Export CSV
-                      </button>
-                      <button className="btn btn-secondary btn-sm">
-                        Export JSON
-                      </button>
-                    </div>
-                    <hr className="divider" />
-                    <div className="row between wrap" style={{ gap: "10px" }}>
-                      <div>
-                        <strong className="t-sm">
-                          Delete a child’s profile
-                        </strong>
-                        <div className="t-xs t-3">
-                          Removes name and bean here. On-chain records stay, with no name attached.
-                        </div>
-                      </div>
-                      <button className="btn btn-danger-outline btn-sm">
-                        Delete…
-                      </button>
-                    </div>
-                  </section>
-                </div>
-              </div>
-            </main>
-            <nav className="tabbar" aria-label="Main">
-              <Link href="/parent">
-                <span className="ic i-home" aria-hidden="true"></span>
-                Family
-              </Link>
-              <Link href="/parent/timeline">
-                <span className="ic i-clock" aria-hidden="true"></span>
-                Timeline
-              </Link>
-              <Link href="/parent/treasury">
-                <span className="ic i-wallet" aria-hidden="true"></span>
-                Treasury
-              </Link>
-              <Link href="/parent/goals">
-                <span className="ic i-target" aria-hidden="true"></span>
-                Goals
-              </Link>
-              <Link href="/parent/settings" aria-current="page">
-                <span className="ic i-settings" aria-hidden="true"></span>
-                More
-              </Link>
-            </nav>
-          </div>
-        </div>
+    <div className="col" style={{ gap: 6, padding: '14px 0', borderBottom: '1px solid var(--border)' }}>
+      <div className="row between wrap" style={{ gap: '4px 12px' }}>
+        <strong>{label}</strong>
+        {children}
       </div>
-    </>
+      <span className="t-xs t-3">{note}</span>
+      <div className="row wrap" style={{ gap: '6px 12px' }}>
+        <span className="t-mono t-sm" style={{ overflowWrap: 'anywhere', minWidth: 0 }}>{account.address}</span>
+        <CopyButton value={account.address} label={`Copy ${label.toLowerCase()} address`} />
+        <ExplorerLink href={account.url}>View on explorer</ExplorerLink>
+      </div>
+    </div>
+  );
+}
+
+export default function Settings() {
+  const { data, error, loading, reload } = useApi('/family');
+  const theme = useTheme();
+  // What the person chose on this device: 'light', 'dark' or '' (follow the device). Known only after mount.
+  const [choice, setChoice] = useState(null);
+  useEffect(() => setChoice(storedTheme()), []);
+  const choose = (value) => {
+    setTheme(value || null);
+    setChoice(value);
+  };
+
+  return (
+    <ParentShell current="settings" title="Settings" crumbs={[{ label: 'Settings' }]}>
+      <div className="col" style={{ gap: 4 }}>
+        <h1 className="t-h2">Settings</h1>
+        <p className="t-2">Appearance on this device, and the accounts behind your family.</p>
+      </div>
+
+      <nav className="card col show-narrow" id="more" aria-label="More pages" style={{ gap: 4, paddingBlock: 12, scrollMarginTop: 76 }}>
+        <h2 className="t-label" style={{ padding: '4px 0' }}>More pages</h2>
+        {MORE.map(([href, icon, label, note]) => (
+          <Link key={href} href={href} className="row" style={{ gap: 12, minHeight: 56, textDecoration: 'none', color: 'var(--text)', borderTop: '1px solid var(--border)' }}>
+            <span className={`ic ${icon}`} aria-hidden="true" style={{ color: 'var(--brand)' }}></span>
+            <span className="grow">
+              <span style={{ display: 'block', fontWeight: 650 }}>{label}</span>
+              <span className="t-xs t-3" style={{ display: 'block' }}>{note}</span>
+            </span>
+            <span className="ic i-chevron sm" aria-hidden="true" style={{ color: 'var(--text-3)' }}></span>
+          </Link>
+        ))}
+      </nav>
+
+      <div className="split">
+        <div className="col" style={{ gap: 20 }}>
+          <section className="card col" style={{ gap: 4 }} aria-live="polite">
+            <h2 className="t-h4">Accounts</h2>
+            <p className="t-sm t-2">Both are public accounts on Concordium. Anyone can look them up; nobody can move money from them without the key.</p>
+            {loading && !data ? <div className="sk" style={{ height: 150, marginTop: 12 }} role="status" aria-label="Loading accounts"></div> : null}
+            {error && !data ? (
+              <Banner kind="neg"><strong>The accounts could not be loaded.</strong> {error.message}. <button type="button" className="btn btn-ghost btn-sm" onClick={reload}>Try again</button></Banner>
+            ) : null}
+            {data ? (
+              <>
+                <Account label="Parent account" note={`Owns your family’s ${data.agents.length === 1 ? 'agent' : `${data.agents.length} agents`} in the Agent Registry and signs every rule change.`} account={data.parent} />
+                <Account label="Family treasury" note="Pays allowances, top-ups and lesson rewards." account={data.treasury}>
+                  <Amount value={ccd(data.treasury.balanceMicroCcd)} />
+                </Account>
+                <div className="row wrap" style={{ paddingTop: 14 }}>
+                  <Link className="btn btn-secondary btn-sm" href="/parent/treasury">Open treasury</Link>
+                  <Link className="btn btn-ghost btn-sm" href="/parent/onboarding">Adult proof</Link>
+                </div>
+              </>
+            ) : null}
+          </section>
+
+          {data?.devSigner ? (
+            <Banner kind="info" icon="i-info">
+              <strong>Development signer.</strong> In this build the server signs for the parent account with a test key, so there
+              is no wallet to connect or disconnect here. In the live product you approve each change in your own wallet.
+            </Banner>
+          ) : null}
+        </div>
+
+        <aside className="col aside-grid" style={{ gap: 20 }}>
+          <section className="card col" style={{ gap: 12 }}>
+            <h2 className="t-h4">Appearance</h2>
+            <div className="seg" role="group" aria-label="Theme" style={{ alignSelf: 'flex-start' }}>
+              {THEMES.map(([value, label]) => (
+                <button key={label} type="button" aria-pressed={choice === value} onClick={() => choose(value)}>{label}</button>
+              ))}
+            </div>
+            <span className="t-xs t-3">Showing the {theme} theme. The choice is remembered on this device only.</span>
+          </section>
+          <section className="card col" style={{ gap: 10 }}>
+            <div className="row between wrap"><h2 className="t-h4">Network</h2><span className="testnet">Testnet</span></div>
+            <p className="t-sm t-2">
+              JellyBean runs on the Concordium test network. CCD here has no real value, and a payment takes 10 to 35 seconds
+              to confirm.
+            </p>
+          </section>
+        </aside>
+      </div>
+    </ParentShell>
   );
 }

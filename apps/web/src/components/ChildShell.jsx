@@ -31,6 +31,7 @@ export function ChildShell({ current, agent = DEFAULT_AGENT, title, avatar = 'ta
   const theme = useTheme();
   return (
     <div className="jb child kid" data-theme={theme}>
+      <a className="skip" href="#main">Skip to content</a>
       <nav className="kid-nav" aria-label="Main">
         {TABS.map(([key, path, icon, label]) => (
           <Link key={key} href={kidHref(path, agent)} aria-current={key === current ? 'page' : undefined}>
@@ -55,7 +56,7 @@ export function ChildShell({ current, agent = DEFAULT_AGENT, title, avatar = 'ta
             <ThemeToggle />
           </span>
         </header>
-        <main className="kid-main">{children}</main>
+        <main className="kid-main" id="main">{children}</main>
       </div>
     </div>
   );

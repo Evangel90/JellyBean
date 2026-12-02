@@ -6,12 +6,14 @@ import { useState } from 'react';
 import { ageLabel, lookOf, refusalWords } from '@/components/shop/catalogue';
 import { buyWithAgent } from '@/components/shop/buy';
 import { band, ccd, shortHash, useApi } from '@/lib/live';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { useTheme } from '@/lib/theme';
 
-const INK = '#1F3D2B';
-const RUST = '#B5532E';
-const LINE = '#D8CFBC';
-const SOFT = '#5A6359';
-const MONO = "500 12px 'JetBrains Mono', monospace";
+const INK = 'var(--kp-ink)';
+const RUST = 'var(--kp-rust)';
+const LINE = 'var(--kp-line)';
+const SOFT = 'var(--kp-soft)';
+const MONO = "500 13px 'JetBrains Mono', monospace";
 const pillButton = { minHeight: 44, padding: '0 18px', borderRadius: 999, border: `1px solid ${INK}`, background: 'transparent', color: INK, font: "600 15px 'Work Sans', sans-serif", cursor: 'pointer', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' };
 
 // Errors that happen before any payment is made, in the shop's words.
@@ -28,22 +30,24 @@ const BEFORE_PAYMENT = {
 
 function Mark({ ok }) {
   return (
-    <span style={{ width: 44, height: 44, borderRadius: '50%', background: ok ? '#DCF2E6' : '#FBE3E7', color: ok ? '#12704F' : '#AF2440', display: 'grid', placeItems: 'center', flex: 'none' }}>
+    <span style={{ width: 44, height: 44, borderRadius: '50%', background: ok ? 'var(--kp-ok-bg)' : 'var(--kp-no-bg)', color: ok ? 'var(--kp-ok)' : 'var(--kp-no)', display: 'grid', placeItems: 'center', flex: 'none' }}>
       <span className={`ic ${ok ? 'i-check' : 'i-x'} lg`} aria-hidden="true"></span>
     </span>
   );
 }
 
 function Frame({ children }) {
+  const theme = useTheme();
   return (
-    <div style={{ width: '100%', minHeight: '100dvh', background: '#F4EFE4', color: '#1E2A22', fontFamily: "'Work Sans', system-ui, sans-serif" }}>
-      <header style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '18px clamp(16px, 4vw, 56px)', borderBottom: `1px solid ${LINE}`, flexWrap: 'wrap' }}>
-        <Link href="/store" style={{ font: '700 26px/1 Fraunces, serif', color: INK, textDecoration: 'none' }}>
+    <div className="kp" data-theme={theme}>
+      <header className="kp-head">
+        <Link href="/store" className="kp-logo">
           {'Kite '}<span style={{ color: RUST }}>&amp;</span>{' Pebble'}
         </Link>
-        <Link href="/store" style={{ marginLeft: 'auto', color: '#1E2A22', fontSize: 15 }}>← All things</Link>
+        <Link href="/store" className="kp-link" style={{ marginLeft: 'auto' }}>← All things</Link>
+        <ThemeToggle />
       </header>
-      <main style={{ maxWidth: 1180, margin: '0 auto', padding: 'clamp(20px, 4vw, 48px) clamp(16px, 4vw, 56px)', display: 'flex', flexWrap: 'wrap', gap: 40, alignItems: 'flex-start' }}>{children}</main>
+      <main style={{ maxWidth: 1240, margin: '0 auto', boxSizing: 'border-box', padding: 'clamp(20px, 4vw, 48px) clamp(16px, 4vw, 56px)', display: 'flex', flexWrap: 'wrap', gap: 'clamp(20px, 4vw, 48px)', alignItems: 'flex-start' }}>{children}</main>
     </div>
   );
 }
@@ -62,7 +66,7 @@ export default function StoreProduct({ itemId = '' }) {
     const waiting = catalogue.loading && !catalogue.data;
     return (
       <Frame>
-        <section style={{ flex: '1 1 380px', background: '#FFFDF8', border: `1px solid ${LINE}`, borderRadius: 14, padding: 24, display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' }} aria-live="polite">
+        <section style={{ flex: '1 1 min(100%, 340px)', background: 'var(--kp-card)', border: `1px solid ${LINE}`, borderRadius: 14, padding: 24, display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' }} aria-live="polite">
           {waiting ? (
             <p role="status" style={{ margin: 0, color: SOFT }}>Fetching this item…</p>
           ) : catalogue.error && !catalogue.data ? (
@@ -107,24 +111,24 @@ export default function StoreProduct({ itemId = '' }) {
 
   return (
     <Frame>
-      <div style={{ flex: '1 1 380px', aspectRatio: '1', maxWidth: 560, borderRadius: 8, background: look.bg, display: 'grid', placeItems: 'center', position: 'relative' }}>
+      <div style={{ flex: '1 1 min(100%, 340px)', aspectRatio: '1', maxWidth: 560, minWidth: 0, borderRadius: 8, background: look.bg, display: 'grid', placeItems: 'center', position: 'relative' }}>
         <span className={`ic ${look.icon}`} aria-hidden="true" style={{ width: '38%', height: '38%', color: look.fg }}></span>
-        <span style={{ position: 'absolute', top: 14, left: 14, background: '#FFFDF8', border: '1.5px solid #1E2A22', borderRadius: 4, font: '700 13px/1 Figtree, sans-serif', padding: '6px 8px' }}>
+        <span style={{ position: 'absolute', top: 14, left: 14, background: 'var(--kp-card)', border: '1.5px solid var(--kp-tag-edge)', borderRadius: 4, font: "700 13px/1 'Work Sans', sans-serif", padding: '6px 8px', color: 'var(--kp-tag-text)' }}>
           {item.minAge ? `Ages ${ageLabel(item.minAge)}` : 'All ages'}
         </span>
       </div>
 
-      <div style={{ flex: '1 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div style={{ flex: '1 1 min(100%, 340px)', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 18 }}>
         <h1 style={{ margin: 0, font: '600 clamp(32px, 4vw, 44px)/1.08 Fraunces, serif', color: INK }}>{item.name}</h1>
-        {item.description || item.note ? <p style={{ margin: 0, fontSize: 17, lineHeight: 1.6, color: '#3F4A41' }}>{item.description ?? item.note}</p> : null}
+        {item.description || item.note ? <p style={{ margin: 0, fontSize: 17, lineHeight: 1.6, color: 'var(--kp-text-2)' }}>{item.description ?? item.note}</p> : null}
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
           <span style={{ font: '600 30px/1 Fraunces, serif' }}>
             {price} <span style={{ font: "600 14px 'Work Sans', sans-serif", color: SOFT }}>CCD</span>
           </span>
-          <span style={{ font: '700 10px/1 Figtree, sans-serif', letterSpacing: '.08em', textTransform: 'uppercase', border: '1px dashed #B9AE97', padding: '4px 6px', borderRadius: 4, color: SOFT }}>Testnet</span>
+          <span style={{ font: "700 12px/1 'Work Sans', sans-serif", letterSpacing: '.08em', textTransform: 'uppercase', border: '1px dashed var(--kp-edge)', padding: '4px 6px', borderRadius: 4, color: SOFT }}>Testnet</span>
         </div>
 
-        <section style={{ background: '#FFFDF8', border: `1px solid ${LINE}`, borderRadius: 14, padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }} aria-live="polite">
+        <section style={{ background: 'var(--kp-card)', border: `1px solid ${LINE}`, borderRadius: 14, padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }} aria-live="polite">
           {state.phase === 'pay' || paying ? (
             <form onSubmit={pay} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <strong style={{ fontSize: 17 }}>Pay with your agent</strong>
@@ -140,14 +144,14 @@ export default function StoreProduct({ itemId = '' }) {
                   disabled={paying}
                   aria-invalid={!agentOk}
                   aria-describedby="agent-number-hint"
-                  style={{ minHeight: 48, padding: '0 14px', borderRadius: 10, border: '1px solid #B9AE97', background: '#fff', color: '#1E2A22', font: "500 16px 'JetBrains Mono', monospace", maxWidth: 220 }}
+                  style={{ minHeight: 48, padding: '0 14px', borderRadius: 10, border: '1px solid var(--kp-edge)', background: 'var(--kp-field)', color: 'var(--kp-text)', font: "500 16px 'JetBrains Mono', monospace", maxWidth: 220, width: '100%', boxSizing: 'border-box' }}
                 />
-                <span id="agent-number-hint" style={{ fontSize: 13, fontWeight: 400, color: agentOk ? SOFT : '#AF2440' }}>
+                <span id="agent-number-hint" style={{ fontSize: 13, fontWeight: 400, color: agentOk ? SOFT : 'var(--kp-no)' }}>
                   {agentOk ? 'The number on the agent’s badge, for example 1628.' : 'Enter the agent’s number, digits only.'}
                 </span>
               </label>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <button type="submit" disabled={paying || !agentOk} style={{ flex: 1, minHeight: 52, borderRadius: 999, border: 0, background: INK, color: '#F4EFE4', font: "600 16px 'Work Sans', sans-serif", display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, cursor: paying || !agentOk ? 'not-allowed' : 'pointer', opacity: paying || !agentOk ? 0.6 : 1 }}>
+                <button type="submit" disabled={paying || !agentOk} style={{ flex: 1, minHeight: 52, borderRadius: 999, border: 0, background: 'var(--kp-solid)', color: 'var(--kp-on-solid)', font: "600 16px 'Work Sans', sans-serif", display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, cursor: paying || !agentOk ? 'not-allowed' : 'pointer', opacity: paying || !agentOk ? 0.6 : 1 }}>
                   <span className="ic i-qr" aria-hidden="true"></span>
                   {paying ? 'Checking the badge…' : 'Pay with your agent'}
                 </button>
@@ -172,7 +176,7 @@ export default function StoreProduct({ itemId = '' }) {
                   <div style={{ fontSize: 14, color: SOFT }}>Paid {price} CCD by Agent #{tokenId}</div>
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 16px', fontSize: 14, background: '#F4EFE4', padding: '12px 14px', borderRadius: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '6px 16px', fontSize: 14, background: 'var(--kp-bg)', padding: '12px 14px', borderRadius: 10 }}>
                 <span style={{ color: SOFT }}>Item</span>
                 <span style={{ textAlign: 'right' }}>{item.name}</span>
                 {facts ? (
@@ -187,10 +191,10 @@ export default function StoreProduct({ itemId = '' }) {
                 ) : null}
               </div>
               <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
-                <a href={state.result.explorerUrl} target="_blank" rel="noreferrer" style={{ font: MONO, color: INK }}>
+                <a href={state.result.explorerUrl} target="_blank" rel="noreferrer" className="kp-link" style={{ font: MONO }}>
                   payment {shortHash(state.result.transaction)} ↗
                 </a>
-                <Link href="/store" style={{ fontSize: 14, color: INK }}>Back to the shop</Link>
+                <Link href="/store" className="kp-link">Back to the shop</Link>
               </div>
             </div>
           ) : null}
@@ -211,7 +215,7 @@ export default function StoreProduct({ itemId = '' }) {
                 <Link href="/store" style={pillButton}>Choose something else</Link>
                 <button type="button" onClick={again} style={{ ...pillButton, border: 0, padding: '0 6px', textDecoration: 'underline' }}>Use a different agent</button>
                 {state.result.auditTransaction ? (
-                  <a href={state.result.auditUrl} target="_blank" rel="noreferrer" style={{ font: MONO, color: INK }}>
+                  <a href={state.result.auditUrl} target="_blank" rel="noreferrer" className="kp-link" style={{ font: MONO }}>
                     record {shortHash(state.result.auditTransaction)} ↗
                   </a>
                 ) : (
@@ -224,7 +228,7 @@ export default function StoreProduct({ itemId = '' }) {
           {state.phase === 'error' ? (
             <div role="alert" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                <span style={{ width: 44, height: 44, borderRadius: '50%', background: '#F1E6C9', color: '#7A5A12', display: 'grid', placeItems: 'center', flex: 'none' }}>
+                <span style={{ width: 44, height: 44, borderRadius: '50%', background: 'var(--kp-warn-bg)', color: 'var(--kp-warn)', display: 'grid', placeItems: 'center', flex: 'none' }}>
                   <span className="ic i-alert lg" aria-hidden="true"></span>
                 </span>
                 <strong style={{ fontSize: 18 }}>{state.charged === 'no' ? 'We couldn’t start this purchase' : 'Something went wrong on our side'}</strong>

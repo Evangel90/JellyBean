@@ -9,6 +9,7 @@ import { CopyButton, StatusPill } from '@/components/Bits';
 import { band, ccd, shortBadge } from '@/lib/live';
 import { useTheme } from '@/lib/theme';
 import { Logo } from '@/components/Logo';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 const VERDICT = {
   active: { banner: 'pos', icon: 'i-check', head: 'Can pay within its rules.' },
@@ -58,6 +59,7 @@ export default function BadgeCheck({ initial = '' }) {
         <Logo href="/" />
         <span className="t-sm t-3 hide-phone">Badge check</span>
         <span className="testnet" style={{ marginLeft: 'auto' }}>Testnet</span>
+        <ThemeToggle />
       </nav>
 
       <main style={{ maxWidth: 1080, width: '100%', margin: '0 auto', padding: 'clamp(28px, 6vw, 72px) clamp(16px, 4vw, 40px)', display: 'flex', flexDirection: 'column', gap: 32, boxSizing: 'border-box' }}>
@@ -68,7 +70,7 @@ export default function BadgeCheck({ initial = '' }) {
 
         <form className="card row wrap stack-phone" style={{ gap: 12, padding: 16 }} onSubmit={submit}>
           <label htmlFor="badge-id" className="t-sm" style={{ fontWeight: 600, width: '100%' }}>Badge ID or agent number</label>
-          <div className="input-group grow" style={{ minWidth: 240 }}>
+          <div className="input-group grow" style={{ minWidth: 'min(100%, 240px)' }}>
             <span className="ic i-search" aria-hidden="true" style={{ color: 'var(--text-3)' }}></span>
             <input id="badge-id" value={input} onChange={(e) => setInput(e.target.value)} placeholder="JyP9Vd7z2nNJMgAatVwM3 or 1628" autoComplete="off" spellCheck={false} style={{ fontFamily: 'var(--font-mono)', fontSize: 14 }} />
           </div>
@@ -80,7 +82,7 @@ export default function BadgeCheck({ initial = '' }) {
 
           {state.phase === 'found' ? (
             <section className="card pad-lg" style={{ display: 'flex', flexWrap: 'wrap', gap: 32 }}>
-              <div className="col" style={{ flex: '1 1 380px', gap: 22, minWidth: 0 }}>
+              <div className="col" style={{ flex: '1 1 min(100%, 380px)', gap: 22, minWidth: 0 }}>
                 <div className="row wrap between">
                   <div className="row" style={{ gap: 12 }}>
                     <span className="avatar lg" style={{ '--av-bg': 'var(--surface-2)', color: 'var(--text-2)' }}><span className="ic i-shield xl" aria-hidden="true"></span></span>
@@ -98,7 +100,7 @@ export default function BadgeCheck({ initial = '' }) {
                     {verdict.sub ?? (agent.verifiedAdult ? 'A verified adult is accountable for this agent.' : 'No verified adult is recorded behind it yet, so a shop that requires one will refuse.')}
                   </div>
                 </div>
-                <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 16 }}>
+                <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 'clamp(10px, 2cqi, 16px)' }}>
                   <div className="well col" style={{ gap: 4 }}>
                     <dt className="t-label">Verified adult</dt>
                     <dd style={{ margin: 0, fontWeight: 650 }} className="row">

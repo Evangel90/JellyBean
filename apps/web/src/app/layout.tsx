@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: 'A money agent for every child, with a verified adult accountable for it.',
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
 const FONTS =
   'https://fonts.googleapis.com/css2?family=Gabarito:wght@500..900&family=Onest:wght@400..700&family=Lexend:wght@400..600&family=JetBrains+Mono:wght@400;500&display=swap';

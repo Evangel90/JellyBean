@@ -1,5 +1,6 @@
 'use client';
-// Frame for parent screens: side menu on desktop, top bar and tab bar on phones.
+// Frame for parent screens. Desktop: full side menu. Tablet: the menu collapses to an icon rail.
+// Phone: a top bar and a five-slot tab bar; the pages that do not fit are listed under "More" (Settings).
 import Link from 'next/link';
 import { useTheme } from '@/lib/theme';
 import { Logo } from './Logo';
@@ -15,6 +16,8 @@ const NAV = [
   ['settings', '/parent/settings', 'i-settings', 'Settings'],
 ];
 const TABS = ['family', 'timeline', 'treasury', 'goals', 'settings'];
+// Menu entries with no tab of their own light up "More" on phones.
+const tabFor = (current) => (TABS.includes(current) ? current : 'settings');
 
 /**
  * @param current  key of the active menu entry
@@ -26,21 +29,22 @@ export function ParentShell({ current, title, back, crumbs = [], children }) {
   const theme = useTheme();
   return (
     <div className="jb" data-theme={theme} style={{ width: '100%' }}>
+      <a className="skip" href="#main">Skip to content</a>
       <div className="shell">
         <aside className="side" aria-label="Main">
           <Logo href="/parent" style={{ padding: '4px 12px 22px' }} />
           {NAV.map(([key, href, icon, label]) => (
-            <Link key={key} className="nav" href={href} aria-current={key === current ? 'page' : undefined}>
+            <Link key={key} className="nav" href={href} title={label} aria-current={key === current ? 'page' : undefined}>
               <span className={`ic ${icon}`} aria-hidden="true"></span>
               {label}
             </Link>
           ))}
           <span className="spacer"></span>
-          <Link className="nav" href="/check">
+          <Link className="nav" href="/check" title="Check a badge">
             <span className="ic i-shield" aria-hidden="true"></span>
             Check a badge
           </Link>
-          <Link className="nav" href="/kid">
+          <Link className="nav" href="/kid" title="Child view">
             <span className="ic i-chat" aria-hidden="true"></span>
             Child view
           </Link>
@@ -70,10 +74,10 @@ export function ParentShell({ current, title, back, crumbs = [], children }) {
             <span className="testnet" style={{ marginLeft: 'auto' }}>Testnet</span>
             <ThemeToggle />
           </header>
-          <main className="page">{children}</main>
+          <main className="page" id="main">{children}</main>
           <nav className="tabbar" aria-label="Main">
             {NAV.filter(([key]) => TABS.includes(key)).map(([key, href, icon, label]) => (
-              <Link key={key} href={href} aria-current={key === current ? 'page' : undefined}>
+              <Link key={key} href={key === 'settings' && current !== 'settings' ? '/parent/settings#more' : href} aria-current={key === current ? 'page' : key === tabFor(current) ? 'true' : undefined}>
                 <span className={`ic ${icon}`} aria-hidden="true"></span>
                 {key === 'settings' ? 'More' : label}
               </Link>

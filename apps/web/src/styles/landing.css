@@ -132,3 +132,24 @@
   .lp-item .price{font-size:14px}
 }
 @media (prefers-reduced-motion: reduce){ .lp-float,.lp-phone{animation:none} }
+
+/* Wide screens: let the page breathe out instead of sitting in a 1200px column. */
+.lp-wrap,.lp-foot{max-width:max(1200px,min(78vw,1560px))}
+/* Touch targets and narrow-phone fit */
+.jb .lp-links a{display:inline-flex;align-items:center;min-height:44px}
+.jb .lp-foot a{display:inline-flex;align-items:center;min-height:44px}
+.lp-item{min-width:0}
+.lp-item > span:not(.art):not(.price),.lp-item > div{min-width:0}
+.lp-checks li span.v{min-width:0}
+.lp-code{max-width:100%;font-size:clamp(12px,1.1vw + 8px,14px)}
+@media (min-width: 941px) and (max-width: 1180px){
+  /* tablet landscape: the floating chips would hang off the phone mock-up */
+  .lp-chip.a{right:calc(100% - 90px)}
+  .lp-chip.b{left:calc(100% - 120px)}
+}
+@media (max-width: 380px){
+  .lp-nav .lp-wrap{gap:10px;min-height:64px}
+  .lp-step{padding:22px}
+  .lp-ledger{transform:none;padding:6px 12px}
+}
+@media (prefers-reduced-motion: reduce){ .lp-item,.lp-item:hover{transition:none;transform:none} }

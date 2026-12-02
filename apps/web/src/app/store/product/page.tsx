@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Screen from '@/screens/StoreProduct';
 
-export const metadata: Metadata = { title: 'Kite & Pebble' };
+export const metadata: Metadata = { title: { absolute: 'Kite & Pebble' } };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ item?: string | string[] }> }) {
   const { item } = await searchParams;

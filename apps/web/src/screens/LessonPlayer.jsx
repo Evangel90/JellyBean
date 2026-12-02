@@ -72,7 +72,7 @@ function LessonList({ tokenId }) {
                     </span>
                   </span>
                   {done ? (
-                    <span className="pill pill-active" style={{ flex: 'none' }}><span className="ic i-check" aria-hidden="true"></span>Done</span>
+                    <span className="pill pill-active hide-phone" style={{ flex: 'none' }}><span className="ic i-check" aria-hidden="true"></span>Done</span>
                   ) : (
                     <span className="ic i-chevron lg" aria-hidden="true" style={{ flex: 'none' }}></span>
                   )}
