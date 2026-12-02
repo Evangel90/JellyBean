@@ -1,188 +1,386 @@
 'use client';
-// GENERATED from design/LessonPlayer.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
+// A money lesson for the child: read one step at a time, answer the questions, then either look again
+// at the ones that were not right or watch the reward land in the jar. The server does the marking.
+// Without a lesson in the address this screen lists the lessons to pick from.
 import Link from 'next/link';
-import { Fragment } from 'react';
-import { DCLogic, useDC } from '@/lib/dc';
-import { BeanMark } from '@/components/art/Bean';
+import { useEffect, useRef, useState } from 'react';
+import { Bean } from '@/components/art/Bean';
+import { Banner } from '@/components/Bits';
+import { ChildShell, kidHref } from '@/components/ChildShell';
+import { completeLesson, toneOf } from '@/components/lessons/api';
+import { RewardMoment } from '@/components/lessons/RewardMoment';
+import { ccd, useApi } from '@/lib/live';
 
-class Logic extends DCLogic {
-  renderVals() {
-    const s = this.state || {};
-    const step = s.step || this.props.step || 'learn';
-    const is = { learn: step === 'learn', quiz: step === 'quiz', reward: step === 'reward' };
-    const go = { quiz: () => this.setState({ step: 'quiz' }), reward: () => this.setState({ step: 'reward' }) };
-    const stepNo = step === 'learn' ? 2 : step === 'quiz' ? 4 : 5;
-    const dots = [1,2,3,4,5].map((n) => ({ bg: n <= stepNo ? 'var(--pos)' : 'var(--surface-3)' }));
-    const pick = s.pick ?? (step === 'quiz' && this.props.step === 'quiz' ? 1 : null);
-    const A = ['A new game', 'Lunch for school', 'A sticker pack'];
-    const answers = A.map((text, i) => {
-      const chosen = pick === i, right = i === 1;
-      return {
-        text, chosen, checked: chosen ? 'true' : 'false', pick: () => this.setState({ pick: i }),
-        bg: chosen ? (right ? 'var(--pos-soft)' : 'var(--warn-soft)') : 'var(--surface)',
-        border: chosen ? (right ? 'var(--pos)' : 'var(--warn)') : 'var(--border-strong)',
-        icon: chosen ? (right ? 'i-check' : 'i-info') : '', mark: chosen ? (right ? 'Yes!' : 'Not quite') : '',
-        markColor: right ? 'var(--pos)' : 'var(--warn)'
-      };
-    });
-    const answered = pick != null;
-    const fb = pick === 1 ? { cls: 'pos', icon: 'i-check', text: 'Yes! Lunch is a need. The others can wait.' } : { cls: 'warn', icon: 'i-info', text: 'Good try. Lunch is a need, so it comes first.' };
-    return { theme: this.props.theme ?? 'light', is, go, stepNo, dots, answers, answered, fb };
-  }
+const CARD = { gap: 20, borderWidth: 2, borderRadius: 'var(--r-xl)', padding: 'clamp(20px, 5vw, 32px)' };
+const FRAME = { width: '100%', maxWidth: 720, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 };
+const BIG = { fontSize: 'clamp(19px, 4.6vw, 24px)', lineHeight: 1.45, fontWeight: 600 };
+
+const earnLine = (lesson) => (BigInt(lesson.rewardMicroCcd) > 0n ? `earn ${ccd(lesson.rewardMicroCcd)} CCD` : 'no reward');
+
+/** Moves keyboard and screen-reader focus to the new heading whenever the view changes. */
+function useFocusOn(key) {
+  const ref = useRef(null);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    ref.current?.focus();
+  }, [key]);
+  return ref;
 }
 
-export default function LessonPlayer(props) {
-  const v = useDC(Logic, props);
+function LessonList({ tokenId }) {
+  const { data, error, loading, reload } = useApi(`/lessons?agent=${tokenId}`);
+  const lessons = (data?.lessons ?? []).filter((lesson) => lesson.enabled);
+  const todo = lessons.filter((lesson) => lesson.status !== 'done');
+  const capped = data && todo.length > 0 && BigInt(data.earnedTodayMicroCcd) >= BigInt(data.dailyCapMicroCcd);
+
   return (
-    <>
-      <div className="jb child" data-theme={v.theme} style={{ width: "100%", display: "flex", flexDirection: "column" }}>
-        <header style={{ display: "flex", alignItems: "center", gap: "14px", padding: "16px clamp(16px, 3vw, 32px)" }}>
-          <Link className="btn btn-ghost btn-icon" href="/kid" aria-label="Close lesson">
-            <span className="ic i-x lg" aria-hidden="true"></span>
-          </Link>
-          <div className="grow" style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: "6px" }} role="progressbar" aria-label="Lesson progress" aria-valuenow={v.stepNo} aria-valuemin="1" aria-valuemax="5">
-            {(v.dots ?? []).map((d, i0) => (
-              <Fragment key={i0}>
-                <span style={{ height: "10px", borderRadius: "999px", background: d.bg }}></span>
-              </Fragment>
-            ))}
-          </div>
-          <span className="t-sm t-3" style={{ whiteSpace: "nowrap" }}>
-            Needs and wants
-          </span>
-        </header>
-        <main style={{ flex: "1", display: "grid", placeItems: "center", padding: "16px clamp(16px, 3vw, 32px) 32px" }}>
-          <div style={{ width: "100%", maxWidth: "720px", display: "flex", flexDirection: "column", gap: "24px" }}>
-            {v.is.learn ? (
-              <>
-                <div className="card col" style={{ gap: "20px", borderWidth: "2px", borderRadius: "var(--r-xl)", padding: "32px", alignItems: "center", textAlign: "center" }}>
-                  <div className="row" style={{ gap: "24px", justifyContent: "center" }}>
-                    <div className="col" style={{ alignItems: "center", gap: "8px" }}>
-                      <span style={{ width: "120px", height: "120px", borderRadius: "28px", background: "#DCEEFC", display: "grid", placeItems: "center" }}>
-                        <svg viewBox="0 0 64 64" width="64" aria-hidden="true">
-                          <path d="M24 8h16l-2 8 6 6v32a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4V22l6-6z" fill="#4CA7E8"></path>
-                          <path d="M20 34h24" stroke="#fff" strokeWidth="3"></path>
-                        </svg>
-                      </span>
-                      <strong>
-                        Need
-                      </strong>
-                    </div>
-                    <div className="col" style={{ alignItems: "center", gap: "8px" }}>
-                      <span style={{ width: "120px", height: "120px", borderRadius: "28px", background: "#FFE7D7", display: "grid", placeItems: "center" }}>
-                        <svg viewBox="0 0 64 64" width="64" aria-hidden="true">
-                          <rect x="10" y="30" width="44" height="14" rx="6" fill="#F08A4B"></rect>
-                          <path d="M18 30l6-10h16l6 10" fill="#F08A4B"></path>
-                          <circle cx="20" cy="46" r="6" fill="#22192E"></circle>
-                          <circle cx="44" cy="46" r="6" fill="#22192E"></circle>
-                        </svg>
-                      </span>
-                      <strong>
-                        Want
-                      </strong>
-                    </div>
-                  </div>
-                  <h1 className="t-h2">
-                    A need is something you must have.
-                  </h1>
-                  <p style={{ fontSize: "20px", maxWidth: "520px" }}>
-                    Like water, food or a warm coat. A want is nice to have, like a toy car.
-                  </p>
-                </div>
-                <div className="row" style={{ gap: "12px", justifyContent: "center" }}>
-                  <button className="btn btn-primary" style={{ minWidth: "220px" }} onClick={v.go.quiz}>
-                    Next
-                  </button>
-                </div>
-              </>
-            ) : null}
-            {v.is.quiz ? (
-              <>
-                <div className="card col" style={{ gap: "18px", borderWidth: "2px", borderRadius: "var(--r-xl)", padding: "32px" }}>
-                  <span className="t-sm t-3">
-                    Quiz · question 3 of 3
-                  </span>
-                  <h1 className="t-h2">
-                    Mia has 2 beans. Which should she buy first?
-                  </h1>
-                  <div className="col" style={{ gap: "12px" }} role="radiogroup" aria-label="Answers">
-                    {(v.answers ?? []).map((a, i0) => (
-                      <Fragment key={i0}>
-                        <button type="button" role="radio" aria-checked={a.checked} onClick={a.pick} className="btn" style={{ justifyContent: "space-between", minHeight: "64px", borderRadius: "20px", fontSize: "18px", background: a.bg, color: "var(--text)", border: `2px solid ${a.border}` }}>
-                          {a.text}
-                          {a.chosen ? (
-                            <>
-                              <span className="row" style={{ gap: "6px", color: a.markColor, fontSize: "16px" }}>
-                                <span className={`ic ${a.icon}`} aria-hidden="true"></span>
-                                {a.mark}
-                              </span>
-                            </>
-                          ) : null}
-                        </button>
-                      </Fragment>
-                    ))}
-                  </div>
-                  {v.answered ? (
-                    <>
-                      <p className={`banner ${v.fb.cls}`} style={{ fontSize: "16px" }}>
-                        <span className={`ic ${v.fb.icon}`} aria-hidden="true"></span>
-                        {v.fb.text}
-                      </p>
-                    </>
-                  ) : null}
-                </div>
-                <div className="row" style={{ gap: "12px", justifyContent: "center" }}>
-                  <button className="btn btn-primary" style={{ minWidth: "220px" }} onClick={v.go.reward}>
-                    Finish lesson
-                  </button>
-                </div>
-              </>
-            ) : null}
-            {v.is.reward ? (
-              <>
-                <div className="card col" style={{ gap: "18px", borderRadius: "var(--r-xl)", padding: "40px 32px", alignItems: "center", textAlign: "center", background: "var(--pos-soft)", borderColor: "transparent" }}>
-                  <span className="avatar xl av-grape">
-                    <BeanMark />
-                  </span>
-                  <h1 className="t-h1">
-                    Lesson done!
-                  </h1>
-                  <p style={{ fontSize: "20px" }}>
-                    You learned the difference between needs and wants.
-                  </p>
-                  <div className="row" style={{ gap: "18px", alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
-                    <span className="amt lg" style={{ color: "var(--text-3)" }}>
-                      4.00
+    <ChildShell agent={tokenId} title="Lessons" back="/kid">
+      <div style={FRAME}>
+        <div className="col" style={{ gap: 6 }}>
+          <h1 className="t-h3">Pick a lesson</h1>
+          <p className="t-2">Read the steps. Get every question right. Then a reward goes in your jar.</p>
+        </div>
+        {error ? (
+          <Banner kind="warn">
+            The lessons did not load. <button type="button" className="btn btn-ghost btn-sm" onClick={reload}>Try again</button>
+          </Banner>
+        ) : null}
+        {capped ? <Banner kind="info" icon="i-info">You have earned all your lesson rewards for today. You can still read a lesson. Rewards start again tomorrow.</Banner> : null}
+        {loading && !data ? (
+          <>
+            <div className="card sk" style={{ height: 92 }} aria-hidden="true"></div>
+            <div className="card sk" style={{ height: 92 }} aria-hidden="true"></div>
+            <div className="card sk" style={{ height: 92 }} aria-hidden="true"></div>
+          </>
+        ) : null}
+        {data && !lessons.length ? <p className="card t-2">There are no lessons switched on right now. Ask your grown-up.</p> : null}
+        <ul className="col" style={{ gap: 12, listStyle: 'none', margin: 0, padding: 0 }}>
+          {lessons.map((lesson) => {
+            const done = lesson.status === 'done';
+            return (
+              <li key={lesson.id}>
+                <Link className="lesson" href={kidHref(`/kid/lesson?lesson=${lesson.id}`, tokenId)} style={{ textDecoration: 'none', color: 'inherit' }}>
+                  <span className="art" style={toneOf(lesson.tone)}><span className={`ic ${lesson.icon} lg`} aria-hidden="true"></span></span>
+                  <span className="grow">
+                    <strong style={{ display: 'block' }}>{lesson.title}</strong>
+                    <span className="t-sm t-3" style={{ display: 'block' }}>
+                      {done ? `Done · you earned ${ccd(lesson.paidMicroCcd ?? '0')} CCD` : `${lesson.steps} steps · ${earnLine(lesson)}`}
                     </span>
-                    <span className="ic i-arrow lg" aria-hidden="true" style={{ color: "var(--pos)" }}></span>
-                    <span className="amt xl" style={{ color: "var(--pos)" }}>
-                      4.50
-                      <span className="cur">
-                        CCD
-                      </span>
-                    </span>
-                  </div>
-                  <span className="pill pill-active" style={{ height: "36px", fontSize: "16px" }}>
-                    <span className="ic i-gift" aria-hidden="true"></span>
-                    +0.50 reward in your jar
                   </span>
-                  <span className="testnet">
-                    Testnet
-                  </span>
-                </div>
-                <div className="row wrap" style={{ gap: "12px", justifyContent: "center" }}>
-                  <Link className="btn btn-primary" href="/kid" style={{ minWidth: "220px" }}>
-                    See my jar
-                  </Link>
-                  <Link className="btn btn-secondary" href="/kid">
-                    More lessons
-                  </Link>
-                </div>
-              </>
-            ) : null}
-          </div>
-        </main>
+                  {done ? (
+                    <span className="pill pill-active" style={{ flex: 'none' }}><span className="ic i-check" aria-hidden="true"></span>Done</span>
+                  ) : (
+                    <span className="ic i-chevron lg" aria-hidden="true" style={{ flex: 'none' }}></span>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </div>
-    </>
+    </ChildShell>
   );
+}
+
+function ProgressBar({ at, total }) {
+  return (
+    <div
+      role="progressbar"
+      aria-label="How far you are in this lesson"
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={at}
+      style={{ display: 'grid', gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))`, gap: 5 }}
+    >
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} style={{ height: 10, borderRadius: 999, background: i < at ? 'var(--bean-mint)' : 'var(--surface-3)' }}></span>
+      ))}
+    </div>
+  );
+}
+
+function Player({ tokenId, lessonId }) {
+  const lessonApi = useApi(`/lessons/${encodeURIComponent(lessonId)}?agent=${tokenId}`);
+  const agentApi = useApi(`/agents/${tokenId}`);
+  const lesson = lessonApi.data;
+  const bean = agentApi.data?.profile?.agent ?? 'Your bean';
+  const beanColor = agentApi.data?.profile?.avatar ?? 'grape';
+
+  // view: learn | quiz | sending | again | paid | already | cap | error
+  const [view, setView] = useState('learn');
+  const [step, setStep] = useState(0);
+  const [picks, setPicks] = useState([]); // option index per question
+  const [asking, setAsking] = useState([]); // question indexes still to answer, in order
+  const [at, setAt] = useState(0); // position in `asking`
+  const [result, setResult] = useState(null);
+  const [problem, setProblem] = useState(null);
+  const heading = useFocusOn(`${view}:${step}:${asking[at] ?? ''}`);
+
+  const moreLessons = kidHref('/kid/lesson', tokenId);
+
+  if (lessonApi.error && !lesson) {
+    const missing = lessonApi.error.status === 404;
+    return (
+      <ChildShell agent={tokenId} title="Lesson" back="/kid">
+        <div style={FRAME}>
+          <div className="card col" style={{ ...CARD, alignItems: 'flex-start' }}>
+            <h1 className="t-h3">{missing ? 'We could not find that lesson' : 'This lesson did not load'}</h1>
+            <p className="t-2">{missing ? 'It may have a new name. Pick one from the list.' : 'Check the internet and try again.'}</p>
+            <div className="row wrap">
+              {missing ? null : <button type="button" className="btn btn-primary" onClick={lessonApi.reload}>Try again</button>}
+              <Link className="btn btn-secondary" href={moreLessons}>All lessons</Link>
+            </div>
+          </div>
+        </div>
+      </ChildShell>
+    );
+  }
+
+  if (!lesson) {
+    return (
+      <ChildShell agent={tokenId} title="Lesson" back="/kid">
+        <div style={FRAME}><div className="card sk" style={{ height: 320 }} aria-hidden="true"></div></div>
+      </ChildShell>
+    );
+  }
+
+  if (!lesson.enabled) {
+    return (
+      <ChildShell agent={tokenId} title={lesson.title} back="/kid">
+        <div style={FRAME}>
+          <div className="card col" style={{ ...CARD, alignItems: 'flex-start' }}>
+            <h1 className="t-h3">This lesson is switched off</h1>
+            <p className="t-2">Your grown-up has put it away for now. There are other lessons to try.</p>
+            <Link className="btn btn-primary" href={moreLessons}>All lessons</Link>
+          </div>
+        </div>
+      </ChildShell>
+    );
+  }
+
+  const steps = lesson.steps;
+  const questions = lesson.questions;
+  const total = steps.length + questions.length;
+  const wasDone = lesson.status === 'done';
+  const reward = BigInt(lesson.rewardMicroCcd);
+  const answered = questions.length - asking.length + at;
+  const progress = view === 'learn' ? step + 1 : view === 'quiz' ? steps.length + answered + 1 : view === 'again' ? steps.length + (result?.correct ?? 0) : total;
+
+  const startQuiz = (which) => {
+    // Questions being asked again start with nothing picked.
+    if (which.length < questions.length) setPicks((old) => old.map((pick, i) => (which.includes(i) ? undefined : pick)));
+    setAsking(which);
+    setAt(0);
+    setView('quiz');
+  };
+
+  const send = async (answers) => {
+    setView('sending');
+    try {
+      const answer = await completeLesson(tokenId, lesson.id, answers);
+      setResult(answer);
+      setView(answer.outcome === 'paid' ? 'paid' : answer.outcome === 'try_again' ? 'again' : answer.outcome === 'already_done' ? 'already' : 'cap');
+    } catch (error) {
+      setProblem(error);
+      setView('error');
+    }
+  };
+
+  const question = view === 'quiz' ? questions[asking[at]] : null;
+  const pick = question ? picks[asking[at]] : undefined;
+  const explanation = view === 'quiz' && result?.outcome === 'try_again' ? result.wrong.find((w) => w.question === asking[at])?.explanation : null;
+
+  const next = () => {
+    if (at + 1 < asking.length) return void setAt(at + 1);
+    void send(questions.map((_, i) => picks[i]));
+  };
+  const back = () => {
+    if (at > 0) return void setAt(at - 1);
+    if (asking.length === questions.length) {
+      setStep(steps.length - 1);
+      setView('learn');
+    }
+  };
+
+  return (
+    <ChildShell agent={tokenId} title={lesson.title} back="/kid">
+      <div style={FRAME}>
+        <ProgressBar at={Math.min(progress, total)} total={total} />
+
+        {view === 'learn' ? (
+          <section className="card col" style={CARD} aria-live="polite">
+            <div className="row between wrap" style={{ gap: 8 }}>
+              <span className="t-label" style={{ fontSize: 14 }}>Step {step + 1} of {steps.length}</span>
+              {wasDone ? (
+                <span className="pill pill-active"><span className="ic i-check" aria-hidden="true"></span>You did this one</span>
+              ) : reward > 0n ? (
+                <span className="pill pill-verified"><span className="ic i-gift" aria-hidden="true"></span>Earn {ccd(reward)} CCD</span>
+              ) : null}
+            </div>
+            <div className="row" style={{ gap: 16, alignItems: 'flex-start' }}>
+              <span className="art hide-phone" style={{ ...toneOf(lesson.tone), width: 56, height: 56, borderRadius: 'var(--r-md)', display: 'grid', placeItems: 'center', flex: 'none' }}>
+                <span className={`ic ${lesson.icon} lg`} aria-hidden="true"></span>
+              </span>
+              <h1 ref={heading} tabIndex={-1} style={{ ...BIG, outline: 'none', minWidth: 0 }}>{steps[step]}</h1>
+            </div>
+            <div className="row wrap" style={{ gap: 12 }}>
+              {step > 0 ? <button type="button" className="btn btn-secondary" onClick={() => setStep(step - 1)}>Back</button> : null}
+              {step + 1 < steps.length ? (
+                <button type="button" className="btn btn-primary" style={{ flex: '1 1 160px' }} onClick={() => setStep(step + 1)}>Next</button>
+              ) : (
+                <button type="button" className="btn btn-primary" style={{ flex: '1 1 160px' }} onClick={() => startQuiz(questions.map((_, i) => i))}>
+                  I am ready for the questions
+                </button>
+              )}
+            </div>
+          </section>
+        ) : null}
+
+        {view === 'quiz' && question ? (
+          <section className="card col" style={CARD}>
+            <span className="t-label" style={{ fontSize: 14 }}>
+              {asking.length === questions.length ? `Question ${at + 1} of ${questions.length}` : `Look again · ${at + 1} of ${asking.length}`}
+            </span>
+            <h1 ref={heading} tabIndex={-1} id="lsn-question" style={{ ...BIG, outline: 'none' }}>{question.ask}</h1>
+            {explanation ? <Banner kind="info" icon="i-info">{explanation}</Banner> : null}
+            <div role="radiogroup" aria-labelledby="lsn-question" className="col" style={{ gap: 10 }}>
+              {question.options.map((option, i) => {
+                const chosen = pick === i;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={chosen}
+                    onClick={() => setPicks((old) => Object.assign([...old], { [asking[at]]: i }))}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 12, minHeight: 60, padding: '12px 16px', textAlign: 'left', cursor: 'pointer',
+                      font: 'inherit', fontSize: 18, fontWeight: 600, color: 'var(--text)', borderRadius: 'var(--r-lg)',
+                      background: chosen ? 'var(--brand-soft)' : 'var(--surface)',
+                      border: `2px solid ${chosen ? 'var(--brand)' : 'var(--border-strong)'}`,
+                    }}
+                  >
+                    <span aria-hidden="true" style={{ width: 24, height: 24, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', border: `2px solid ${chosen ? 'var(--brand)' : 'var(--border-strong)'}`, background: 'var(--surface)' }}>
+                      {chosen ? <span style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--brand)' }}></span> : null}
+                    </span>
+                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{option}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="row wrap" style={{ gap: 12 }}>
+              {at > 0 || asking.length === questions.length ? <button type="button" className="btn btn-secondary" onClick={back}>Back</button> : null}
+              <button type="button" className="btn btn-primary" style={{ flex: '1 1 160px' }} disabled={pick === undefined} onClick={next}>
+                {at + 1 < asking.length ? 'Next' : 'Finish lesson'}
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {view === 'sending' ? (
+          <section className="card col" style={{ ...CARD, alignItems: 'center', textAlign: 'center' }} role="status">
+            <Bean color={beanColor} face mood="calm" size={96} />
+            <h1 ref={heading} tabIndex={-1} className="t-h3" style={{ outline: 'none' }}>{bean} is checking your answers</h1>
+            <p className="t-2">If they are all right, your reward is sent to your jar. That can take half a minute. Stay on this page.</p>
+          </section>
+        ) : null}
+
+        {view === 'again' && result ? (
+          <section className="card col" style={CARD} role="status">
+            <div className="row" style={{ gap: 16 }}>
+              <Bean color={beanColor} face mood="wink" size={72} />
+              <div className="col" style={{ gap: 4, minWidth: 0 }}>
+                <h1 ref={heading} tabIndex={-1} className="t-h3" style={{ outline: 'none' }}>Good try. You got {result.correct} of {result.total}.</h1>
+                <p className="t-2">{result.wrong.length === 1 ? 'One question needs another look.' : `${result.wrong.length} questions need another look.`} You can try as many times as you like.</p>
+              </div>
+            </div>
+            <ul className="col" style={{ gap: 10, listStyle: 'none', margin: 0, padding: 0 }}>
+              {result.wrong.map((w) => (
+                <li key={w.question} className="banner warn" style={{ flexDirection: 'column', gap: 4 }}>
+                  <strong>{questions[w.question]?.ask}</strong>
+                  <span>{w.explanation}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="row wrap" style={{ gap: 12 }}>
+              <button type="button" className="btn btn-primary" style={{ flex: '1 1 160px' }} onClick={() => startQuiz(result.wrong.map((w) => w.question))}>Try again</button>
+              <button type="button" className="btn btn-secondary" onClick={() => { setStep(0); setView('learn'); }}>Read the steps again</button>
+            </div>
+          </section>
+        ) : null}
+
+        {view === 'paid' && result ? (
+          <section className="card col" style={{ ...CARD, alignItems: 'center', textAlign: 'center' }} role="status">
+            <h1 ref={heading} tabIndex={-1} className="t-h2" style={{ outline: 'none' }}>Lesson done!</h1>
+            <p className="t-2" style={{ fontSize: 18 }}>
+              {BigInt(result.rewardMicroCcd) > 0n ? `Every answer was right. You earned ${ccd(result.rewardMicroCcd)} CCD.` : 'Every answer was right.'}
+            </p>
+            {BigInt(result.rewardMicroCcd) > 0n ? (
+              <RewardMoment
+                rewardMicroCcd={result.rewardMicroCcd}
+                beforeMicroCcd={result.balanceBeforeMicroCcd}
+                afterMicroCcd={result.balanceMicroCcd}
+                explorerUrl={result.explorerUrl}
+                transaction={result.transaction}
+              />
+            ) : (
+              <Bean color={beanColor} face size={96} />
+            )}
+            <div className="row wrap" style={{ gap: 12, justifyContent: 'center', width: '100%' }}>
+              <Link className="btn btn-primary" style={{ flex: '1 1 160px' }} href={kidHref('/kid/activity', tokenId)}>See my jar</Link>
+              <Link className="btn btn-secondary" style={{ flex: '1 1 160px' }} href={moreLessons}>More lessons</Link>
+            </div>
+          </section>
+        ) : null}
+
+        {view === 'already' && result ? (
+          <section className="card col" style={{ ...CARD, alignItems: 'center', textAlign: 'center' }} role="status">
+            <Bean color={beanColor} face size={96} />
+            <h1 ref={heading} tabIndex={-1} className="t-h3" style={{ outline: 'none' }}>All right again!</h1>
+            <p className="t-2">You already got the reward for this lesson, so there is no new one. Good practice.</p>
+            <Link className="btn btn-primary" href={moreLessons}>More lessons</Link>
+          </section>
+        ) : null}
+
+        {view === 'cap' && result ? (
+          <section className="card col" style={{ ...CARD, alignItems: 'center', textAlign: 'center' }} role="status">
+            <Bean color={beanColor} face size={96} />
+            <h1 ref={heading} tabIndex={-1} className="t-h3" style={{ outline: 'none' }}>Every answer was right!</h1>
+            <p className="t-2">
+              You have earned all your lesson rewards for today ({ccd(result.dailyCapMicroCcd)} CCD a day). Do the questions again tomorrow to get this one.
+            </p>
+            <Link className="btn btn-primary" href={moreLessons}>More lessons</Link>
+          </section>
+        ) : null}
+
+        {view === 'error' ? (
+          <section className="card col" style={{ ...CARD, alignItems: 'flex-start' }} role="alert">
+            <h1 ref={heading} tabIndex={-1} className="t-h3" style={{ outline: 'none' }}>{problem?.unsure ? 'We are not sure the reward arrived' : 'That did not work'}</h1>
+            <p className="t-2">
+              {problem?.code === 'agent_revoked' ? `${bean} has been switched off, so it cannot earn rewards. Ask your grown-up.`
+                : problem?.code === 'lesson_off' ? 'This lesson was switched off. Ask your grown-up.'
+                : problem?.code === 'reward_in_progress' ? 'Your reward is already on its way. Look in your jar in a minute.'
+                : problem?.code === 'not_your_agent' || problem?.code === 'not_found' ? 'This jar is not part of your family here, so it cannot earn rewards.'
+                : problem?.unsure ? 'Look in your jar in a minute. If the reward is not there, do the questions again. You will not be paid twice.'
+                : 'Your answers are safe to send again. Nothing was paid.'}
+            </p>
+            <div className="row wrap" style={{ gap: 12 }}>
+              {['agent_revoked', 'lesson_off', 'not_your_agent', 'not_found'].includes(problem?.code) ? null : (
+                <button type="button" className="btn btn-primary" onClick={() => void send(questions.map((_, i) => picks[i]))}>Send my answers again</button>
+              )}
+              <Link className="btn btn-secondary" href={kidHref('/kid/activity', tokenId)}>See my jar</Link>
+            </div>
+          </section>
+        ) : null}
+      </div>
+    </ChildShell>
+  );
+}
+
+export default function LessonPlayer({ tokenId = '1628', lessonId = null }) {
+  return lessonId ? <Player key={`${tokenId}:${lessonId}`} tokenId={tokenId} lessonId={lessonId} /> : <LessonList tokenId={tokenId} />;
 }

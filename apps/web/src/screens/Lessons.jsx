@@ -1,342 +1,213 @@
 'use client';
-// GENERATED from design/Lessons.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
+// Lessons for the parent: how far each child has got, what has been paid in rewards, and the settings
+// for each topic (its reward, and whether the children see it at all).
 import Link from 'next/link';
-import { Fragment } from 'react';
-import { DCLogic, useDC } from '@/lib/dc';
-import { Logo } from '@/components/Logo';
-import { BeanMark } from '@/components/art/Bean';
+import { useState } from 'react';
+import { BeanFace } from '@/components/BeanFace';
+import { Amount, Banner, ExplorerLink, StatusPill } from '@/components/Bits';
+import { kidHref } from '@/components/ChildShell';
+import { toMicro, toneOf, updateLesson } from '@/components/lessons/api';
+import { ParentShell } from '@/components/ParentShell';
+import { band, ccd, clock, shortHash, useApi } from '@/lib/live';
 
-class Logic extends DCLogic {
-  renderVals() {
-    const off = (this.state && this.state.off) || { 'Crypto basics': true };
-    const T = [
-      ['Needs and wants','What we must have, and what is nice to have','6+','i-bag','#DCF2E6','#12704F'],
-      ['Saving for later','Jars, goals and waiting','6+','i-target','#E9E3FF','#5236C8'],
-      ['Earning','Work, rewards and fair pay','8+','i-gift','#FFE7D7','#9E4116'],
-      ['Prices and comparing','Same thing, different price','8+','i-search','#DCEEFC','#1D5CB4'],
-      ['Sharing and giving','Gifts, charity, splitting','6+','i-users','#FCEFCC','#8A5300'],
-      ['Spotting a scam','Too-good offers and pressure','13+','i-shield','#FBE3E7','#AF2440'],
-      ['Crypto basics','Wallets, fees, why records matter','13+','i-wallet','#ECEAE3','#4B485C']
-    ];
-    const topics = T.map(([name, desc, band, icon, bg, fg]) => {
-      const isOff = !!off[name];
-      return { name, desc, band, icon, bg, fg, on: isOff ? '' : 'on', checked: isOff ? 'false' : 'true', state: isOff ? 'Off' : 'On', toggle: () => this.setState({ off: { ...off, [name]: !isOff } }) };
-    });
-    return { theme: this.props.theme ?? 'light', topics };
-  }
-}
-
-export default function Lessons(props) {
-  const v = useDC(Logic, props);
+function ChildCard({ child }) {
+  const { profile } = child;
+  const percent = child.total ? Math.round((child.finished / child.total) * 100) : 0;
   return (
-    <>
-      <div className="jb" data-theme={v.theme} style={{ width: "100%" }}>
-        <div className="shell">
-          <aside className="side" aria-label="Main">
-            <Logo href="/parent" style={{ padding: "4px 12px 20px" }} />
-            <Link className="nav" href="/parent">
-              <span className="ic i-home" aria-hidden="true"></span>
-              Family
-            </Link>
-            <Link className="nav" href="/parent/timeline">
-              <span className="ic i-clock" aria-hidden="true"></span>
-              Timeline
-            </Link>
-            <Link className="nav" href="/parent/treasury">
-              <span className="ic i-wallet" aria-hidden="true"></span>
-              Treasury
-            </Link>
-            <Link className="nav" href="/parent/goals">
-              <span className="ic i-target" aria-hidden="true"></span>
-              Goals
-            </Link>
-            <Link className="nav" href="/parent/shop">
-              <span className="ic i-store" aria-hidden="true"></span>
-              Family shop
-            </Link>
-            <Link className="nav" href="/parent/lessons" aria-current="page">
-              <span className="ic i-book" aria-hidden="true"></span>
-              Lessons
-            </Link>
-            <Link className="nav" href="/parent/settings">
-              <span className="ic i-settings" aria-hidden="true"></span>
-              Settings
-            </Link>
-          </aside>
-          <div className="main">
-            <header className="mbar">
-              <strong>
-                Lessons
-              </strong>
-              <span className="testnet" style={{ marginLeft: "auto" }}>
-                Testnet
-              </span>
-            </header>
-            <header className="topbar">
-              <span className="t-sm" style={{ fontWeight: "600" }}>
-                Lessons
-              </span>
-              <span className="testnet" style={{ marginLeft: "auto" }}>
-                Testnet
-              </span>
-            </header>
-            <main className="page">
-              <div className="col" style={{ gap: "4px" }}>
-                <h1 className="t-h2">
-                  Lessons
-                </h1>
-                <p className="t-2">
-                  Short money lessons the agents teach. Finishing one pays a small reward from the treasury.
-                </p>
-              </div>
-              <div className="g2">
-                <article className="card col" style={{ gap: "14px" }}>
-                  <div className="row">
-                    <span className="avatar lg av-tangerine">
-                      <BeanMark />
-                    </span>
-                    <div className="grow">
-                      <h2 className="t-h4">
-                        Maya · Bean
-                      </h2>
-                      <span className="t-xs t-3">
-                        Band 8–12 · 8 lessons on
-                      </span>
-                    </div>
-                  </div>
-                  <div className="col" style={{ gap: "6px" }}>
-                    <div className="row between t-sm">
-                      <span className="t-2">
-                        Finished
-                      </span>
-                      <strong className="t-num">
-                        3 of 8
-                      </strong>
-                    </div>
-                    <div className="progress" role="progressbar" aria-label="Maya lessons finished" aria-valuenow="3" aria-valuemin="0" aria-valuemax="8">
-                      <span style={{ width: "37.5%" }}></span>
-                    </div>
-                  </div>
-                  <div className="row between t-sm">
-                    <span className="t-2">
-                      Rewards paid
-                    </span>
-                    <span className="amt pos">
-                      +1.50
-                      <span className="cur">
-                        CCD
-                      </span>
-                    </span>
-                  </div>
-                  <div className="row between t-sm">
-                    <span className="t-2">
-                      Last finished
-                    </span>
-                    <span>
-                      Needs and wants · today
-                    </span>
-                  </div>
-                  <div className="row between t-sm">
-                    <span className="t-2">
-                      Quiz score
-                    </span>
-                    <span>
-                      4 of 5 right on average
-                    </span>
-                  </div>
-                </article>
-                <article className="card col" style={{ gap: "14px" }}>
-                  <div className="row">
-                    <span className="avatar lg av-sky">
-                      <BeanMark />
-                    </span>
-                    <div className="grow">
-                      <h2 className="t-h4">
-                        Leo · Pip
-                      </h2>
-                      <span className="t-xs t-3">
-                        Band 13–15 · 10 lessons on
-                      </span>
-                    </div>
-                    <span className="pill pill-paused">
-                      <span className="ic i-pause" aria-hidden="true"></span>
-                      Rewards held
-                    </span>
-                  </div>
-                  <div className="col" style={{ gap: "6px" }}>
-                    <div className="row between t-sm">
-                      <span className="t-2">
-                        Finished
-                      </span>
-                      <strong className="t-num">
-                        5 of 10
-                      </strong>
-                    </div>
-                    <div className="progress" role="progressbar" aria-label="Leo lessons finished" aria-valuenow="5" aria-valuemin="0" aria-valuemax="10">
-                      <span style={{ width: "50%" }}></span>
-                    </div>
-                  </div>
-                  <div className="row between t-sm">
-                    <span className="t-2">
-                      Rewards paid
-                    </span>
-                    <span className="amt pos">
-                      +2.50
-                      <span className="cur">
-                        CCD
-                      </span>
-                    </span>
-                  </div>
-                  <div className="row between t-sm">
-                    <span className="t-2">
-                      Waiting (agent paused)
-                    </span>
-                    <span className="amt">
-                      0.50
-                      <span className="cur">
-                        CCD
-                      </span>
-                    </span>
-                  </div>
-                  <div className="row between t-sm">
-                    <span className="t-2">
-                      Last finished
-                    </span>
-                    <span>
-                      Spotting a scam · Mon
-                    </span>
-                  </div>
-                </article>
-              </div>
-              <div className="split">
-                <section className="card" style={{ padding: "20px 24px 8px" }}>
-                  <div className="section-head">
-                    <h2 className="t-h4">
-                      Topics
-                    </h2>
-                    <span className="t-xs t-3">
-                      Switch off a topic to hide it from every agent
-                    </span>
-                  </div>
-                  {(v.topics ?? []).map((t, i0) => (
-                    <Fragment key={i0}>
-                      <div className="rule">
-                        <div className="row">
-                          <span className="avatar" style={{ "--av-bg": t.bg, color: t.fg, borderRadius: "12px" }}>
-                            <span className={`ic ${t.icon}`} aria-hidden="true"></span>
-                          </span>
-                          <div>
-                            <div className="name">
-                              {t.name}
-                            </div>
-                            <div className="desc">
-                              {t.desc}
-                            </div>
-                          </div>
-                        </div>
-                        <span className="age">
-                          {t.band}
-                        </span>
-                        <button className={`switch ${t.on}`} type="button" role="switch" aria-checked={t.checked} aria-label={t.name} onClick={t.toggle} style={{ background: "none", border: "0", padding: "0", color: "var(--text)", font: "inherit" }}>
-                          <span className="track" aria-hidden="true"></span>
-                          <span className="t-sm" style={{ width: "28px" }}>
-                            {t.state}
-                          </span>
-                        </button>
-                      </div>
-                    </Fragment>
-                  ))}
-                </section>
-                <aside className="col" style={{ gap: "20px" }}>
-                  <section className="card col" style={{ gap: "14px" }}>
-                    <h2 className="t-h4">
-                      Reward per lesson
-                    </h2>
-                    <div className="input-group">
-                      <input aria-label="Reward per lesson" defaultValue="0.50" />
-                      <span className="unit">
-                        CCD
-                      </span>
-                    </div>
-                    <div className="seg" role="group" aria-label="Quick amounts">
-                      <button type="button" aria-pressed="false">
-                        0.25
-                      </button>
-                      <button type="button" aria-pressed="true">
-                        0.50
-                      </button>
-                      <button type="button" aria-pressed="false">
-                        1.00
-                      </button>
-                    </div>
-                    <p className="t-xs t-3">
-                      Paid once per lesson, when the quiz is finished — right or wrong. We reward finishing, not perfect scores.
-                    </p>
-                    <button className="btn btn-primary">
-                      <span className="ic i-wallet" aria-hidden="true"></span>
-                      Save · sign in wallet
-                    </button>
-                  </section>
-                  <section className="card col" style={{ gap: "8px" }}>
-                    <h2 className="t-label">
-                      This month
-                    </h2>
-                    <div className="row between t-sm">
-                      <span className="t-2">
-                        Lessons finished
-                      </span>
-                      <strong>
-                        8
-                      </strong>
-                    </div>
-                    <div className="row between t-sm">
-                      <span className="t-2">
-                        Rewards paid
-                      </span>
-                      <span className="amt pos">
-                        +4.00
-                        <span className="cur">
-                          CCD
-                        </span>
-                      </span>
-                    </div>
-                    <div className="row between t-sm">
-                      <span className="t-2">
-                        From treasury
-                      </span>
-                      <span className="t-3">
-                        38.00 CCD left
-                      </span>
-                    </div>
-                  </section>
-                </aside>
-              </div>
-            </main>
-            <nav className="tabbar" aria-label="Main">
-              <Link href="/parent">
-                <span className="ic i-home" aria-hidden="true"></span>
-                Family
-              </Link>
-              <Link href="/parent/timeline">
-                <span className="ic i-clock" aria-hidden="true"></span>
-                Timeline
-              </Link>
-              <Link href="/parent/treasury">
-                <span className="ic i-wallet" aria-hidden="true"></span>
-                Treasury
-              </Link>
-              <Link href="/parent/goals">
-                <span className="ic i-target" aria-hidden="true"></span>
-                Goals
-              </Link>
-              <Link href="/parent/settings" aria-current="page">
-                <span className="ic i-settings" aria-hidden="true"></span>
-                More
-              </Link>
-            </nav>
+    <article className="card col" style={{ gap: 14, minWidth: 0 }}>
+      <div className="row between" style={{ alignItems: 'flex-start' }}>
+        <div className="row" style={{ minWidth: 0 }}>
+          <BeanFace className={`av-${profile.avatar}`} />
+          <div style={{ minWidth: 0 }}>
+            <h2 className="t-h4">{profile.child} · {profile.agent}</h2>
+            <span className="t-xs t-3">Ages {band(child.ageBand)}</span>
           </div>
         </div>
+        {child.status === 'active' ? null : <StatusPill status={child.status} />}
       </div>
-    </>
+      <div className="col" style={{ gap: 6 }}>
+        <div className="row between t-sm"><span className="t-2">Finished</span><strong>{child.finished} of {child.total}</strong></div>
+        <div className="progress" role="progressbar" aria-label={`${profile.child}’s lessons finished`} aria-valuemin={0} aria-valuemax={child.total} aria-valuenow={child.finished}>
+          <span style={{ width: `${percent}%` }}></span>
+        </div>
+      </div>
+      <div className="row between t-sm"><span className="t-2">Rewards paid</span><Amount value={`+${ccd(child.paidMicroCcd)}`} className="pos" /></div>
+      <div className="row between t-sm"><span className="t-2">Earned today</span><Amount value={ccd(child.earnedTodayMicroCcd)} /></div>
+      {child.status === 'revoked' ? <p className="t-xs t-3">This agent is revoked, so it earns no rewards.</p> : null}
+      <hr className="divider" />
+      {child.done.length ? (
+        <ul className="col" style={{ gap: 8, listStyle: 'none', margin: 0, padding: 0 }}>
+          {child.done.map((d) => (
+            <li key={d.lessonId} className="row between wrap" style={{ gap: 6 }}>
+              <span className="t-sm" style={{ minWidth: 0 }}>
+                <strong>{d.title}</strong> <span className="t-3">· {clock(d.at)} · +{ccd(d.rewardMicroCcd)} CCD</span>
+              </span>
+              {d.explorerUrl ? <ExplorerLink href={d.explorerUrl}>{shortHash(d.transaction)}</ExplorerLink> : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="t-sm t-3">No lessons finished yet.</p>
+      )}
+      <div className="row wrap">
+        <Link className="btn btn-ghost btn-sm" href={kidHref('/kid/lesson', child.tokenId)}>Open {profile.child}’s lessons <span className="ic i-chevron sm" aria-hidden="true"></span></Link>
+      </div>
+    </article>
+  );
+}
+
+function TopicRow({ lesson, maxMicro, onSaved }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState(null);
+  const [enabled, setEnabled] = useState(lesson.enabled);
+  const inputId = `reward-${lesson.id}`;
+
+  const run = async (changes, after) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await updateLesson(lesson.id, changes);
+      after?.();
+      onSaved();
+    } catch (error) {
+      if ('enabled' in changes) setEnabled(lesson.enabled);
+      setProblem(error.code === 'reward_too_large' ? `The most a lesson can pay is ${ccd(maxMicro)} CCD.` : `That was not saved (${error.message}).`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveReward = (event) => {
+    event.preventDefault();
+    const micro = toMicro(text);
+    if (micro === null) return void setProblem('Type an amount such as 0.50.');
+    if (BigInt(micro) > BigInt(maxMicro)) return void setProblem(`The most a lesson can pay is ${ccd(maxMicro)} CCD.`);
+    void run({ rewardMicroCcd: micro }, () => setEditing(false));
+  };
+
+  const toggle = () => {
+    const nextValue = !enabled;
+    setEnabled(nextValue);
+    void run({ enabled: nextValue });
+  };
+
+  return (
+    <li className="col" style={{ gap: 10, padding: '16px 0', borderTop: '1px solid var(--border)' }}>
+      <div className="row" style={{ gap: 14, alignItems: 'flex-start' }}>
+        <span style={{ ...toneOf(lesson.tone), width: 44, height: 44, borderRadius: 'var(--r-md)', display: 'grid', placeItems: 'center', flex: 'none', opacity: enabled ? 1 : 0.5 }}>
+          <span className={`ic ${lesson.icon}`} aria-hidden="true"></span>
+        </span>
+        <div className="grow">
+          <strong style={{ display: 'block' }}>{lesson.title}</strong>
+          <span className="t-sm t-2" style={{ display: 'block' }}>{lesson.summary}</span>
+          <span className="t-xs t-3">{lesson.steps} steps · {lesson.questions} questions</span>
+        </div>
+        <button type="button" role="switch" aria-checked={enabled} aria-label={`Show “${lesson.title}” to the children`} disabled={busy} onClick={toggle} className={`switch ${enabled ? 'on' : ''}`} style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', flex: 'none' }}>
+          <span className="track"></span>
+          <span className="t-sm hide-phone" style={{ minWidth: 24 }}>{enabled ? 'On' : 'Off'}</span>
+        </button>
+      </div>
+      {editing ? (
+        <form className="row wrap" style={{ gap: 8, paddingLeft: 58 }} onSubmit={saveReward}>
+          <label className="t-sm" htmlFor={inputId} style={{ fontWeight: 650 }}>Reward</label>
+          <span className="input-group" style={{ width: 140, flex: 'none' }}>
+            <input id={inputId} inputMode="decimal" autoComplete="off" autoFocus value={text} onChange={(e) => setText(e.target.value)} aria-describedby={`${inputId}-hint`} />
+            <span className="unit">CCD</span>
+          </span>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => { setEditing(false); setProblem(null); }}>Cancel</button>
+          <span id={`${inputId}-hint`} className="t-xs t-3" style={{ flexBasis: '100%' }}>From 0 to {ccd(maxMicro)} CCD. Applies to lessons finished from now on.</span>
+        </form>
+      ) : (
+        <div className="row wrap" style={{ gap: 8, paddingLeft: 58 }}>
+          <span className="t-sm t-2">Reward</span>
+          <Amount value={ccd(lesson.rewardMicroCcd)} />
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setText(ccd(lesson.rewardMicroCcd)); setProblem(null); setEditing(true); }} aria-label={`Change the reward for “${lesson.title}”`}>
+            <span className="ic i-pencil sm" aria-hidden="true"></span>Change
+          </button>
+        </div>
+      )}
+      {problem ? <p className="t-sm" role="alert" style={{ color: 'var(--neg)', paddingLeft: 58 }}>{problem}</p> : null}
+    </li>
+  );
+}
+
+export default function Lessons() {
+  const { data, error, loading, reload } = useApi('/lessons/overview');
+  const children = data?.children ?? [];
+  const lessons = data?.lessons ?? [];
+  const on = lessons.filter((lesson) => lesson.enabled).length;
+  const notReady = error?.status === 404;
+
+  return (
+    <ParentShell current="lessons" title="Lessons" crumbs={[{ label: 'Lessons' }]}>
+      <div className="section-head">
+        <div className="col" style={{ gap: 4 }}>
+          <h1 className="t-h2">Lessons</h1>
+          <p className="t-2" style={{ maxWidth: 640 }}>Short money lessons your children read with their agent. Getting every question right pays a small reward from the treasury, once per lesson.</p>
+        </div>
+      </div>
+
+      {error ? (
+        <Banner kind="neg">
+          <strong>{notReady ? 'Lessons are not switched on for this server yet.' : 'The lessons could not be loaded.'}</strong> {notReady ? 'The API needs a restart to pick them up.' : `${error.message}.`}{' '}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={reload}>Try again</button>
+        </Banner>
+      ) : null}
+
+      <div className="split">
+        <div className="col" style={{ gap: 20, minWidth: 0 }}>
+          <div className="g2">
+            {loading && !data ? (
+              <>
+                <div className="card sk" style={{ height: 260 }} aria-hidden="true"></div>
+                <div className="card sk" style={{ height: 260 }} aria-hidden="true"></div>
+              </>
+            ) : null}
+            {children.map((child) => <ChildCard key={child.tokenId} child={child} />)}
+            {data && !children.length ? (
+              <article className="card col" style={{ gap: 10, alignItems: 'flex-start' }}>
+                <h2 className="t-h4">No children yet</h2>
+                <p className="t-sm t-2">Lessons appear for a child once they have an agent.</p>
+                <Link className="btn btn-primary btn-sm" href="/parent/agents/new">Add a child</Link>
+              </article>
+            ) : null}
+          </div>
+
+          {data ? (
+            <section className="card" style={{ paddingBottom: 8 }}>
+              <div className="section-head" style={{ paddingBottom: 12 }}>
+                <h2 className="t-h4">Topics</h2>
+                <span className="t-sm t-3">{on} of {lessons.length} on · switch one off to hide it from every child</span>
+              </div>
+              <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                {lessons.map((lesson) => <TopicRow key={lesson.id} lesson={lesson} maxMicro={data.maxRewardMicroCcd} onSaved={reload} />)}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+
+        <aside className="col" style={{ gap: 20, minWidth: 0 }}>
+          <section className="card col" style={{ gap: 10 }}>
+            <div className="row between"><h2 className="t-label">Rewards paid</h2><span className="testnet">Testnet</span></div>
+            <Amount value={data ? `+${ccd(data.totalPaidMicroCcd)}` : '—'} className="xl pos" />
+            <span className="t-sm t-2">Paid from the family treasury to your children’s agents, for all lessons so far.</span>
+            <Link className="btn btn-secondary btn-sm" href="/parent/treasury" style={{ alignSelf: 'flex-start' }}>Treasury</Link>
+          </section>
+          <section className="card col" style={{ gap: 10 }}>
+            <h2 className="t-label">How rewards work</h2>
+            <ul className="col t-sm t-2" style={{ gap: 8, margin: 0, paddingLeft: 18 }}>
+              <li>A lesson pays once per child, when every question is right. A child can try as many times as they like.</li>
+              <li>One child can earn at most {data ? ccd(data.dailyCapMicroCcd) : '2.00'} CCD a day from lessons.</li>
+              <li>A new topic pays {data ? ccd(data.defaultRewardMicroCcd) : '0.50'} CCD until you change it. The most a lesson can pay is {data ? ccd(data.maxRewardMicroCcd) : '2.00'} CCD.</li>
+              <li>A revoked agent earns nothing.</li>
+              <li>Each reward is a payment on Concordium with a note naming the lesson, so it shows in the timeline.</li>
+            </ul>
+          </section>
+        </aside>
+      </div>
+    </ParentShell>
   );
 }
