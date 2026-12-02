@@ -16,6 +16,8 @@ export interface JellyMemo {
   r?: string;
   /** External transaction hash, for payments settled on another chain. */
   x?: string;
+  /** Account address of the merchant that refused, refusals only. */
+  m?: string;
 }
 
 export const MAX_MEMO_BYTES = 256;

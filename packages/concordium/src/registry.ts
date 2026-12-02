@@ -113,6 +113,21 @@ export function signRaw(signingKeyHex: string, message: Buffer): string {
   return crypto.sign(null, message, key).toString('hex');
 }
 
+/** Checks a plain ed25519 signature against a public key (both hex). False on any malformed input. */
+export function verifyRaw(verifyKeyHex: string, message: Buffer, signatureHex: string): boolean {
+  try {
+    if (!/^[0-9a-f]{64}$/i.test(verifyKeyHex) || !/^[0-9a-f]{128}$/i.test(signatureHex)) return false;
+    const key = crypto.createPublicKey({
+      key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(verifyKeyHex, 'hex')]),
+      format: 'der',
+      type: 'spki',
+    });
+    return crypto.verify(null, message, key, Buffer.from(signatureHex, 'hex'));
+  } catch {
+    return false;
+  }
+}
+
 /** Writes one rule to the agent's on-chain record. Only the owner (the parent) can do this. */
 export async function setRule(owner: Account, tokenId: string | number, key: string, value: string): Promise<string> {
   const built = await registry<BuiltCall>('build_set_metadata', {

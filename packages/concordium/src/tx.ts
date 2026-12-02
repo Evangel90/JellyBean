@@ -33,7 +33,15 @@ export function transferWithMemo(sender: Account, to: string, microCcd: bigint, 
   );
 }
 
-/** Data-only record on chain. Used for refusals, where no payment happens. */
+/**
+ * Refusal record: a zero-amount memo transfer to the agent's own account, so the agent's history holds
+ * its refusals next to its payments. Concordium accepts zero-amount transfers (checked on testnet).
+ */
+export function writeRefusalRecord(sender: Account, agentAddress: string, memo: JellyMemo): Promise<string> {
+  return transferWithMemo(sender, agentAddress, 0n, memo);
+}
+
+/** Data-only record on chain. Refusals used this before they moved to the agent's account; kept for agents with no wallet. */
 export function writeAuditRecord(sender: Account, memo: JellyMemo): Promise<string> {
   return send(sender, Transaction.registerData({ data: encodeMemo(memo) }));
 }

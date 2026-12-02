@@ -4,22 +4,29 @@ import express from 'express';
 import type { PaymentPayload, PaymentRequirements } from '@x402/core/types';
 import {
   NETWORK,
+  RULE_KEYS,
   X402_VERSION,
   account,
+  accountVerifyKeys,
   agentTimeline,
   createFacilitator,
   facilitatorExtra,
+  getRule,
   memoFromPayment,
   registry,
+  verifyRefusal,
   writeAuditRecord,
+  writeRefusalRecord,
+  type RefusalReport,
 } from '@jellybean/concordium';
 import { createAgentRoutes } from './create.ts';
 import { familyRoutes } from './family.ts';
 import { shopRoutes } from './shop.ts';
 
-const REASONS = new Set([
-  'revoked', 'paused', 'no_adult_proof', 'age_gate', 'over_cap', 'wrong_wallet', 'bad_memo', 'payment_invalid', 'settlement_failed',
-]);
+// Refusal reports cost the sponsor a transaction each, so one merchant may only record this many per agent per window.
+const REFUSAL_LIMIT = 10;
+const REFUSAL_WINDOW_MS = 10 * 60_000;
+const KEY_CACHE_MS = 5 * 60_000;
 
 export function createApi() {
   const sponsor = account('sponsor');
@@ -58,23 +65,66 @@ export function createApi() {
       const verified = await facilitator.verify(paymentPayload, paymentRequirements);
       if (!verified.isValid) return void res.json({ success: false, errorReason: verified.invalidReason ?? 'invalid_payment' });
       if (!memo) return void res.json({ success: false, errorReason: 'missing_memo' });
-      const { agent_wallet } = await registry<{ agent_wallet: string | null }>('get_agent_wallet', { token_id: memo.a });
+      // The merchant checked the rules before its 402, but the parent may have paused or revoked the agent
+      // since then. Read both again right before sponsoring; if either read fails, nothing is settled.
+      const [{ agent_wallet }, status, paused] = await Promise.all([
+        registry<{ agent_wallet: string | null }>('get_agent_wallet', { token_id: memo.a }),
+        registry<{ exists?: boolean; active?: boolean; status?: string }>('is_active', { token_id: memo.a }),
+        getRule(memo.a, RULE_KEYS.paused),
+      ]);
       if (!agent_wallet || agent_wallet !== verified.payer) return void res.json({ success: false, errorReason: 'payer_is_not_a_registered_agent_wallet' });
+      if (!status.exists || status.active !== true || status.status !== 'Active') return void res.json({ success: false, errorReason: 'agent_revoked' });
+      if (paused === '1') return void res.json({ success: false, errorReason: 'agent_paused' });
       res.json(await facilitator.settle(paymentPayload, paymentRequirements));
     } catch (err) {
       res.json({ success: false, errorReason: String((err as Error).message ?? err) });
     }
   });
 
+  // A merchant account's public keys, read from chain and kept for a few minutes.
+  const keyCache = new Map<string, { at: number; keys: string[] }>();
+  const merchantKeys = async (address: string) => {
+    const hit = keyCache.get(address);
+    if (hit && Date.now() - hit.at < KEY_CACHE_MS) return hit.keys;
+    const keys = await accountVerifyKeys(address);
+    keyCache.set(address, { at: Date.now(), keys });
+    return keys;
+  };
+  // Times of recent reports per merchant+agent, and signatures already used (a report is good for one record).
+  const recentReports = new Map<string, number[]>();
+  const usedSignatures = new Map<string, number>();
+
+  // Records a refusal on chain at the sponsor's cost. The report must be signed by the merchant's account key.
   app.post('/facilitator/audit/refusal', async (req, res) => {
-    const { tokenId, itemId, reason } = req.body as { tokenId?: string; itemId?: string; reason?: string };
-    if (!tokenId || !/^\d+$/.test(tokenId) || !itemId || itemId.length > 64 || !reason || !REASONS.has(reason)) {
-      return void res.status(400).json({ error: 'invalid_refusal' });
-    }
+    const report = (req.body ?? {}) as Partial<RefusalReport>;
+    // Shape and age are checked before any network call; the signature needs the key from chain.
+    const early = verifyRefusal(report, []);
+    if (early === 'malformed') return void res.status(400).json({ error: 'invalid_refusal' });
+    if (early === 'stale') return void res.status(401).json({ error: 'stale_refusal' });
+    const { tokenId, itemId, reason, merchant, signature } = report as RefusalReport;
     try {
-      const status = await registry<{ exists: boolean }>('is_active', { token_id: tokenId });
+      // An account that does not exist has no keys, so its reports fail here too.
+      const keys = await merchantKeys(merchant);
+      if (verifyRefusal(report, keys) !== 'ok') return void res.status(401).json({ error: 'bad_signature' });
+
+      const now = Date.now();
+      for (const [sig, at] of usedSignatures) if (now - at > REFUSAL_WINDOW_MS) usedSignatures.delete(sig);
+      if (usedSignatures.has(signature)) return void res.status(409).json({ error: 'refusal_already_reported' });
+      const limitKey = `${merchant}:${tokenId}`;
+      const recent = (recentReports.get(limitKey) ?? []).filter((at) => now - at < REFUSAL_WINDOW_MS);
+      if (recent.length >= REFUSAL_LIMIT) return void res.status(429).json({ error: 'too_many_refusals' });
+      recentReports.set(limitKey, [...recent, now]);
+      usedSignatures.set(signature, now);
+
+      const [status, { agent_wallet }] = await Promise.all([
+        registry<{ exists: boolean }>('is_active', { token_id: tokenId }),
+        registry<{ agent_wallet: string | null }>('get_agent_wallet', { token_id: tokenId }),
+      ]);
       if (!status.exists) return void res.status(404).json({ error: 'unknown_agent' });
-      const transaction = await inOrder(() => writeAuditRecord(sponsor, { v: 1, t: 'refused', a: tokenId, i: itemId, r: reason }));
+      const memo = { v: 1, t: 'refused', a: tokenId, i: itemId, r: reason, m: merchant } as const;
+      // The record goes to the agent's own account so its history holds everything. An agent with no
+      // wallet has no account to hold it, so it falls back to a data-only record.
+      const transaction = await inOrder(() => (agent_wallet ? writeRefusalRecord(sponsor, agent_wallet, memo) : writeAuditRecord(sponsor, memo)));
       res.json({ transaction });
     } catch (err) {
       res.status(502).json({ error: String((err as Error).message ?? err) });

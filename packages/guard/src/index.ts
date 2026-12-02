@@ -13,6 +13,8 @@ import {
   getRule,
   memoFromPayment,
   registry,
+  signRefusal,
+  type RefusalSigner,
 } from '@jellybean/concordium';
 
 export interface Item {
@@ -48,6 +50,19 @@ export interface AgentRecord {
 
 export type Decision = { ok: true; agent: AgentRecord } | { ok: false; reason: RefusalReason; detail: string; agent?: AgentRecord };
 
+/** How the guard reads the Agent Registry. The default reads the chain through Concordium's registry service. */
+export interface RegistryReader {
+  /** The agent record behind a badge. Throws if the badge is unknown or the registry cannot be reached. */
+  agentByBadge(badge: string): Promise<{ token_id?: string | number; owner_account?: string; agent_wallet?: string | null; status?: string } | null | undefined>;
+  /** One rule from the agent's on-chain record, or null if it is not set. */
+  getRule(tokenId: string, key: string): Promise<string | null>;
+}
+
+export const chainRegistry: RegistryReader = {
+  agentByBadge: (badge) => registry('agent_by_token_address', { token_address: badge }),
+  getRule: (tokenId, key) => getRule(tokenId, key),
+};
+
 export interface GuardConfig {
   /** Account that receives payment. */
   payTo: string;
@@ -55,6 +70,14 @@ export interface GuardConfig {
   facilitatorUrl: string;
   /** Refuse agents whose owner has no recorded 18+ proof. */
   requireAdultProof?: boolean;
+  /**
+   * The merchant's own account address and signing key. Refusal reports are signed with it, and the
+   * facilitator only records signed reports. Without it refusals are still returned to the buyer but
+   * are not recorded on chain.
+   */
+  signer?: RefusalSigner;
+  /** Replaces the registry reader, for tests. */
+  registry?: RegistryReader;
 }
 
 const refuse = (reason: RefusalReason, detail: string, agent?: AgentRecord): Decision => ({ ok: false, reason, detail, agent });
@@ -68,10 +91,11 @@ export function minAgeOfBand(band: string | null): number | null {
 /** Decides whether the agent behind a badge may buy an item. Reads only on-chain data. Fails closed. */
 export async function checkAgent(badge: string | undefined, item: Item, config: GuardConfig): Promise<Decision> {
   if (!badge) return refuse('no_badge', 'No agent badge was presented.');
+  const reader = config.registry ?? chainRegistry;
 
-  let record: any;
+  let record: Awaited<ReturnType<RegistryReader['agentByBadge']>>;
   try {
-    record = await registry('agent_by_token_address', { token_address: badge });
+    record = await reader.agentByBadge(badge);
   } catch (err) {
     const message = String((err as Error).message ?? err);
     return /not found|unknown|invalid|no agent/i.test(message)
@@ -79,15 +103,15 @@ export async function checkAgent(badge: string | undefined, item: Item, config: 
       : refuse('registry_unavailable', 'The Agent Registry could not be reached, so the purchase was not allowed.');
   }
   const tokenId = record?.token_id != null ? String(record.token_id) : undefined;
-  if (!tokenId || !record.owner_account) return refuse('unknown_agent', 'This badge does not resolve to a registered agent.');
+  if (!tokenId || !record?.owner_account) return refuse('unknown_agent', 'This badge does not resolve to a registered agent.');
 
   let paused: string | null, ageBand: string | null, cap: string | null, adultProof: string | null;
   try {
     [paused, ageBand, cap, adultProof] = await Promise.all([
-      getRule(tokenId, RULE_KEYS.paused),
-      getRule(tokenId, RULE_KEYS.ageBand),
-      getRule(tokenId, RULE_KEYS.maxPerPurchase),
-      getRule(tokenId, RULE_KEYS.adultProof),
+      reader.getRule(tokenId, RULE_KEYS.paused),
+      reader.getRule(tokenId, RULE_KEYS.ageBand),
+      reader.getRule(tokenId, RULE_KEYS.maxPerPurchase),
+      reader.getRule(tokenId, RULE_KEYS.adultProof),
     ]);
   } catch {
     return refuse('registry_unavailable', 'The agent\'s rules could not be read, so the purchase was not allowed.');
@@ -135,13 +159,10 @@ async function post<T>(url: string, body: unknown): Promise<T> {
 
 /** Records a refusal on chain through the facilitator's audit endpoint. Never blocks the response on failure. */
 async function reportRefusal(config: GuardConfig, decision: Extract<Decision, { ok: false }>, item: Item): Promise<string | undefined> {
-  if (!decision.agent) return undefined;
+  if (!decision.agent || !config.signer) return undefined;
   try {
-    const res = await post<{ transaction?: string }>(`${config.facilitatorUrl}/audit/refusal`, {
-      tokenId: decision.agent.tokenId,
-      itemId: item.id,
-      reason: decision.reason,
-    });
+    const report = signRefusal(config.signer, { tokenId: decision.agent.tokenId, itemId: item.id, reason: decision.reason });
+    const res = await post<{ transaction?: string }>(`${config.facilitatorUrl}/audit/refusal`, report);
     return res.transaction;
   } catch {
     return undefined;

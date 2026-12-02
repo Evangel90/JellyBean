@@ -1,6 +1,6 @@
 // The parent's view of what an agent did, rebuilt from chain data alone.
-// Payments, allowances and rewards are memo transfers on the agent's account.
-// Refusals are data-only records written by the sponsor account.
+// Everything is a memo transfer on the agent's own account: payments, allowances, rewards, and
+// refusals (zero-amount transfers from the audit account, carrying the refusing merchant's address).
 import { WALLET_PROXY, explorerTx, getJson } from './chain.ts';
 import { decodeMemo, type JellyMemo, type MemoType } from './memo.ts';
 
@@ -11,6 +11,7 @@ export interface TimelineEvent {
   amountMicroCcd: string;
   itemId?: string;
   reason?: string;
+  /** The other account: who was paid or who paid. For refusals, the merchant that refused (absent on legacy records). */
   counterparty?: string;
   transaction: string;
   explorerUrl: string;
@@ -31,13 +32,20 @@ interface ProxyTx {
   };
 }
 
-async function accountTransactions(address: string, maxPages = 10): Promise<ProxyTx[]> {
+async function accountTransactions(
+  address: string,
+  opts: { maxPages?: number; order?: 'ascending' | 'descending'; untilSeconds?: number } = {},
+): Promise<ProxyTx[]> {
+  const { maxPages = 10, order = 'descending', untilSeconds } = opts;
   const all: ProxyTx[] = [];
   let from: number | undefined;
   for (let page = 0; page < maxPages; page++) {
-    const url = `${WALLET_PROXY}/v1/accTransactions/${address}?limit=100&order=descending${from ? `&from=${from}` : ''}`;
+    const url = `${WALLET_PROXY}/v1/accTransactions/${address}?limit=100&order=${order}${from ? `&from=${from}` : ''}`;
     const res = await getJson<{ transactions: ProxyTx[] }>(url);
-    all.push(...res.transactions);
+    for (const tx of res.transactions) {
+      if (untilSeconds != null && tx.blockTime > untilSeconds) return all;
+      all.push(tx);
+    }
     if (res.transactions.length < 100) break;
     from = res.transactions[res.transactions.length - 1].id;
   }
@@ -45,34 +53,56 @@ async function accountTransactions(address: string, maxPages = 10): Promise<Prox
 }
 
 function toEvent(tx: ProxyTx, memo: JellyMemo, agentAddress: string): TimelineEvent {
+  const refused = memo.t === 'refused';
   const outgoing = tx.details.transferSource === agentAddress;
   const amount = tx.details.transferAmount ?? '0';
   return {
     type: memo.t,
     time: new Date(tx.blockTime * 1000).toISOString(),
-    amountMicroCcd: memo.t === 'refused' ? '0' : outgoing ? `-${amount}` : amount,
+    amountMicroCcd: refused ? '0' : outgoing ? `-${amount}` : amount,
     itemId: memo.i,
     reason: memo.r,
-    counterparty: memo.t === 'refused' ? undefined : outgoing ? tx.details.transferDestination : tx.details.transferSource,
+    counterparty: refused ? memo.m : outgoing ? tx.details.transferDestination : tx.details.transferSource,
     transaction: tx.transactionHash,
     explorerUrl: explorerTx(tx.transactionHash),
   };
 }
 
-/** Everything recorded on chain for one agent, newest first. */
-export async function agentTimeline(opts: { tokenId: string; agentAddress: string; auditAddress: string }): Promise<TimelineEvent[]> {
-  const [own, audit] = await Promise.all([accountTransactions(opts.agentAddress), accountTransactions(opts.auditAddress)]);
+// LEGACY FALLBACK. Before refusals moved to the agent's account they were data-only (registerData)
+// records on the audit account, with no merchant address. Only that account's early history is read,
+// oldest first, stopping at this date, so the cost does not grow with the audit account's activity.
+// Delete this once no agent with pre-cutoff refusals (agent 1628 has 4) needs to show them.
+const LEGACY_REFUSALS_UNTIL_SECONDS = Date.parse('2026-12-04T00:00:00Z') / 1000;
+
+async function legacyRefusals(tokenId: string, agentAddress: string, auditAddress: string): Promise<TimelineEvent[]> {
+  const txs = await accountTransactions(auditAddress, { order: 'ascending', untilSeconds: LEGACY_REFUSALS_UNTIL_SECONDS });
   const events: TimelineEvent[] = [];
-  for (const tx of own) {
-    if (tx.details.outcome !== 'success' || !tx.details.memo) continue;
-    const memo = decodeMemo(tx.details.memo);
-    if (memo && memo.a === opts.tokenId) events.push(toEvent(tx, memo, opts.agentAddress));
-  }
-  for (const tx of audit) {
+  for (const tx of txs) {
     if (tx.details.outcome !== 'success' || tx.details.type !== 'registerData') continue;
     const hex = tx.details.registeredData ?? tx.details.memo;
     const memo = typeof hex === 'string' ? decodeMemo(hex) : undefined;
-    if (memo && memo.t === 'refused' && memo.a === opts.tokenId) events.push(toEvent(tx, memo, opts.agentAddress));
+    if (memo && memo.t === 'refused' && memo.a === tokenId) events.push(toEvent(tx, memo, agentAddress));
+  }
+  return events;
+}
+
+/**
+ * Everything recorded on chain for one agent, newest first, read from the agent's own account.
+ * `auditAddress` is the account that writes refusal records: a refusal memo from anyone else is ignored,
+ * since anyone can send a transfer to the agent.
+ */
+export async function agentTimeline(opts: { tokenId: string; agentAddress: string; auditAddress: string }): Promise<TimelineEvent[]> {
+  const [own, legacy] = await Promise.all([
+    accountTransactions(opts.agentAddress),
+    legacyRefusals(opts.tokenId, opts.agentAddress, opts.auditAddress).catch(() => [] as TimelineEvent[]),
+  ]);
+  const events: TimelineEvent[] = [...legacy];
+  for (const tx of own) {
+    if (tx.details.outcome !== 'success' || !tx.details.memo) continue;
+    const memo = decodeMemo(tx.details.memo);
+    if (!memo || memo.a !== opts.tokenId) continue;
+    if (memo.t === 'refused' && tx.details.transferSource !== opts.auditAddress) continue;
+    events.push(toEvent(tx, memo, opts.agentAddress));
   }
   return events.sort((a, b) => b.time.localeCompare(a.time));
 }
