@@ -270,3 +270,6 @@ export function sell(config: GuardConfig, findItem: (req: Request) => Item | und
     res.json({ item: { id: item.id, name: item.name }, delivered: deliver(item), receipt: { transaction: settled.transaction, payer: verified.payer } });
   };
 }
+
+// Payers on EVM chains: resolve the Ethereum key to its agent, then apply the same checks.
+export * from './evm.ts';

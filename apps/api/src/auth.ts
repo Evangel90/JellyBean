@@ -12,6 +12,7 @@ const PUBLIC_GET = [
   /^\/familyshop\/items$/, // the family shop's storefront
   /^\/familyshop\/items\/[^/]+$/, // and its x402 endpoint, called by agents
   /^\/shops\/[^/]+\/items$/, // public catalogues
+  /^\/evm\/0x[0-9a-fA-F]{40}$/, // a shop on an EVM chain resolving a payer to its agent
 ];
 
 /**

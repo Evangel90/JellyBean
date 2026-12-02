@@ -68,7 +68,7 @@ export function eligibility(item, agent) {
     if (age == null || age < item.minAge) return { can: false, code: 'age_gate', why: `For ages ${item.minAge} and up` };
   }
   if (cap == null) return { can: false, code: 'over_cap', why: 'Your grown-up has not set a limit yet' };
-  if (price > cap) return { can: false, code: 'over_cap', why: `More than ${plain(cap)} at a time`, saveable: true };
+  if (price > cap) return { can: false, code: 'over_cap', why: `More than ${plain(cap)} at a time. Ask your grown-up` };
   if (price > balance) return { can: false, code: 'short', why: `You need ${plain(price - balance)} more`, saveable: true };
   return { can: true };
 }

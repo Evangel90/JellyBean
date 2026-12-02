@@ -37,7 +37,7 @@ function ChildCard({ agent, last }) {
         <div className="col" style={{ gap: 2, alignItems: 'flex-end' }}>
           <span className="t-label">Limit</span>
           <span className="t-sm" style={{ fontWeight: 600 }}>{agent.maxPerPurchaseMicroCcd ? `${ccd(agent.maxPerPurchaseMicroCcd)} CCD / purchase` : 'Not set'}</span>
-          <span className="t-xs t-3">{agent.verifiedAdult ? 'Verified adult on record' : 'Adult proof not recorded yet'}</span>
+          <span className="t-xs t-3">{agent.verifiedAdult ? (agent.adultProofSimulated ? 'Adult proof simulated for testing' : 'Verified adult on record') : 'Adult proof not recorded yet'}</span>
         </div>
       </div>
       <hr className="divider" />

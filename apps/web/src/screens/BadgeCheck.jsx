@@ -165,7 +165,7 @@ export default function BadgeCheck({ initial = '' }) {
                   <div className="well col" style={{ gap: 4 }}><dt className="t-label">Limit per purchase</dt><dd style={{ margin: 0, fontWeight: 650 }}>{agent.maxPerPurchaseMicroCcd ? `${ccd(agent.maxPerPurchaseMicroCcd)} CCD` : 'Not set'}</dd></div>
                   <div className="well col" style={{ gap: 4 }}>
                     <dt className="t-label">Chains</dt>
-                    <dd style={{ margin: 0 }} className="row wrap"><span className="chain chain-ccd"><span className="glyph" aria-hidden="true"></span>Concordium</span></dd>
+                    <dd style={{ margin: 0 }} className="row wrap"><span className="chain chain-ccd"><span className="glyph" aria-hidden="true"></span>Concordium</span>{agent.chains?.includes('ethereum') ? <span className="chain chain-eth"><span className="glyph" aria-hidden="true"></span>Ethereum</span> : null}</dd>
                   </div>
                 </dl>
                 <p className="t-xs t-3" style={{ margin: 0 }}>Read from the Concordium Agent Registry on testnet.</p>

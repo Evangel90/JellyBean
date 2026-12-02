@@ -22,6 +22,7 @@ import {
 } from '@jellybean/concordium';
 
 interface RegistryRecord {
+  external_reference?: unknown;
   token_id: string | number;
   token_address?: string;
   owner_account: string;
@@ -123,7 +124,8 @@ async function publicFacts(record: RegistryRecord) {
     adultProofProblem: proof.ok ? null : proof.problem,
     ageBand,
     maxPerPurchaseMicroCcd: cap && /^\d+$/.test(cap) ? cap : null,
-    chains: ['concordium'],
+    // An agent with an external key bound to it (see @jellybean/evm) carries the same identity on Ethereum.
+    chains: record.external_reference ? ['concordium', 'ethereum'] : ['concordium'],
     registeredAt: record.registered_at ?? null,
   };
 }
@@ -277,7 +279,7 @@ export function familyRoutes(deps: { sponsor: Account; shopNames: Record<string,
       if (!record) return void res.status(404).json({ error: 'not_found' });
       if (record.owner_account !== parent.address) return void res.status(403).json({ error: 'not_your_agent' });
       if (!record.agent_wallet) return void res.status(409).json({ error: 'agent_has_no_wallet' });
-      const transaction = await asTreasury(() => transferWithMemo(treasury, record.agent_wallet!, amount, { v: 1, t: 'allowance', a: req.params.tokenId }));
+      const transaction = await asTreasury(() => transferWithMemo(treasury, record.agent_wallet!, amount, { v: 1, t: 'allowance', a: req.params.tokenId, r: 'topup' }));
       clearCacheNowAndSoon();
       res.json({ transaction, explorerUrl: explorerTx(transaction) });
     } catch (err) {

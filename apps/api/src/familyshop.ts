@@ -7,7 +7,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Router, type Request } from 'express';
 import type { PaymentPayload } from '@x402/core/types';
-import { SECRETS_DIR, account, decodeHeader, explorerTx, memoFromPayment } from '@jellybean/concordium';
+import { SECRETS_DIR, account, decodeHeader, explorerTx, memoFromPayment, simulatedProofAllowed } from '@jellybean/concordium';
 import { sell, type Item } from '@jellybean/guard';
 import { clearCache, profileOf } from './family.ts';
 import { fail } from './shared.ts';
@@ -154,7 +154,14 @@ export function familyShopRoutes() {
 
   const guarded = sell(
     // Paid to, and refusals signed by, the family shop's own account. The facilitator is this same API.
-    { payTo: merchant.address, signer: merchant, facilitatorUrl: `http://localhost:${port}/facilitator` },
+    {
+      payTo: merchant.address,
+      signer: merchant,
+      facilitatorUrl: `http://localhost:${port}/facilitator`,
+      // Same switches as the outside shop: require a verified adult, and whether a simulated proof counts.
+      requireAdultProof: process.env.REQUIRE_ADULT_PROOF === '1',
+      allowSimulatedProof: simulatedProofAllowed(),
+    },
     (req: Request): Item | undefined => {
       const item = load().items.find((i) => i.active && i.id === req.params.id);
       return item ? { id: item.id, name: item.name, priceMicroCcd: BigInt(item.priceMicroCcd), minAge: item.minAge } : undefined;

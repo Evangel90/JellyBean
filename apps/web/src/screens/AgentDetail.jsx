@@ -11,6 +11,7 @@ import { ParentShell } from '@/components/ParentShell';
 import { RevokeDialog } from '@/components/treasury/RevokeDialog';
 import { MAX_WEEKLY_MICRO, errorText, payoutDay, putApi } from '@/components/treasury/api';
 import { band, ccd, postApi, shortBadge, shortHash, toRow, useApi } from '@/lib/live';
+import LinkedEthereum from '@/components/evm/LinkedEthereum';
 
 const BANDS = ['5-7', '8-12', '13-15', '16-17'];
 const MAX_TOPUP_MICRO = 100_000_000n; // the API's cap for one top-up
@@ -334,7 +335,7 @@ export default function AgentDetail({ tokenId }) {
 
             <div className="rule">
               <div><div className="name">Verified adult</div><div className="desc">Public · your 18+ proof stands behind this agent</div></div>
-              <span className="val">{agent.verifiedAdult ? 'Yes' : 'Not yet'}</span>
+              <span className="val">{agent.verifiedAdult ? (agent.adultProofSimulated ? 'Simulated for testing' : 'Yes') : 'Not yet'}</span>
               {agent.verifiedAdult || revoked ? <span></span> : <Link className="btn btn-ghost btn-sm" href="/parent/onboarding">Prove 18+</Link>}
             </div>
             <div className="row between wrap" style={{ padding: '12px 0', gap: 8 }}>
@@ -398,11 +399,8 @@ export default function AgentDetail({ tokenId }) {
               <span className="chain chain-ccd"><span className="glyph" aria-hidden="true"></span>Concordium</span>
               {agent.wallet ? <ExplorerLink href={agent.walletUrl}>{shortHash(agent.wallet)}</ExplorerLink> : <span className="t-xs t-3">Not linked</span>}
             </div>
-            <div className="row between">
-              <span className="chain chain-eth"><span className="glyph" aria-hidden="true"></span>Ethereum</span>
-              <span className="t-xs t-3">Not linked yet</span>
-            </div>
-            <p className="t-xs t-3">Shops only accept payment from a wallet linked here.</p>
+            <LinkedEthereum tokenId={agent.tokenId} disabled={locked} />
+            <p className="t-xs t-3">Shops only accept payment from a wallet linked here. The Ethereum key carries the same identity and rules; paying on Ethereum is not built yet.</p>
           </section>
 
           {revoked ? (

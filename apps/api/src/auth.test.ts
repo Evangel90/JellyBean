@@ -19,6 +19,7 @@ const PUBLIC: [string, string][] = [
   ['GET', '/familyshop/items/sticker-pack'],
   ['GET', '/shops/outside/items'],
   ['GET', '/shops/family/items'],
+  ['GET', '/evm/0x0000000000000000000000000000000000000001'],
 ];
 
 // Every other route the API has today, plus paths that try to look public.
@@ -65,7 +66,7 @@ const PROTECTED: [string, string][] = [
   ['GET', '/agents/1628/evm'],
   ['POST', '/agents/1628/evm/link'],
   ['GET', '/agents/1628/evm/link/abc'],
-  ['GET', '/evm/0x0000000000000000000000000000000000000001'],
+  ['GET', '/evm/not-an-address'],
   // The family shop's own management routes sit next to its public storefront.
   ['GET', '/familyshop/manage'],
   ['POST', '/familyshop/items'],
