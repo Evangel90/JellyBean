@@ -1,394 +1,311 @@
 'use client';
-// GENERATED from design/Treasury.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
+// Treasury and weekly allowance for the parent. The balance and the payout history are read from
+// chain; the weekly amounts are private settings kept by the JellyBean API.
 import Link from 'next/link';
-import { DCLogic, useDC } from '@/lib/dc';
-import { Logo } from '@/components/Logo';
-import { BeanMark } from '@/components/art/Bean';
+import { useState } from 'react';
+import { BeanFace } from '@/components/BeanFace';
+import { Amount, Banner, CopyButton, ExplorerLink } from '@/components/Bits';
+import { ParentShell } from '@/components/ParentShell';
+import { AddressQr } from '@/components/treasury/AddressQr';
+import { MAX_WEEKLY_MICRO, errorText, payoutDay, payoutDayLong, payoutHour, payoutReason, putApi, runJob, toMicro } from '@/components/treasury/api';
+import { ccd, clock, shortHash, useApi } from '@/lib/live';
 
-class Logic extends DCLogic {
-  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+const CRUMBS = [{ label: 'Treasury & allowance' }];
+const weeks = (n) => (n === 1 ? '1 week' : `${n.toLocaleString('en-US')} weeks`);
+
+// The line under each child's name in the allowance list.
+function rowStatus(row, data) {
+  if (row.status === 'revoked') return 'Revoked · never paid';
+  if (row.status === 'off') return 'No weekly allowance';
+  if (row.status === 'paused') return 'Paused · held until resumed';
+  if (row.status === 'paid') return `Paid this week · next ${payoutDay(data.nextPayoutAt)}`;
+  if (!data.payoutTimePassed) return `Next: ${payoutDay(data.nextPayoutAt)}`;
+  return data.automatic ? 'Due now · goes out at the next check, within 10 minutes' : 'Due now · not paid yet this week';
 }
 
-export default function Treasury(props) {
-  const v = useDC(Logic, props);
+function PayoutResults({ run }) {
+  const pending = run.status === 'pending';
   return (
-    <>
-      <div className="jb" data-theme={v.theme} style={{ width: "100%" }}>
-        <div className="shell">
-          <aside className="side" aria-label="Main">
-            <Logo href="/parent" style={{ padding: "4px 12px 20px" }} />
-            <Link className="nav" href="/parent">
-              <span className="ic i-home" aria-hidden="true"></span>
-              Family
-            </Link>
-            <Link className="nav" href="/parent/timeline">
-              <span className="ic i-clock" aria-hidden="true"></span>
-              Timeline
-            </Link>
-            <Link className="nav" href="/parent/treasury" aria-current="page">
-              <span className="ic i-wallet" aria-hidden="true"></span>
-              Treasury
-            </Link>
-            <Link className="nav" href="/parent/goals">
-              <span className="ic i-target" aria-hidden="true"></span>
-              Goals
-            </Link>
-            <Link className="nav" href="/parent/shop">
-              <span className="ic i-store" aria-hidden="true"></span>
-              Family shop
-            </Link>
-            <Link className="nav" href="/parent/lessons">
-              <span className="ic i-book" aria-hidden="true"></span>
-              Lessons
-            </Link>
-            <Link className="nav" href="/parent/settings">
-              <span className="ic i-settings" aria-hidden="true"></span>
-              Settings
-            </Link>
-          </aside>
-          <div className="main">
-            <header className="mbar">
-              <strong>
-                Treasury
-              </strong>
-              <span className="testnet" style={{ marginLeft: "auto" }}>
-                Testnet
-              </span>
-            </header>
-            <header className="topbar">
-              <span className="t-sm" style={{ fontWeight: "600" }}>
-                {"Treasury & allowance"}
-              </span>
-              <span className="testnet" style={{ marginLeft: "auto" }}>
-                Testnet
-              </span>
-            </header>
-            <main className="page">
-              <h1 className="t-h2">
-                {"Treasury & allowance"}
-              </h1>
-              <div className="banner warn" role="status">
-                <span className="ic i-alert" aria-hidden="true"></span>
-                <div className="grow">
-                  <strong>
-                    Low-balance warning (shown below 2 weeks of allowance).
-                  </strong>
-                  {" Treasury covers 3 weeks today, so this banner is a preview of the state."}
-                </div>
-              </div>
-              <div className="split">
-                <div className="col" style={{ gap: "20px", minWidth: "0" }}>
-                  <section className="card pad-lg col" style={{ gap: "18px" }}>
-                    <div className="row between wrap">
-                      <span className="t-label">
-                        Family treasury
-                      </span>
-                      <a className="xlink" href="#">
-                        {"treasury 5Hq2…Lr9c "}
-                        <span className="ic i-external" aria-hidden="true"></span>
-                      </a>
-                    </div>
-                    <div className="row wrap" style={{ gap: "12px", alignItems: "baseline" }}>
-                      <span className="amt xl">
-                        38.00
-                        <span className="cur">
-                          CCD
-                        </span>
-                      </span>
-                      <span className="testnet">
-                        Testnet
-                      </span>
-                    </div>
-                    <div className="col" style={{ gap: "6px" }}>
-                      <div className="progress brand" role="progressbar" aria-label="Weeks covered" aria-valuenow="3" aria-valuemin="0" aria-valuemax="8">
-                        <span style={{ width: "37%" }}></span>
-                      </div>
-                      <span className="t-xs t-3">
-                        Covers about 3 weeks of allowance (11.00 CCD / week)
-                      </span>
-                    </div>
-                    <hr className="divider" />
-                    <div className="row wrap" style={{ gap: "12px", alignItems: "flex-end" }}>
-                      <div className="field grow" style={{ minWidth: "180px" }}>
-                        <label htmlFor="fund-amt">
-                          Add from your wallet
-                        </label>
-                        <div className="input-group">
-                          <input id="fund-amt" defaultValue="20.00" />
-                          <span className="unit">
-                            CCD
-                          </span>
-                        </div>
-                      </div>
-                      <button className="btn btn-primary">
-                        <span className="ic i-wallet" aria-hidden="true"></span>
-                        Fund treasury
-                      </button>
-                    </div>
-                    <div className="row wrap" style={{ gap: "6px" }}>
-                      <button className="btn btn-secondary btn-sm">
-                        + 11 (1 week)
-                      </button>
-                      <button className="btn btn-secondary btn-sm">
-                        + 44 (4 weeks)
-                      </button>
-                    </div>
-                  </section>
-                  <section className="card" style={{ padding: "20px 24px 8px" }}>
-                    <div className="section-head">
-                      <h2 className="t-h4">
-                        Weekly allowance
-                      </h2>
-                      <span className="t-xs t-3">
-                        Changes need a wallet signature
-                      </span>
-                    </div>
-                    <div className="rule">
-                      <div className="row">
-                        <span className="avatar av-tangerine">
-                          <BeanMark />
-                        </span>
-                        <div>
-                          <div className="name">
-                            Maya · Bean
-                          </div>
-                          <div className="desc">
-                            Next: Mon 7 Dec, 08:00
-                          </div>
-                        </div>
-                      </div>
-                      <span className="val">
-                        5.00 CCD
-                      </span>
-                      <button className="btn btn-ghost btn-sm">
-                        <span className="ic i-pencil sm" aria-hidden="true"></span>
-                        Edit
-                      </button>
-                    </div>
-                    <div className="rule">
-                      <div className="row">
-                        <span className="avatar av-sky">
-                          <BeanMark />
-                        </span>
-                        <div>
-                          <div className="name">
-                            Leo · Pip
-                          </div>
-                          <div className="desc row" style={{ gap: "6px" }}>
-                            <span className="pill pill-paused" style={{ height: "20px", fontSize: "11px" }}>
-                              <span className="ic i-pause" aria-hidden="true"></span>
-                              Paused
-                            </span>
-                            held until resumed
-                          </div>
-                        </div>
-                      </div>
-                      <span className="val">
-                        6.00 CCD
-                      </span>
-                      <button className="btn btn-ghost btn-sm">
-                        <span className="ic i-pencil sm" aria-hidden="true"></span>
-                        Edit
-                      </button>
-                    </div>
-                  </section>
-                  <section className="card" style={{ padding: "8px 20px 4px" }}>
-                    <div className="section-head" style={{ padding: "12px 4px 4px" }}>
-                      <h2 className="t-h4">
-                        Payout history
-                      </h2>
-                    </div>
-                    <div className="tl">
-                      <div className="tl-row">
-                        <span className="tl-ico in">
-                          <span className="ic i-calendar" aria-hidden="true"></span>
-                        </span>
-                        <span className="tl-what">
-                          Allowance · Maya
-                        </span>
-                        <span className="tl-meta">
-                          Mon 30 Nov · 08:00
-                        </span>
-                        <span className="tl-right">
-                          <span className="amt">
-                            5.00
-                            <span className="cur">
-                              CCD
-                            </span>
-                          </span>
-                          <a className="xlink" href="#">
-                            {"6b30…ad41 "}
-                            <span className="ic i-external" aria-hidden="true"></span>
-                          </a>
-                        </span>
-                      </div>
-                      <div className="tl-row">
-                        <span className="tl-ico in">
-                          <span className="ic i-calendar" aria-hidden="true"></span>
-                        </span>
-                        <span className="tl-what">
-                          Allowance · Leo
-                        </span>
-                        <span className="tl-meta">
-                          Mon 30 Nov · 08:00
-                        </span>
-                        <span className="tl-right">
-                          <span className="amt">
-                            6.00
-                            <span className="cur">
-                              CCD
-                            </span>
-                          </span>
-                          <a className="xlink" href="#">
-                            {"6b31…0c22 "}
-                            <span className="ic i-external" aria-hidden="true"></span>
-                          </a>
-                        </span>
-                      </div>
-                      <div className="tl-row">
-                        <span className="tl-ico goal">
-                          <span className="ic i-wallet" aria-hidden="true"></span>
-                        </span>
-                        <span className="tl-what">
-                          Funded by Robin
-                        </span>
-                        <span className="tl-meta">
-                          Sun 29 Nov · 19:14
-                        </span>
-                        <span className="tl-right">
-                          <span className="amt pos">
-                            +40.00
-                            <span className="cur">
-                              CCD
-                            </span>
-                          </span>
-                          <a className="xlink" href="#">
-                            {"f019…7e5d "}
-                            <span className="ic i-external" aria-hidden="true"></span>
-                          </a>
-                        </span>
-                      </div>
-                      <div className="tl-row">
-                        <span className="tl-ico no">
-                          <span className="ic i-alert" aria-hidden="true"></span>
-                        </span>
-                        <span className="tl-what">
-                          {"Allowance failed · Leo "}
-                          <span className="tl-reason">
-                            — treasury empty
-                          </span>
-                        </span>
-                        <span className="tl-meta">
-                          Mon 23 Nov · 08:00 · retried 19:20
-                        </span>
-                        <span className="tl-right">
-                          <span className="pill pill-active">
-                            <span className="ic i-check" aria-hidden="true"></span>
-                            Paid on retry
-                          </span>
-                        </span>
-                      </div>
-                    </div>
-                  </section>
-                </div>
-                <aside className="col" style={{ gap: "20px" }}>
-                  <section className="card col" style={{ gap: "12px" }}>
-                    <span className="t-label">
-                      Next payout
-                    </span>
-                    <div className="row" style={{ gap: "12px" }}>
-                      <span className="avatar" style={{ "--av-bg": "var(--brand-soft)", color: "var(--brand-ink)" }}>
-                        <span className="ic i-calendar" aria-hidden="true"></span>
-                      </span>
-                      <div>
-                        <strong>
-                          Monday 7 December
-                        </strong>
-                        <div className="t-sm t-3">
-                          08:00 · automatic
-                        </div>
-                      </div>
-                    </div>
-                    <div className="row between t-sm">
-                      <span className="t-2">
-                        Maya
-                      </span>
-                      <span className="amt">
-                        5.00
-                        <span className="cur">
-                          CCD
-                        </span>
-                      </span>
-                    </div>
-                    <div className="row between t-sm">
-                      <span className="t-2">
-                        Leo (paused)
-                      </span>
-                      <span className="amt void">
-                        6.00
-                        <span className="cur">
-                          CCD
-                        </span>
-                      </span>
-                    </div>
-                    <hr className="divider" />
-                    <div className="row between">
-                      <strong>
-                        Total
-                      </strong>
-                      <span className="amt">
-                        5.00
-                        <span className="cur">
-                          CCD
-                        </span>
-                      </span>
-                    </div>
-                  </section>
-                  <section className="card col" style={{ gap: "10px" }}>
-                    <span className="t-label">
-                      Empty state
-                    </span>
-                    <div className="well col" style={{ alignItems: "center", textAlign: "center", gap: "8px", padding: "24px" }}>
-                      <span className="ic i-wallet xl" aria-hidden="true" style={{ color: "var(--text-3)" }}></span>
-                      <strong>
-                        Your treasury is empty
-                      </strong>
-                      <p className="t-sm t-2">
-                        Allowances pause until you add funds. Nothing else is affected.
-                      </p>
-                      <button className="btn btn-primary btn-sm">
-                        Fund treasury
-                      </button>
-                    </div>
-                  </section>
-                </aside>
-              </div>
-            </main>
-            <nav className="tabbar" aria-label="Main">
-              <Link href="/parent">
-                <span className="ic i-home" aria-hidden="true"></span>
-                Family
-              </Link>
-              <Link href="/parent/timeline">
-                <span className="ic i-clock" aria-hidden="true"></span>
-                Timeline
-              </Link>
-              <Link href="/parent/treasury" aria-current="page">
-                <span className="ic i-wallet" aria-hidden="true"></span>
-                Treasury
-              </Link>
-              <Link href="/parent/goals">
-                <span className="ic i-target" aria-hidden="true"></span>
-                Goals
-              </Link>
-              <Link href="/parent/settings">
-                <span className="ic i-settings" aria-hidden="true"></span>
-                More
-              </Link>
-            </nav>
-          </div>
-        </div>
+    <section className="card col" style={{ gap: 10 }} aria-live="polite">
+      <div className="row between wrap">
+        <h2 className="t-h4">{pending ? 'Paying allowances…' : run.paidCount ? `Paid ${ccd(run.totalPaidMicroCcd)} CCD` : 'Nothing was paid'}</h2>
+        {pending ? <span className="pill pill-pending"><span className="ic i-clock" aria-hidden="true"></span>Waiting for the chain</span> : null}
       </div>
-    </>
+      {run.results.length === 0 ? (
+        <p className="t-sm t-2">{pending ? 'Each allowance is its own transfer and takes 10 to 35 seconds on testnet.' : 'No child has a weekly allowance set.'}</p>
+      ) : (
+        <div className="col" style={{ gap: 8 }}>
+          {run.results.map((r) => (
+            <div key={r.tokenId} className="row between wrap t-sm" style={{ gap: 8 }}>
+              <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                <strong>{r.profile.child} · {r.profile.agent}</strong>{' '}
+                {r.outcome === 'paid' ? <span style={{ color: 'var(--pos)', fontWeight: 650 }}>paid {ccd(r.amountMicroCcd)} CCD</span>
+                  : r.outcome === 'failed' ? <span style={{ color: 'var(--neg)', fontWeight: 650 }}>not paid — {payoutReason(r)}</span>
+                  : <span className="t-2">skipped — {payoutReason(r)}</span>}
+              </span>
+              {r.explorerUrl ? <ExplorerLink href={r.explorerUrl}>{shortHash(r.transaction)}</ExplorerLink> : null}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function Treasury() {
+  const { data, error, loading, reload } = useApi('/treasury');
+  const [editing, setEditing] = useState(null); // token id whose allowance is being edited
+  const [draft, setDraft] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState(null); // { kind, text }
+  const [run, setRun] = useState(null); // the payout run started from this page
+  const [paying, setPaying] = useState(false);
+
+  if (loading && !data) {
+    return (
+      <ParentShell current="treasury" title="Treasury" crumbs={CRUMBS}>
+        <div className="card sk" style={{ height: 180 }} aria-hidden="true"></div>
+        <div className="card sk" style={{ height: 260 }} aria-hidden="true"></div>
+        <p className="t-sm t-3" role="status">Reading the treasury from Concordium…</p>
+      </ParentShell>
+    );
+  }
+  if (!data) {
+    return (
+      <ParentShell current="treasury" title="Treasury" crumbs={CRUMBS}>
+        <Banner kind="neg"><strong>The treasury could not be loaded.</strong> {error?.message}. Check that the JellyBean API is running.</Banner>
+        <div className="row"><button className="btn btn-primary" onClick={reload}>Try again</button></div>
+      </ParentShell>
+    );
+  }
+
+  const locked = !data.devSigner;
+  const balance = BigInt(data.balanceMicroCcd);
+  const total = BigInt(data.totalPerWeekMicroCcd);
+  const fees = BigInt(data.weeklyCostMicroCcd) - total;
+  const anyAllowance = total > 0n;
+  const nextRows = data.agents.filter((row) => row.status !== 'off' && row.status !== 'revoked');
+  const nextTotal = nextRows.filter((row) => row.status !== 'paused').reduce((sum, row) => sum + BigInt(row.weeklyMicroCcd), 0n);
+
+  const open = (row) => {
+    setEditing(row.tokenId);
+    setDraft(BigInt(row.weeklyMicroCcd) > 0n ? ccd(row.weeklyMicroCcd) : '5.00');
+    setNotice(null);
+  };
+
+  async function save(row, micro) {
+    if (micro == null) return setNotice({ kind: 'neg', text: 'Enter an amount in CCD, for example 5.00.' });
+    if (BigInt(micro) > MAX_WEEKLY_MICRO) return setNotice({ kind: 'neg', text: 'The most a weekly allowance can be is 100 CCD.' });
+    setSaving(true);
+    setNotice(null);
+    try {
+      await putApi(`/agents/${row.tokenId}/allowance`, { weeklyMicroCcd: micro });
+      setNotice({ kind: 'pos', text: micro === '0' ? `${row.profile.child}’s weekly allowance is off.` : `${row.profile.child}’s weekly allowance is now ${ccd(micro)} CCD.` });
+      setEditing(null);
+      reload();
+    } catch (err) {
+      setNotice({ kind: 'neg', text: `The allowance was not saved: ${errorText(err)}.` });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function payNow() {
+    setPaying(true);
+    setNotice(null);
+    setRun({ status: 'pending', results: [] });
+    try {
+      setRun(await runJob('/treasury/payout', (id) => `/treasury/payouts/${id}`, setRun));
+    } catch (err) {
+      setRun(null);
+      setNotice({ kind: 'neg', text: `The payout could not be started or followed: ${errorText(err)}. Nothing is paid twice if you press again.` });
+    } finally {
+      setPaying(false);
+      reload();
+    }
+  }
+
+  return (
+    <ParentShell current="treasury" title="Treasury" crumbs={CRUMBS}>
+      <h1 className="t-h2">Treasury &amp; allowance</h1>
+
+      {balance === 0n ? (
+        <Banner kind="warn"><strong>Your treasury is empty.</strong> Allowances and top-ups wait until you add funds. Nothing else is affected.</Banner>
+      ) : data.lowBalance ? (
+        <Banner kind="warn">
+          <strong>The treasury is running low.</strong>{' '}
+          {data.weeksCovered === 0 ? 'It does not cover the next week of allowance.' : 'It covers 1 more week of allowance.'} Send testnet CCD to the treasury address to keep allowances going.
+        </Banner>
+      ) : null}
+      {notice ? <Banner kind={notice.kind} icon={notice.kind === 'pos' ? 'i-check' : 'i-alert'}>{notice.text}</Banner> : null}
+      {locked ? (
+        <Banner kind="info" icon="i-wallet"><strong>Connect your wallet to make changes.</strong> Allowances are paid from your treasury, which needs your signature.</Banner>
+      ) : null}
+      {run ? <PayoutResults run={run} /> : null}
+
+      <div className="split">
+        <div className="col" style={{ gap: 20, minWidth: 0 }}>
+          <section className="card col" style={{ gap: 12 }}>
+            <div className="row between wrap">
+              <h2 className="t-label">Family treasury</h2>
+              <span className="testnet">Testnet</span>
+            </div>
+            <Amount value={ccd(data.balanceMicroCcd)} className="xl" />
+            <p className="t-sm t-2">
+              {!anyAllowance ? 'No weekly allowance is set yet.'
+                : data.weeksCovered === 0 ? 'Does not cover a full week of allowance.'
+                : `Covers about ${weeks(data.weeksCovered)} of allowance.`}
+              {anyAllowance ? (
+                <>
+                  {' '}A week costs {ccd(data.weeklyCostMicroCcd)} CCD: {ccd(total)} CCD in allowance
+                  {data.feePerPayoutMicroCcd ? ` and about ${ccd(fees)} CCD in network fees, one transfer per child.` : '. The network fee could not be read just now, so it is not counted.'}
+                </>
+              ) : null}
+            </p>
+            <div className="row wrap" style={{ gap: 8 }}>
+              <span className="hash" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{shortHash(data.address)} <CopyButton value={data.address} label="Copy the treasury address" /></span>
+              <ExplorerLink href={data.explorerUrl}>See the account</ExplorerLink>
+            </div>
+          </section>
+
+          <section className="card" style={{ padding: '20px 24px 8px' }}>
+            <div className="section-head">
+              <h2 className="t-h4">Weekly allowance</h2>
+              <span className="t-xs t-3">Private · the amounts are not on chain</span>
+            </div>
+            {data.agents.length === 0 ? (
+              <p className="t-sm t-2" style={{ padding: '16px 0 20px' }}>No agents yet. <Link href="/parent/agents/new">Create one</Link> to set an allowance.</p>
+            ) : null}
+            {data.agents.map((row) =>
+              editing === row.tokenId ? (
+                <form key={row.tokenId} className="rule editing" onSubmit={(e) => { e.preventDefault(); save(row, toMicro(draft)); }}>
+                  <div className="name">{row.profile.child} · {row.profile.agent}</div>
+                  <div className="row wrap" style={{ gap: 10 }}>
+                    <div className="input-group" style={{ maxWidth: 200 }}>
+                      <input aria-label={`Weekly allowance for ${row.profile.child}`} inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
+                      <span className="unit">CCD</span>
+                    </div>
+                    <span className="t-sm t-3">per week · up to 100 CCD</span>
+                  </div>
+                  <div className="row wrap" style={{ gap: 8 }}>
+                    <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+                    {BigInt(row.weeklyMicroCcd) > 0n ? <button type="button" className="btn btn-secondary btn-sm" disabled={saving} onClick={() => save(row, '0')}>Turn off</button> : null}
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={() => setEditing(null)}>Cancel</button>
+                  </div>
+                </form>
+              ) : (
+                <div key={row.tokenId} className="rule">
+                  <div className="row" style={{ gap: 12, minWidth: 0 }}>
+                    <BeanFace className={`sm av-${row.profile.avatar}`} />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="name"><Link href={`/parent/agents/${row.tokenId}`} style={{ color: 'inherit', textDecoration: 'none' }}>{row.profile.child} · {row.profile.agent}</Link></div>
+                      <div className="desc">{rowStatus(row, data)}</div>
+                    </div>
+                  </div>
+                  <span className="val">{row.status === 'revoked' ? '—' : BigInt(row.weeklyMicroCcd) > 0n ? `${ccd(row.weeklyMicroCcd)} CCD` : 'Off'}</span>
+                  {row.status === 'revoked' ? <span></span> : (
+                    <button className="btn btn-ghost btn-sm" disabled={locked || saving} onClick={() => open(row)}><span className="ic i-pencil sm" aria-hidden="true"></span>{BigInt(row.weeklyMicroCcd) > 0n ? 'Edit' : 'Set'}</button>
+                  )}
+                </div>
+              ),
+            )}
+          </section>
+
+          <section className="card" style={{ padding: '8px 20px 4px' }}>
+            <div className="section-head" style={{ padding: '12px 4px 4px' }}>
+              <h2 className="t-h4">Payout history</h2>
+              <span className="t-xs t-3">Allowances and top-ups sent from the treasury</span>
+            </div>
+            {data.history.length ? (
+              <div className="tl">
+                {data.history.map((h) => (
+                  <div key={h.transaction} className="tl-row">
+                    <span className={`tl-ico ${h.kind === 'returned' ? 'goal' : 'in'}`}><span className={`ic ${h.kind === 'returned' ? 'i-wallet' : 'i-calendar'}`} aria-hidden="true"></span></span>
+                    <span className="tl-what">{h.kind === 'returned' ? `Returned · ${h.profile.agent} revoked` : `Sent to ${h.profile.child} · ${h.profile.agent}`}</span>
+                    <span className="tl-meta">{clock(h.time)}</span>
+                    <span className="tl-right">
+                      <Amount value={h.kind === 'returned' ? `+${ccd(h.amountMicroCcd)}` : ccd(h.amountMicroCcd)} className={h.kind === 'returned' ? 'pos' : ''} />
+                      <ExplorerLink href={h.explorerUrl}>{shortHash(h.transaction)}</ExplorerLink>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="t-sm t-2" style={{ padding: '16px 4px 20px' }}>
+                {data.historyUnavailable ? 'The payment history could not be reached just now. The balance and allowances above are current; reload in a moment.' : 'Nothing has been paid from the treasury yet.'}
+              </p>
+            )}
+          </section>
+        </div>
+
+        <aside className="col" style={{ gap: 20, minWidth: 0 }}>
+          <section className="card col" style={{ gap: 12 }}>
+            <h2 className="t-label">Next payout</h2>
+            <div>
+              <div className="t-h4">{payoutDayLong(data.nextPayoutAt)}</div>
+              <div className="t-sm t-2">{payoutHour(data.nextPayoutAt)} your time (Mondays 08:00 UTC){data.automatic ? ' · automatic' : ''}</div>
+            </div>
+            {nextRows.length ? (
+              <>
+                {nextRows.map((row) => (
+                  <div key={row.tokenId} className="row between t-sm" style={{ gap: 8 }}>
+                    <span className={row.status === 'paused' ? 't-3' : ''} style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{row.profile.child}{row.status === 'paused' ? ' (paused, held)' : ''}</span>
+                    <Amount value={ccd(row.weeklyMicroCcd)} className={row.status === 'paused' ? 'void' : ''} />
+                  </div>
+                ))}
+                <hr className="divider" />
+                <div className="row between" style={{ gap: 8 }}><strong>Total</strong><Amount value={ccd(nextTotal)} className="lg" /></div>
+              </>
+            ) : (
+              <p className="t-sm t-2">No weekly allowance is set, so nothing will be paid.</p>
+            )}
+            {data.automatic ? null : (
+              <p className="t-xs t-3">The automatic weekly payout is switched off on this server. Use the button to pay.</p>
+            )}
+            <button className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }} onClick={payNow} disabled={locked || paying || !anyAllowance}>
+              <span className="ic i-calendar sm" aria-hidden="true"></span>{paying ? 'Paying…' : 'Pay allowances now'}
+            </button>
+            <p className="t-xs t-3">
+              {data.dueNowCount > 0
+                ? `Pays this week’s allowance to ${data.dueNowCount === 1 ? '1 child' : `${data.dueNowCount} children`} who has not had it yet.`
+                : 'Pays this week’s allowance to anyone who has not had it yet. Right now nobody is waiting.'}{' '}
+              Each child is paid once a week at most, however often you press.
+            </p>
+          </section>
+
+          <section className="card col" style={{ gap: 12 }}>
+            <h2 className="t-label">Add funds</h2>
+            <p className="t-sm t-2">Send testnet CCD to the treasury address from your own Concordium wallet. Scan the code or copy the address. The balance here updates once the transfer is final.</p>
+            <div style={{ alignSelf: 'center' }}><AddressQr address={data.address} label="QR code of the treasury address" /></div>
+            <span className="t-mono t-xs" style={{ overflowWrap: 'anywhere', textAlign: 'center' }}>{data.address}</span>
+            <div className="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
+              <CopyAddress value={data.address} />
+              <button className="btn btn-ghost btn-sm" onClick={reload} disabled={loading}><span className="ic i-clock sm" aria-hidden="true"></span>{loading ? 'Checking…' : 'Check balance'}</button>
+            </div>
+            <p className="t-xs t-3">Funding from inside JellyBean needs your wallet connected, which this build does not do yet.</p>
+          </section>
+        </aside>
+      </div>
+    </ParentShell>
+  );
+}
+
+function CopyAddress({ value }) {
+  const [state, setState] = useState('idle'); // idle | done | blocked
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setState('done');
+    } catch {
+      // Clipboard can be blocked; the address is printed above to select by hand.
+      setState('blocked');
+    }
+    setTimeout(() => setState('idle'), 2000);
+  };
+  return (
+    <button className="btn btn-secondary btn-sm" onClick={copy}>
+      <span className={`ic ${state === 'done' ? 'i-check' : 'i-copy'} sm`} aria-hidden="true"></span>
+      {state === 'done' ? 'Copied' : state === 'blocked' ? 'Select it above' : 'Copy address'}
+    </button>
   );
 }

@@ -1,13 +1,15 @@
 'use client';
 // Agent detail for the parent: status, on-chain rules, balance, badge and timeline, all read live.
-// Rule changes, pause and top-up are transactions; in development the API signs them with the
-// parent's key, and the page says so.
+// Rule changes, pause, top-up and revoke are transactions; in development the API signs them with
+// the parent's key, and the page says so. The weekly allowance is a private setting, not on chain.
 import Link from 'next/link';
 import { useState } from 'react';
 import { BadgeQr } from '@/components/BadgeQr';
 import { BeanFace } from '@/components/BeanFace';
 import { Amount, Banner, CopyButton, ExplorerLink, StatusPill, TimelineRow } from '@/components/Bits';
 import { ParentShell } from '@/components/ParentShell';
+import { RevokeDialog } from '@/components/treasury/RevokeDialog';
+import { MAX_WEEKLY_MICRO, errorText, payoutDay, putApi } from '@/components/treasury/api';
 import { band, ccd, postApi, shortBadge, shortHash, toRow, useApi } from '@/lib/live';
 
 const BANDS = ['5-7', '8-12', '13-15', '16-17'];
@@ -19,7 +21,9 @@ const toMicro = (text) => {
 export default function AgentDetail({ tokenId }) {
   const { data: agent, error, loading, reload } = useApi(`/agents/${tokenId}`);
   const family = useApi('/family');
-  const [editing, setEditing] = useState(null); // 'cap' | 'band' | 'topup'
+  const allowance = useApi(`/agents/${tokenId}/allowance`);
+  const [editing, setEditing] = useState(null); // 'cap' | 'band' | 'allowance' | 'topup'
+  const [revoking, setRevoking] = useState(false); // the confirmation dialog is open
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(null); // what is being signed and sent
   const [notice, setNotice] = useState(null); // { kind, text, url }
@@ -55,21 +59,29 @@ export default function AgentDetail({ tokenId }) {
   const paused = agent.status === 'paused';
   const revoked = agent.status === 'revoked';
   const locked = Boolean(busy) || revoked || !agent.devSigner;
-  const rows = agent.events.map((e) => toRow(e, agent));
+  // What a revoked agent's account sent back carries an allowance memo marked "returned".
+  const rows = agent.events.map((e) => {
+    const row = toRow(e, agent);
+    return e.type === 'allowance' && e.reason === 'returned' ? { ...row, what: 'Returned to the treasury', ico: 'out', icon: 'i-wallet', amtCls: 'neg' } : row;
+  });
   const treasury = family.data?.treasury;
+  const weekly = allowance.data?.weeklyMicroCcd ?? null; // null until it has loaded
+  const hasAllowance = weekly != null && BigInt(weekly) > 0n;
+  const gone = allowance.data?.revoked ?? null; // what was recorded when this agent was revoked
 
-  async function send(label, path, body, done) {
+  async function send(label, path, body, done, call = postApi) {
     setBusy(label);
     setNotice(null);
     try {
-      const result = await postApi(path, body);
+      const result = await call(path, body);
       const url = result.explorerUrl ?? result.explorerUrls?.[0];
       setNotice({ kind: 'pos', text: done, url });
       setEditing(null);
       reload();
       family.reload();
+      allowance.reload();
     } catch (err) {
-      setNotice({ kind: 'neg', text: `${label} did not go through: ${err.message}.` });
+      setNotice({ kind: 'neg', text: `${label} did not go through: ${errorText(err)}.` });
     } finally {
       setBusy(null);
     }
@@ -89,21 +101,39 @@ export default function AgentDetail({ tokenId }) {
     if (!micro || micro === '0') return setNotice({ kind: 'neg', text: 'Enter an amount above zero, for example 5.00.' });
     return send('Topping up', `/agents/${tokenId}/topup`, { amountMicroCcd: micro }, `Sent ${ccd(micro)} CCD to ${profile.agent} from the treasury.`);
   };
+  const saveAllowance = (micro) => {
+    if (micro == null) return setNotice({ kind: 'neg', text: 'Enter an amount in CCD, for example 5.00.' });
+    if (BigInt(micro) > MAX_WEEKLY_MICRO) return setNotice({ kind: 'neg', text: 'The most a weekly allowance can be is 100 CCD.' });
+    return send('Saving the allowance', `/agents/${tokenId}/allowance`, { weeklyMicroCcd: micro }, micro === '0' ? `${profile.agent}’s weekly allowance is off.` : `Weekly allowance is now ${ccd(micro)} CCD.`, putApi);
+  };
+  const afterRevoke = () => {
+    reload();
+    family.reload();
+    allowance.reload();
+  };
   const open = (what, value) => {
     setEditing(what);
     setDraft(value);
     setNotice(null);
   };
 
-  const editor = (label, input, onSave, was) => (
+  // `plain` is for a private setting: nothing to sign, so no signature wording.
+  const editor = (label, input, onSave, was, plain = null) => (
     <div className="rule editing">
       <div className="row between wrap">
         <div className="name">{label}</div>
-        <span className="pill pill-pending"><span className="ic i-wallet" aria-hidden="true"></span>{busy ? 'Signing and sending…' : 'Unsigned change'}</span>
+        {plain ? <span className="t-xs t-3">{plain.note}</span> : (
+          <span className="pill pill-pending"><span className="ic i-wallet" aria-hidden="true"></span>{busy ? 'Signing and sending…' : 'Unsigned change'}</span>
+        )}
       </div>
       <div className="row wrap" style={{ gap: 10 }}>{input}<span className="t-sm t-3">was {was}</span></div>
       <div className="row wrap" style={{ gap: 8 }}>
-        <button className="btn btn-primary btn-sm" onClick={onSave} disabled={Boolean(busy)}><span className="ic i-wallet sm" aria-hidden="true"></span>Sign change</button>
+        {plain ? (
+          <button className="btn btn-primary btn-sm" onClick={onSave} disabled={Boolean(busy)}>{busy ? 'Saving…' : 'Save'}</button>
+        ) : (
+          <button className="btn btn-primary btn-sm" onClick={onSave} disabled={Boolean(busy)}><span className="ic i-wallet sm" aria-hidden="true"></span>Sign change</button>
+        )}
+        {plain?.extra ?? null}
         <button className="btn btn-ghost btn-sm" onClick={() => setEditing(null)} disabled={Boolean(busy)}>Cancel</button>
       </div>
     </div>
@@ -146,12 +176,16 @@ export default function AgentDetail({ tokenId }) {
         </Banner>
       ) : null}
       {paused ? (
-        <Banner kind="warn" icon="i-pause"><strong>{profile.agent} is paused.</strong> Every shop that checks badges will refuse with “paused” until you resume.</Banner>
+        <Banner kind="warn" icon="i-pause"><strong>{profile.agent} is paused.</strong> Every shop that checks badges will refuse with “paused” until you resume.{hasAllowance ? ' The weekly allowance is held; a week you have not paid yet goes out once you resume.' : ''}</Banner>
       ) : null}
       {revoked ? (
-        <Banner kind="neg" icon="i-x"><strong>{profile.agent} has been revoked.</strong> It can never pay again.</Banner>
+        <Banner kind="neg" icon="i-x">
+          <strong>{profile.agent} has been revoked.</strong> It can never pay again, and no shop will accept its badge.{' '}
+          {gone?.sweptMicroCcd ? <>{ccd(gone.sweptMicroCcd)} CCD from its account went back to the treasury. </> : null}
+          {gone?.revokeUrl ? <ExplorerLink href={gone.revokeUrl}>See the revocation</ExplorerLink> : null}
+        </Banner>
       ) : null}
-      {agent.devSigner ? (
+      {revoked ? null : agent.devSigner ? (
         <Banner kind="info" icon="i-info"><strong>Development signer.</strong> Changes on this page are signed by the server with the test parent’s key. In the live product you approve each one in your own wallet.</Banner>
       ) : (
         <Banner kind="info" icon="i-wallet"><strong>Connect your wallet to make changes.</strong> Each change needs your signature.</Banner>
@@ -193,6 +227,37 @@ export default function AgentDetail({ tokenId }) {
               </div>
             )}
 
+            {editing === 'allowance' ? editor(
+              'Weekly allowance',
+              <div className="input-group" style={{ maxWidth: 220 }}>
+                <input aria-label="Weekly allowance" inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
+                <span className="unit">CCD</span>
+              </div>,
+              () => saveAllowance(toMicro(draft)),
+              hasAllowance ? `${ccd(weekly)} CCD` : 'off',
+              {
+                note: 'Private · saved without a signature',
+                extra: hasAllowance ? <button className="btn btn-secondary btn-sm" onClick={() => saveAllowance('0')} disabled={Boolean(busy)}>Turn off</button> : null,
+              },
+            ) : (
+              <div className="rule">
+                <div>
+                  <div className="name">Weekly allowance</div>
+                  <div className="desc">
+                    {revoked ? 'Private · stopped when the agent was revoked'
+                      : !hasAllowance ? 'Private · paid from the treasury on Mondays 08:00 UTC'
+                      : paused ? 'Private · held while paused'
+                      : allowance.data.paidThisWeek ? `Private · paid this week · next ${payoutDay(allowance.data.nextPayoutAt)}`
+                      : `Private · not paid yet this week · payout ${payoutDay(allowance.data.nextPayoutAt)}`}
+                  </div>
+                </div>
+                <span className="val">{weekly == null ? (allowance.error ? 'Unavailable' : '…') : hasAllowance ? `${ccd(weekly)} CCD` : 'Off'}</span>
+                {revoked ? <span></span> : (
+                  <button className="btn btn-ghost btn-sm" disabled={locked || weekly == null} onClick={() => open('allowance', hasAllowance ? ccd(weekly) : '5.00')}><span className="ic i-pencil sm" aria-hidden="true"></span>{hasAllowance ? 'Edit' : 'Set'}</button>
+                )}
+              </div>
+            )}
+
             <div className="rule">
               <div><div className="name">Verified adult</div><div className="desc">Public · your 18+ proof stands behind this agent</div></div>
               <span className="val">{agent.verifiedAdult ? 'Yes' : 'Not yet'}</span>
@@ -229,6 +294,11 @@ export default function AgentDetail({ tokenId }) {
                   <button className="btn btn-ghost btn-sm" onClick={() => setEditing(null)} disabled={Boolean(busy)}>Cancel</button>
                 </div>
               </div>
+            ) : revoked ? (
+              <p className="t-xs t-3">
+                {gone?.sweptMicroCcd ? <>{ccd(gone.sweptMicroCcd)} CCD went back to the treasury when it was revoked. {gone.sweepUrl ? <ExplorerLink href={gone.sweepUrl}>See the transfer</ExplorerLink> : null}</>
+                  : 'A revoked agent cannot be topped up.'}
+              </p>
             ) : (
               <div className="row wrap" style={{ gap: 8 }}>
                 <button className="btn btn-primary btn-sm" disabled={locked} onClick={() => open('topup', '5.00')}><span className="ic i-plus sm" aria-hidden="true"></span>Top up</button>
@@ -257,16 +327,31 @@ export default function AgentDetail({ tokenId }) {
             <p className="t-xs t-3">Shops only accept payment from a wallet linked here.</p>
           </section>
 
-          <section className="card col" style={{ gap: 12, borderColor: 'var(--neg)' }}>
-            <h2 className="t-label" style={{ color: 'var(--neg)' }}>Danger zone</h2>
-            <p className="t-sm t-2">Revoking is permanent. {profile.agent} can never pay again. Use pause if you only need a break.</p>
-            <button className="btn btn-danger-outline btn-sm" style={{ alignSelf: 'flex-start' }} disabled title="Revoking from this page is not built yet">
-              <span className="ic i-trash sm" aria-hidden="true"></span>Revoke {profile.agent}…
-            </button>
-            <span className="t-xs t-3">Not available yet.</span>
-          </section>
+          {revoked ? (
+            <section className="card col" style={{ gap: 12 }}>
+              <h2 className="t-label">Revoked</h2>
+              <p className="t-sm t-2">{profile.agent} was revoked for good. Its record stays in the registry so past payments can still be checked.</p>
+              {gone?.revokeUrl ? <ExplorerLink href={gone.revokeUrl}>See the revocation</ExplorerLink> : null}
+              {gone && !gone.balanceSettled && gone.wallet ? (
+                <>
+                  <p className="t-sm t-2">Its balance may not have come back to the treasury yet.</p>
+                  <button className="btn btn-secondary btn-sm" style={{ alignSelf: 'flex-start' }} disabled={!agent.devSigner} onClick={() => setRevoking(true)}>Return its balance…</button>
+                </>
+              ) : null}
+            </section>
+          ) : (
+            <section className="card col" style={{ gap: 12, borderColor: 'var(--neg)' }}>
+              <h2 className="t-label" style={{ color: 'var(--neg)' }}>Danger zone</h2>
+              <p className="t-sm t-2">Revoking is permanent. {profile.agent} can never pay again; the balance returns to the treasury. Use pause if you only need a break.</p>
+              <button className="btn btn-danger-outline btn-sm" style={{ alignSelf: 'flex-start' }} disabled={locked} onClick={() => setRevoking(true)}>
+                <span className="ic i-trash sm" aria-hidden="true"></span>Revoke {profile.agent}…
+              </button>
+              {agent.devSigner ? null : <span className="t-xs t-3">Needs your wallet, which is not connected.</span>}
+            </section>
+          )}
         </aside>
       </div>
+      {revoking ? <RevokeDialog agent={agent} resume={revoked} onClose={() => setRevoking(false)} onDone={afterRevoke} /> : null}
     </ParentShell>
   );
 }
