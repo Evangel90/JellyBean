@@ -172,9 +172,20 @@ export async function simpleTurn(messages: ChatMessage[], tools: Toolbox, names:
       const goals = await tools.listGoals();
       if (goals === null) return { reply: 'I can’t see your goals right now. We can look again later.', cards: [] };
       if (!goals.length) return { reply: 'You have no goals yet. A goal is something you save up for, a bit at a time.', cards: [] };
+      // A goal that was paid out or stopped is not something to save for any more.
+      const open = goals.filter((goal) => goal.status !== 'paid' && goal.status !== 'cancelled');
+      if (!open.length) {
+        const finished = goals.filter((goal) => goal.status === 'paid');
+        return {
+          reply: finished.length
+            ? `You have no goal to save for right now. Your family finished ${finished.length === 1 ? 'this one' : 'these'}. Well done!`
+            : 'You have no goal to save for right now. Your grown-up can start one.',
+          cards: finished.slice(0, 3).map((goal) => ({ type: 'goal', ...goal })),
+        };
+      }
       return {
-        reply: `Here ${goals.length === 1 ? 'is your goal' : 'are your goals'}. Every bit you save gets you closer.`,
-        cards: goals.slice(0, 6).map((goal) => ({ type: 'goal', ...goal })),
+        reply: `Here ${open.length === 1 ? 'is your goal' : 'are your goals'}. Every bit you save gets you closer.`,
+        cards: open.slice(0, 6).map((goal) => ({ type: 'goal', ...goal })),
       };
     }
 

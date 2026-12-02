@@ -2,7 +2,7 @@
 // Kite & Pebble's product page. The buyer presents an agent; the shop checks its badge and
 // on-chain rules, then either takes the payment or says no and records why.
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ageLabel, lookOf, refusalWords } from '@/components/shop/catalogue';
 import { buyWithAgent } from '@/components/shop/buy';
 import { band, ccd, shortHash, useApi } from '@/lib/live';
@@ -58,6 +58,7 @@ export default function StoreProduct({ itemId = '' }) {
 
   const [agentInput, setAgentInput] = useState('1628');
   const [state, setState] = useState({ phase: 'pay' }); // pay | paying | sold | refused | error
+  const sending = useRef(false); // two fast taps on the pay button must start one purchase, not two
   // What the chain says about the agent that was presented; read once there is an answer to explain.
   const tokenId = state.tokenId;
   const facts = useApi(tokenId && (state.phase === 'sold' || state.phase === 'refused') ? `/badge/${tokenId}` : null).data;
@@ -94,7 +95,8 @@ export default function StoreProduct({ itemId = '' }) {
 
   const pay = async (e) => {
     e.preventDefault();
-    if (paying || !agentOk) return;
+    if (paying || !agentOk || sending.current) return;
+    sending.current = true;
     const id = agentInput.trim();
     setState({ phase: 'paying', tokenId: id });
     try {
@@ -103,6 +105,8 @@ export default function StoreProduct({ itemId = '' }) {
     } catch (error) {
       const known = BEFORE_PAYMENT[error.code];
       setState({ phase: 'error', tokenId: id, message: known ?? `${error.message}.`, charged: error.unsure ? 'unknown' : 'no' });
+    } finally {
+      sending.current = false;
     }
   };
   const again = () => setState({ phase: 'pay' });

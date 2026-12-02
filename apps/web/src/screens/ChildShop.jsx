@@ -3,7 +3,7 @@
 // out from the agent's on-chain rules, and things they can't buy say why. Buying is: ask, say yes,
 // wait, receipt. Spending is never celebrated; a "no" from the shop is explained kindly.
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BeanFace } from '@/components/BeanFace';
 import { Banner, ExplorerLink } from '@/components/Bits';
 import { ChildShell, kidHref } from '@/components/ChildShell';
@@ -27,6 +27,12 @@ export default function ChildShop({ tokenId = '1628' }) {
   const [step, setStep] = useState({ phase: 'idle' }); // idle | confirm | buying | receipt | refused | error
   const [jarAfter, setJarAfter] = useState(null); // the jar after a purchase made on this screen
   const panelRef = useRef(null);
+  const sending = useRef(false); // true from the tap on "Yes" until the shop answers, so two fast taps buy once
+
+  // When Bean asks "Shall I buy it?", or has an answer, move keyboard and screen-reader focus to the panel.
+  useEffect(() => {
+    if (step.phase === 'confirm' || step.phase === 'receipt' || step.phase === 'refused' || step.phase === 'error') panelRef.current?.focus({ preventScroll: true });
+  }, [step.phase]);
 
   const agent = agentApi.data;
   const shopApi = shopId === 'family' ? familyApi : outsideApi;
@@ -50,7 +56,8 @@ export default function ChildShop({ tokenId = '1628' }) {
   };
 
   const buy = async () => {
-    if (step.phase !== 'confirm') return;
+    if (step.phase !== 'confirm' || sending.current) return;
+    sending.current = true;
     const { item, shop: from } = step;
     setStep({ phase: 'buying', item, shop: from });
     try {
@@ -62,8 +69,12 @@ export default function ChildShop({ tokenId = '1628' }) {
       } else {
         setStep({ phase: 'refused', item, shop: from, result });
       }
+      // The shop's answer may mean the rules changed (for example buying was paused), so read them again.
+      agentApi.reload();
     } catch (error) {
       setStep({ phase: 'error', item, shop: from, unsure: Boolean(error.unsure) });
+    } finally {
+      sending.current = false;
     }
   };
   const done = () => setStep({ phase: 'idle' });
@@ -73,7 +84,7 @@ export default function ChildShop({ tokenId = '1628' }) {
 
   const says =
     step.phase === 'confirm'
-      ? `${step.item.name} costs ${ccd(step.item.priceMicroCcd)}. You will have ${ccd(BigInt(jar ?? '0') - BigInt(step.item.priceMicroCcd))} left in your jar. Shall I buy it?`
+      ? `${step.item.name} costs ${ccd(step.item.priceMicroCcd)} CCD. You will have ${ccd(BigInt(jar ?? '0') - BigInt(step.item.priceMicroCcd))} CCD left in your jar. Shall I buy it?`
       : step.phase === 'buying'
         ? `I’m asking the shop for ${step.item.name}. This takes about half a minute.`
         : step.phase === 'receipt'
@@ -189,11 +200,11 @@ export default function ChildShop({ tokenId = '1628' }) {
           ) : null}
         </section>
 
-        <aside ref={panelRef} className="card col kshop-panel" style={{ gap: 16, borderWidth: 2, borderRadius: 'var(--r-xl)' }} aria-label={`Buying with ${bean}`}>
+        <aside ref={panelRef} tabIndex={-1} className="card col kshop-panel" style={{ gap: 16, borderWidth: 2, borderRadius: 'var(--r-xl)', outline: 'none' }} aria-label={`Buying with ${bean}`}>
           <span className="t-label" style={{ fontSize: 13 }}>Buying with {bean}</span>
           <div aria-live="polite" className="col" style={{ gap: 16 }}>
             <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
-              <BeanFace className="av-grape" />
+              <BeanFace className={`av-${agent?.profile?.avatar ?? 'grape'}`} />
               <div className="bubble agent" style={{ maxWidth: 'none', fontSize: 16 }}>{says}</div>
             </div>
 
@@ -224,7 +235,7 @@ export default function ChildShop({ tokenId = '1628' }) {
                   <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{step.item.name}</span>
                   <span className="amt" style={{ flex: 'none' }}>−{ccd(step.item.priceMicroCcd)}<span className="cur">CCD</span></span>
                 </div>
-                <span className="t-sm t-3">{step.left != null ? `Jar now ${ccd(step.left)} · ` : ''}from {step.shop.name}</span>
+                <span className="t-sm t-3">{step.left != null ? `Jar now ${ccd(step.left)} CCD · ` : ''}from {step.shop.name}</span>
                 {step.shop.id === 'family' ? <span className="t-sm t-2">Ask your grown-up for it. They can see that you paid.</span> : null}
                 <ExplorerLink href={step.result.explorerUrl}>See the record</ExplorerLink>
               </div>

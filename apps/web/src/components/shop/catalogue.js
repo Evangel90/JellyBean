@@ -50,8 +50,8 @@ export function lowestAge(ageBand) {
   return match ? Number(match[1]) : null;
 }
 
-/** "2.00" -> "2", "1.50" -> "1.50". For speaking about money to a child. */
-export const plain = (micro) => ccd(micro).replace(/\.00$/, '');
+/** An amount as a child reads it everywhere else on their screens: "2.00 CCD", "1.50 CCD". */
+export const plain = (micro) => `${ccd(micro)} CCD`;
 
 /**
  * Whether this agent could buy the item, judged the way the shop will judge it.
@@ -69,7 +69,7 @@ export function eligibility(item, agent) {
   }
   if (cap == null) return { can: false, code: 'over_cap', why: 'Your grown-up has not set a limit yet' };
   if (price > cap) return { can: false, code: 'over_cap', why: `More than ${plain(cap)} at a time`, saveable: true };
-  if (price > balance) return { can: false, code: 'short', why: `You need ${ccd(price - balance)} more`, saveable: true };
+  if (price > balance) return { can: false, code: 'short', why: `You need ${plain(price - balance)} more`, saveable: true };
   return { can: true };
 }
 
@@ -89,7 +89,7 @@ const WORDS = {
         : `${i.name} costs ${ccd(i.priceMicroCcd)} CCD, which is above the limit set for this agent.`,
     kid: (i, a) =>
       a?.maxPerPurchaseMicroCcd
-        ? `${i.name} costs ${ccd(i.priceMicroCcd)}. You can spend up to ${plain(a.maxPerPurchaseMicroCcd)} at a time.`
+        ? `${i.name} costs ${plain(i.priceMicroCcd)}. You can spend up to ${plain(a.maxPerPurchaseMicroCcd)} at a time.`
         : `${i.name} costs more than you can spend at a time.`,
   },
   paused: {

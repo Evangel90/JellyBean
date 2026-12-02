@@ -122,12 +122,13 @@ function GoalCard({ card, agent }) {
       <span className="row" style={{ gap: 8 }}>
         <span className="ic i-target" aria-hidden="true" style={{ color: 'var(--brand-ink)' }}></span>
         <strong style={{ overflowWrap: 'anywhere' }}>{card.name}</strong>
+        {card.status === 'paid' ? <span className="pill pill-active" style={{ marginLeft: 'auto', flex: 'none' }}>Finished</span> : null}
       </span>
       <div className="progress" role="progressbar" aria-label={`${card.name}: ${pct} percent saved`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
         <span style={{ width: `${pct}%` }}></span>
       </div>
       <span className="t-sm t-2">
-        {amount(card.savedMicroCcd) ?? '0.00'} of {target} CCD saved{mine && BigInt(card.mineMicroCcd) > 0n ? ` · you added ${mine}` : ''}
+        {amount(card.savedMicroCcd) ?? '0.00'} of {target} CCD saved{mine && BigInt(card.mineMicroCcd) > 0n ? ` · you added ${mine} CCD` : ''}
       </span>
     </Link>
   );

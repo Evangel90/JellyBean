@@ -21,13 +21,19 @@ function hello(child, bean, newest, names) {
 
 export default function ChildHome({ tokenId = '1628' }) {
   const agentApi = useApi(`/agents/${tokenId}`);
-  const { lessons, goals, names } = useExtras(tokenId);
+  const { lessons, goals, names, reload: reloadExtras } = useExtras(tokenId);
   const agent = agentApi.data;
   const child = agent?.profile?.child;
   const bean = agent?.profile?.agent ?? 'your helper';
   const events = agent?.events ?? [];
   const todo = (lessons ?? []).filter((lesson) => lesson.status !== 'done');
-  const open = (goals ?? []).filter((goal) => goal.status !== 'closed' && goal.status !== 'cancelled');
+  // Only goals still being saved for, or just reached. Paid-out and stopped goals live on the goals screen.
+  const open = (goals ?? []).filter((goal) => goal.status === 'open' || goal.status === 'reached');
+  const failed = Boolean(agentApi.error && !agent);
+  const retry = () => {
+    agentApi.reload();
+    reloadExtras();
+  };
   const link = (path) => kidHref(path, tokenId);
 
   return (
@@ -37,7 +43,7 @@ export default function ChildHome({ tokenId = '1628' }) {
           <strong>{agentApi.error.status === 404 ? 'I can’t find your jar.' : 'I can’t see your jar right now.'}</strong>{' '}
           {agentApi.error.status === 404 ? 'Please ask your grown-up for help.' : 'It’s not your fault.'}{' '}
           {agentApi.error.status === 404 ? null : (
-            <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={agentApi.reload}>Try again</button>
+            <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={retry}>Try again</button>
           )}
         </Banner>
       ) : null}
@@ -53,6 +59,8 @@ export default function ChildHome({ tokenId = '1628' }) {
             <Bean color={agent?.profile?.avatar ?? "grape"} face size={84} title={agent ? bean : undefined} />
             {agent ? (
               <div className="bubble agent" style={{ maxWidth: 'none', background: 'var(--surface-2)', boxShadow: 'none' }}>{hello(child, bean, events[0], names)}</div>
+            ) : failed ? (
+              <div className="bubble agent" style={{ maxWidth: 'none', background: 'var(--surface-2)', boxShadow: 'none' }}>I can’t look in your jar right now. Your money is safe.</div>
             ) : (
               <div className="sk grow" style={{ height: 64, borderRadius: 24 }} aria-hidden="true"></div>
             )}
@@ -63,10 +71,12 @@ export default function ChildHome({ tokenId = '1628' }) {
               <span className="t-label" style={{ fontSize: 13 }}>In my jar</span>
               {agent ? (
                 <span className="amt xl" style={{ fontSize: 'clamp(40px, 9vw, 56px)' }}>{ccd(agent.balanceMicroCcd)}<span className="cur">CCD</span></span>
+              ) : failed ? (
+                <span className="t-2" style={{ fontSize: 18, fontWeight: 600 }}>Not showing right now</span>
               ) : (
                 <span className="sk" style={{ width: 150, height: 52 }} role="status" aria-label="Getting your jar"></span>
               )}
-              <Link href={link('/kid/activity')} className="t-sm" style={{ fontWeight: 600 }}>See my jar story</Link>
+              <Link href={link('/kid/activity')} className="t-sm kid-more">See my jar story</Link>
             </div>
           </div>
           <div className="row wrap" style={{ gap: 12 }}>
@@ -86,7 +96,7 @@ export default function ChildHome({ tokenId = '1628' }) {
             <section className="col" style={{ gap: 12 }}>
               <div className="row between">
                 <h2 className="t-h4" style={{ fontSize: 20 }}>Lessons to do</h2>
-                <Link href={link('/kid/lesson')} className="t-sm" style={{ fontWeight: 600 }}>All lessons</Link>
+                <Link href={link('/kid/lesson')} className="t-sm kid-more">All lessons</Link>
               </div>
               {todo.slice(0, 3).map((lesson) => {
                 const [bg, fg] = TONES[lesson.tone] ?? TONES.brand;
@@ -112,7 +122,7 @@ export default function ChildHome({ tokenId = '1628' }) {
             <section className="col" style={{ gap: 12 }}>
               <div className="row between">
                 <h2 className="t-h4" style={{ fontSize: 20 }}>Saving together</h2>
-                <Link href={link('/kid/goals')} className="t-sm" style={{ fontWeight: 600 }}>My goals</Link>
+                <Link href={link('/kid/goals')} className="t-sm kid-more">My goals</Link>
               </div>
               {open.slice(0, 2).map((goal) => {
                 const pct = goalPercent(goal);
@@ -127,7 +137,7 @@ export default function ChildHome({ tokenId = '1628' }) {
                       <span style={{ width: `${pct}%` }}></span>
                     </div>
                     <span className="t-sm t-2">
-                      {pct >= 100 ? 'You got there! ' : ''}{ccd(goal.savedMicroCcd ?? '0')} of {ccd(goal.targetMicroCcd)} CCD saved{mine ? ` · you added ${mine}` : ''}
+                      {pct >= 100 ? 'You got there! ' : ''}{ccd(goal.savedMicroCcd ?? '0')} of {ccd(goal.targetMicroCcd)} CCD saved{mine ? ` · you added ${mine} CCD` : ''}
                     </span>
                   </Link>
                 );
@@ -139,7 +149,7 @@ export default function ChildHome({ tokenId = '1628' }) {
             <section className="col" style={{ gap: 4 }}>
               <div className="row between">
                 <h2 className="t-h4" style={{ fontSize: 20 }}>What happened</h2>
-                {events.length ? <Link href={link('/kid/activity')} className="t-sm" style={{ fontWeight: 600 }}>See all</Link> : null}
+                {events.length ? <Link href={link('/kid/activity')} className="t-sm kid-more">See all</Link> : null}
               </div>
               {agent.timelineUnavailable ? <p className="t-2">I can’t read your jar story right now. Your money is safe.</p> : null}
               {!agent.timelineUnavailable && !events.length ? <p className="t-2">Nothing yet. Finish a lesson to earn your first money.</p> : null}

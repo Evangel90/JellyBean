@@ -21,8 +21,8 @@ const CONFETTI = [
   ['89%', '28px', 'var(--bean-grape)', '25deg', '260ms'],
 ];
 
-/** Amounts for children: "0.50", but "2" instead of "2.00". */
-const kid = (micro) => ccd(micro).replace(/\.00$/, '');
+/** Amounts as the child reads them on every screen: "0.50 CCD", "2.00 CCD". */
+const kid = (micro) => `${ccd(micro)} CCD`;
 
 function words(err) {
   if (err.unsure) return 'I’m not sure if it went in. Please ask your grown-up to check before you try again.';
@@ -133,7 +133,7 @@ function GoalCard({ goal, tokenId, agent, jar, busy, onAdd }) {
               <div className="goal-amounts" role="group" aria-label="How much to add">
                 {shown.map((amount) => (
                   <button key={amount.toString()} type="button" className="btn btn-secondary" aria-pressed={chosen === amount} disabled={Boolean(busy)} onClick={() => setPick(amount)}>
-                    + {kid(amount)}
+                    + {ccd(amount)}
                   </button>
                 ))}
               </div>

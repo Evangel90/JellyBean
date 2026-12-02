@@ -7,13 +7,13 @@ import { ChildShell, kidHref } from '@/components/ChildShell';
 import { byDay, kidEvent, sumOf, timeOf, useExtras } from '@/components/kid/words';
 import { ccd, useApi } from '@/lib/live';
 
-function Tile({ label, value, tone, unit = true }) {
+function Tile({ label, value, tone }) {
   return (
     <div className="card col" style={{ gap: 4, padding: 16, borderWidth: 2 }}>
       <span className="t-label" style={{ fontSize: 13 }}>{label}</span>
       <span className={`amt ${tone ?? ''}`} style={{ fontSize: 24, fontFamily: 'var(--font-display)' }}>
         {value}
-        {unit ? <span className="cur">CCD</span> : null}
+        <span className="cur">CCD</span>
       </span>
     </div>
   );
@@ -25,7 +25,6 @@ export default function ChildActivity({ tokenId = '1628' }) {
   const agent = agentApi.data;
   const events = agent?.events ?? [];
   const days = byDay(events);
-  const noes = events.filter((event) => event.type === 'refused').length;
   const aside =
     agent ? (
       <span className="amt" style={{ fontSize: 18 }} aria-label={`In my jar: ${ccd(agent.balanceMicroCcd)} CCD`}>{ccd(agent.balanceMicroCcd)}<span className="cur">CCD</span></span>
@@ -59,9 +58,7 @@ export default function ChildActivity({ tokenId = '1628' }) {
             <Tile label="Added by my grown-up" value={`+${ccd(sumOf(events, 'allowance'))}`} tone="pos" />
             <Tile label="Saved for goals" value={ccd(sumOf(events, 'goal'))} />
             <Tile label="Spent" value={ccd(sumOf(events, 'buy'))} />
-            <Tile label="Shop said no" value={noes === 1 ? '1 time' : `${noes} times`} unit={false} />
           </div>
-          <p className="t-sm t-3" style={{ margin: 0 }}>All amounts are in CCD.</p>
 
           {days.map((day) => (
             <section key={day.key} className="col" style={{ gap: 10 }}>

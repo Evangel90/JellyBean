@@ -24,7 +24,7 @@ const CSS = `
 .kc-log{flex:1;display:flex;flex-direction:column;gap:14px;width:100%;max-width:780px;margin:0 auto;padding-bottom:8px}
 .kc-log .bubble{max-width:min(78%,560px);overflow-wrap:anywhere;white-space:pre-wrap}
 .kc-bar{position:sticky;bottom:calc(77px + env(safe-area-inset-bottom));z-index:4;margin:0 calc(-1 * clamp(16px,3vw,32px)) -28px;padding:10px clamp(12px,3vw,24px) 12px;background:var(--bg);box-shadow:0 -12px 16px -8px var(--bg)}
-.kc-end{scroll-margin-bottom:250px}
+.kc-end{scroll-margin-bottom:250px}.kc-end.full{scroll-margin-bottom:310px}
 .kc-bar-in{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
 .kc-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none}
 .kc-chips::-webkit-scrollbar{display:none}
@@ -33,7 +33,7 @@ const CSS = `
 .kc-dots i{width:8px;height:8px;border-radius:50%;background:var(--text-3);animation:kc-dot 1.2s ease-in-out infinite}
 .kc-dots i:nth-child(2){animation-delay:.15s}.kc-dots i:nth-child(3){animation-delay:.3s}
 @keyframes kc-dot{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
-@media (min-width:1000px){.kc-bar{bottom:0}.kc-end{scroll-margin-bottom:170px}}
+@media (min-width:1000px){.kc-bar{bottom:0}.kc-end{scroll-margin-bottom:170px}.kc-end.full{scroll-margin-bottom:230px}}
 @media (prefers-reduced-motion:reduce){.kc-dots i{animation:none}}
 `;
 
@@ -52,13 +52,15 @@ export default function ChildChat({ tokenId = '1628' }) {
   const [jarAfter, setJarAfter] = useState(null);
   const endRef = useRef(null);
   const inputRef = useRef(null);
+  const sendingRef = useRef(false); // set at once on send, so a double tap or a fast Enter cannot start a second turn
 
+  const full = draft.length >= MAX_CHARS; // the composer grows by one line of help, so the talk scrolls up to stay in view
   const shownMode = mode ?? modeApi.data?.mode ?? null;
   const jar = jarAfter ?? agent?.balanceMicroCcd ?? null;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
-  }, [messages, waiting, slow]);
+  }, [messages, waiting, slow, full]);
 
   useEffect(() => {
     if (!waiting) return undefined;
@@ -71,11 +73,12 @@ export default function ChildChat({ tokenId = '1628' }) {
 
   const send = async (text) => {
     const content = text.trim();
-    if (!content || waiting) return;
+    if (!content || waiting || sendingRef.current) return;
     if (content.length > MAX_CHARS) {
       setMessages((list) => [...list, { role: 'assistant', content: SORRY.too_long, sorry: true }]);
       return;
     }
+    sendingRef.current = true;
     const history = [...messages, { role: 'user', content }];
     setMessages(history);
     setDraft('');
@@ -92,6 +95,7 @@ export default function ChildChat({ tokenId = '1628' }) {
     } catch (error) {
       setMessages((list) => [...list, { role: 'assistant', content: SORRY[error.code] ?? SORRY.failed, sorry: true }]);
     } finally {
+      sendingRef.current = false;
       setWaiting(null);
       inputRef.current?.focus({ preventScroll: true });
     }
@@ -155,7 +159,7 @@ export default function ChildChat({ tokenId = '1628' }) {
             {slow ? `${bean} is still working. A shop can take half a minute to answer.` : `${bean} is thinking…`}
           </div>
         ) : null}
-        <div ref={endRef} className="kc-end" aria-hidden="true"></div>
+        <div ref={endRef} className={`kc-end ${full ? 'full' : ''}`} aria-hidden="true"></div>
       </div>
 
       <div className="kc-bar">
@@ -165,6 +169,7 @@ export default function ChildChat({ tokenId = '1628' }) {
               <button key={chip} type="button" className="btn btn-secondary btn-sm" disabled={Boolean(waiting)} onClick={() => send(chip)}>{chip}</button>
             ))}
           </div>
+          {full ? <p className="t-sm t-2" role="status" style={{ margin: 0 }}>That is as long as one message can be. Send it, then write more.</p> : null}
           <form className="row" style={{ gap: 10 }} onSubmit={submit}>
             <label htmlFor="chat-in" style={{ position: 'absolute', left: -9999 }}>Message {bean}</label>
             <div className="input-group grow" style={{ borderRadius: 999, borderWidth: 2, minHeight: 56 }}>

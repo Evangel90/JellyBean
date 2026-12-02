@@ -96,7 +96,12 @@ export function useExtras(tokenId) {
   for (const lesson of lessons ?? []) names[lesson.id] = lesson.title;
   for (const goal of goals ?? []) names[goal.id] = goal.name;
   for (const item of Array.isArray(familyApi.data?.items) ? familyApi.data.items : []) if (item?.id && item?.name) names[item.id] = item.name;
-  return { lessons, goals, names };
+  const reload = () => {
+    lessonsApi.reload();
+    goalsApi.reload();
+    familyApi.reload();
+  };
+  return { lessons, goals, names, reload };
 }
 
 /** Whole percent of a goal that is saved, 0 to 100. */
