@@ -1,272 +1,191 @@
 'use client';
-// GENERATED from design/ChildChat.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
-import Link from 'next/link';
-import { DCLogic, useDC } from '@/lib/dc';
-import { BeanMark } from '@/components/art/Bean';
+// The child's conversation with their agent. The talk is kept in this page's memory only: leaving
+// or reloading the page starts a fresh one. The agent buys only after a clear yes.
+import { useEffect, useRef, useState } from 'react';
+import { Bean } from '@/components/art/Bean';
+import { Banner } from '@/components/Bits';
+import { ChildShell } from '@/components/ChildShell';
+import { ChatCard } from '@/components/kid/ChatCards';
+import { sendChat } from '@/components/kid/chatApi';
+import { ccd, useApi } from '@/lib/live';
 
-class Logic extends DCLogic {
-  renderVals() { return { theme: this.props.theme ?? 'light' }; }
-}
+const MAX_CHARS = 500;
+const CHIPS = ['How much do I have?', 'What can I buy?', 'What lessons are there?', 'My goals'];
 
-export default function ChildChat(props) {
-  const v = useDC(Logic, props);
+const SORRY = {
+  off: 'I can’t talk on this computer yet. Please tell your grown-up.',
+  busy: 'I’m still working on the last thing. Try again in a moment.',
+  too_long: 'That message is too long for me. Can you say it in fewer words?',
+  lost: 'I lost track of what I was doing. Please ask your grown-up to check your jar before we try again.',
+  failed: 'I could not answer just now. Nothing was bought. Please try again.',
+};
+
+const CSS = `
+.kc-log{flex:1;display:flex;flex-direction:column;gap:14px;width:100%;max-width:780px;margin:0 auto;padding-bottom:8px}
+.kc-log .bubble{max-width:min(78%,560px);overflow-wrap:anywhere;white-space:pre-wrap}
+.kc-bar{position:sticky;bottom:calc(77px + env(safe-area-inset-bottom));z-index:4;margin:0 calc(-1 * clamp(16px,3vw,32px)) -28px;padding:10px clamp(12px,3vw,24px) 12px;background:var(--bg);box-shadow:0 -12px 16px -8px var(--bg)}
+.kc-end{scroll-margin-bottom:250px}
+.kc-bar-in{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.kc-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none}
+.kc-chips::-webkit-scrollbar{display:none}
+.kc-chips .btn{flex:none}
+.kc-dots{display:inline-flex;gap:5px;align-items:center;vertical-align:middle;margin-right:8px}
+.kc-dots i{width:8px;height:8px;border-radius:50%;background:var(--text-3);animation:kc-dot 1.2s ease-in-out infinite}
+.kc-dots i:nth-child(2){animation-delay:.15s}.kc-dots i:nth-child(3){animation-delay:.3s}
+@keyframes kc-dot{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+@media (min-width:1000px){.kc-bar{bottom:0}.kc-end{scroll-margin-bottom:170px}}
+@media (prefers-reduced-motion:reduce){.kc-dots i{animation:none}}
+`;
+
+export default function ChildChat({ tokenId = '1628' }) {
+  const agentApi = useApi(`/agents/${tokenId}`);
+  const modeApi = useApi('/chat/mode');
+  const agent = agentApi.data;
+  const bean = agent?.profile?.agent ?? 'Your helper';
+  const child = agent?.profile?.child;
+
+  const [messages, setMessages] = useState([]); // { role, content, cards?, sorry? } in memory only
+  const [draft, setDraft] = useState('');
+  const [waiting, setWaiting] = useState(null); // null | { since }
+  const [slow, setSlow] = useState(false);
+  const [mode, setMode] = useState(null);
+  const [jarAfter, setJarAfter] = useState(null);
+  const endRef = useRef(null);
+  const inputRef = useRef(null);
+
+  const shownMode = mode ?? modeApi.data?.mode ?? null;
+  const jar = jarAfter ?? agent?.balanceMicroCcd ?? null;
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  }, [messages, waiting, slow]);
+
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const timer = setTimeout(() => setSlow(true), 6000);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [waiting]);
+
+  const send = async (text) => {
+    const content = text.trim();
+    if (!content || waiting) return;
+    if (content.length > MAX_CHARS) {
+      setMessages((list) => [...list, { role: 'assistant', content: SORRY.too_long, sorry: true }]);
+      return;
+    }
+    const history = [...messages, { role: 'user', content }];
+    setMessages(history);
+    setDraft('');
+    setWaiting({ since: Date.now() });
+    try {
+      // Only what was really said goes to the agent; "sorry" notes from this screen stay here.
+      const said = history.filter((m) => !m.sorry).map(({ role, content: c }) => ({ role, content: c }));
+      const answer = await sendChat(tokenId, said);
+      setMode(answer.mode);
+      setMessages((list) => [...list, { role: 'assistant', content: answer.reply, cards: answer.cards }]);
+      const receipt = answer.cards.find((card) => card.type === 'receipt' && card.balanceMicroCcd);
+      if (receipt) setJarAfter(receipt.balanceMicroCcd);
+      else if (answer.cards.some((card) => card.type === 'goal' || card.type === 'receipt')) agentApi.reload();
+    } catch (error) {
+      setMessages((list) => [...list, { role: 'assistant', content: SORRY[error.code] ?? SORRY.failed, sorry: true }]);
+    } finally {
+      setWaiting(null);
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  };
+
+  const submit = (event) => {
+    event.preventDefault();
+    send(draft);
+  };
+
+  const last = messages.length - 1;
+  const aside =
+    jar != null ? (
+      <span className="amt" style={{ fontSize: 18 }} aria-label={`In my jar: ${ccd(jar)} CCD`}>{ccd(jar)}<span className="cur">CCD</span></span>
+    ) : null;
+
   return (
-    <>
-      <div className="jb child" data-theme={v.theme} style={{ width: "100%", display: "flex", flexDirection: "column" }}>
-        <header style={{ display: "flex", alignItems: "center", gap: "12px", padding: "14px clamp(16px, 3vw, 32px)", background: "var(--surface)", borderBottom: "2px solid var(--border)", position: "sticky", top: "0", zIndex: "2" }}>
-          <Link className="btn btn-ghost btn-icon" href="/kid" aria-label="Back home">
-            <span className="ic i-chevron lg" aria-hidden="true" style={{ transform: "rotate(180deg)" }}></span>
-          </Link>
-          <span className="avatar av-grape">
-            <BeanMark />
-          </span>
-          <div className="grow">
-            <strong>
-              Bean
-            </strong>
-            <div className="t-sm t-3">
-              Your money helper
-            </div>
-          </div>
-          <span className="amt" style={{ fontSize: "18px" }}>
-            4.50
-            <span className="cur">
-              CCD
-            </span>
-          </span>
-          <span className="testnet">
-            Testnet
-          </span>
-        </header>
-        <main style={{ flex: "1", width: "100%", maxWidth: "780px", margin: "0 auto", padding: "24px clamp(12px, 3vw, 24px)", display: "flex", flexDirection: "column", gap: "14px" }} aria-live="polite">
+    <ChildShell current="chat" agent={tokenId} title={`Talk to ${bean}`} avatar={agent?.profile?.avatar} aside={aside}>
+      <style>{CSS}</style>
+
+      {agentApi.error && !agent ? (
+        <Banner kind="neg">
+          <strong>{agentApi.error.status === 404 ? 'I can’t find your jar.' : 'I can’t see your jar right now.'}</strong>{' '}
+          {agentApi.error.status === 404 ? 'Please ask your grown-up for help.' : (
+            <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={agentApi.reload}>Try again</button>
+          )}
+        </Banner>
+      ) : null}
+
+      <div className="kc-log" role="log" aria-live="polite" aria-label={`Conversation with ${bean}`}>
+        {shownMode === 'simple' ? (
+          <p className="t-sm t-2 row" style={{ gap: 8, alignItems: 'flex-start', margin: 0 }}>
+            <span className="pill pill-unverified" style={{ flex: 'none' }}>Simple mode</span>
+            <span>{bean} knows only a few set answers right now. This is not the AI helper.</span>
+          </p>
+        ) : null}
+
+        <div className="row" style={{ gap: 12, alignItems: 'flex-end' }}>
+          <Bean color="grape" face size={64} title={bean} />
           <div className="bubble agent">
-            Hi Maya! Do you want to learn something or shop today?
+            {child ? `Hi ${child}! ` : 'Hi! '}I’m {bean}, your money helper. Ask me about your jar, the shop, your lessons or your goals.
           </div>
-          <div className="lesson" style={{ alignSelf: "flex-start", maxWidth: "460px", width: "100%" }}>
-            <span className="art" style={{ background: "var(--brand-soft)", color: "var(--brand-ink)" }}>
-              <span className="ic i-target lg" aria-hidden="true"></span>
-            </span>
-            <div className="grow">
-              <span className="t-sm t-3">
-                Lesson
-              </span>
-              <div>
-                <strong>
-                  Saving for later
-                </strong>
-              </div>
-              <div className="t-sm t-3">
-                5 steps · earn 0.50
-              </div>
+        </div>
+
+        {messages.map((message, index) =>
+          message.role === 'user' ? (
+            <div key={index} className="bubble me">{message.content}</div>
+          ) : (
+            <div key={index} className="col" style={{ gap: 12 }}>
+              <div className="bubble agent">{message.content}</div>
+              {(message.cards ?? []).map((card, n) => (
+                <ChatCard key={n} card={card} agent={tokenId} onAnswer={index === last && !waiting ? send : undefined} />
+              ))}
             </div>
-            <Link className="btn btn-primary btn-sm" href="/kid/lesson">
-              Start
-            </Link>
+          ),
+        )}
+
+        {waiting ? (
+          <div className="bubble agent" role="status">
+            <span className="kc-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            {slow ? `${bean} is still working. A shop can take half a minute to answer.` : `${bean} is thinking…`}
           </div>
-          <div className="bubble me">
-            Can I buy the story book?
-          </div>
-          <div className="bubble agent">
-            Sure! Here it is. It fits your rules.
-          </div>
-          <div className="card" style={{ alignSelf: "flex-start", maxWidth: "460px", width: "100%", borderWidth: "2px", borderRadius: "var(--r-lg)", display: "flex", gap: "16px", alignItems: "center" }}>
-            <span style={{ width: "84px", height: "84px", borderRadius: "18px", background: "#E9E3FF", display: "grid", placeItems: "center", flex: "none" }}>
-              <span className="ic i-book xl" aria-hidden="true" style={{ color: "#5236C8", width: "40px", height: "40px" }}></span>
-            </span>
-            <div className="col grow" style={{ gap: "6px" }}>
-              <strong>
-                Story book
-              </strong>
-              <span className="row" style={{ gap: "8px" }}>
-                <span className="amt">
-                  1.00
-                  <span className="cur">
-                    CCD
-                  </span>
-                </span>
-                <span className="age">
-                  6+
-                </span>
-              </span>
-              <span className="t-sm t-2">
-                After: 3.50 left in your jar
-              </span>
-            </div>
-          </div>
-          <div className="row wrap" style={{ gap: "10px", alignSelf: "flex-start" }}>
-            <button className="btn btn-primary">
-              Yes, buy it
-            </button>
-            <button className="btn btn-secondary">
-              Not now
-            </button>
-          </div>
-          <div className="bubble me">
-            Yes, buy it
-          </div>
-          <div className="card col" style={{ alignSelf: "flex-start", maxWidth: "460px", width: "100%", gap: "10px", borderWidth: "2px", borderRadius: "var(--r-lg)" }}>
-            <div className="row between">
-              <span className="row" style={{ gap: "8px" }}>
-                <span className="ic i-check" aria-hidden="true" style={{ color: "var(--pos)" }}></span>
-                <strong>
-                  Receipt
-                </strong>
-              </span>
-              <span className="t-sm t-3">
-                16:47
-              </span>
-            </div>
-            <div className="row between">
-              <span>
-                Story book
-              </span>
-              <span className="amt">
-                −1.00
-                <span className="cur">
-                  CCD
-                </span>
-              </span>
-            </div>
-            <div className="row between t-sm t-2">
-              <span>
-                From
-              </span>
-              <span>
-                Family shop
-              </span>
-            </div>
-            <div className="row between t-sm t-2">
-              <span>
-                Jar now
-              </span>
-              <span>
-                3.50 CCD
-              </span>
-            </div>
-            <span className="t-sm t-3">
-              Ask Robin for your book.
-            </span>
-          </div>
-          <div className="bubble me">
-            Can I get the space game too?
-          </div>
-          <div className="refusal" style={{ alignSelf: "flex-start", maxWidth: "520px" }}>
-            <span className="ri">
-              <span className="ic i-info lg" aria-hidden="true"></span>
-            </span>
-            <div className="col" style={{ gap: "8px" }}>
-              <h4 style={{ fontSize: "18px" }}>
-                That one is for older kids
-              </h4>
-              <p style={{ fontSize: "16px" }}>
-                The space game is for ages 13 and up. Your agent is for ages 8 to 12, so the shop said no. No beans were used.
-              </p>
-              <button className="btn btn-secondary btn-sm" style={{ alignSelf: "flex-start" }}>
-                Show me games for me
-              </button>
-            </div>
-          </div>
-          <div className="bubble me">
-            What about the game console?
-          </div>
-          <div className="refusal" style={{ alignSelf: "flex-start", maxWidth: "520px" }}>
-            <span className="ri">
-              <span className="ic i-info lg" aria-hidden="true"></span>
-            </span>
-            <div className="col" style={{ gap: "8px" }}>
-              <h4 style={{ fontSize: "18px" }}>
-                That one is too big for one go
-              </h4>
-              <p style={{ fontSize: "16px" }}>
-                It costs 50. You can spend up to 2 at a time. Big things are great to save for!
-              </p>
-              <div className="row wrap" style={{ gap: "8px" }}>
-                <button className="btn btn-primary btn-sm">
-                  <span className="ic i-target sm" aria-hidden="true"></span>
-                  Make it a goal
-                </button>
-                <button className="btn btn-secondary btn-sm">
-                  {"Ask Robin "}
-                  <span className="later" style={{ marginLeft: "6px" }}>
-                    Later
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-          <div className="bubble agent">
-            Quick question from your lesson!
-          </div>
-          <div className="card col" style={{ alignSelf: "flex-start", maxWidth: "520px", width: "100%", gap: "12px", borderWidth: "2px", borderRadius: "var(--r-lg)" }}>
-            <span className="t-sm t-3">
-              Quiz · 2 of 3
-            </span>
-            <strong style={{ fontSize: "20px" }}>
-              Which one is a need?
-            </strong>
-            <div className="col" style={{ gap: "8px" }} role="radiogroup" aria-label="Answers">
-              <button className="btn btn-secondary" style={{ justifyContent: "flex-start", borderRadius: "18px" }}>
-                A toy car
-              </button>
-              <button className="btn" style={{ justifyContent: "space-between", borderRadius: "18px", background: "var(--pos-soft)", color: "var(--text)", border: "2px solid var(--pos)" }}>
-                {"Water to drink "}
-                <span className="row" style={{ gap: "6px", color: "var(--pos)" }}>
-                  <span className="ic i-check" aria-hidden="true"></span>
-                  Yes!
-                </span>
-              </button>
-              <button className="btn btn-secondary" style={{ justifyContent: "flex-start", borderRadius: "18px" }}>
-                Stickers
-              </button>
-            </div>
-          </div>
-          <div className="card row" style={{ alignSelf: "flex-start", maxWidth: "520px", width: "100%", gap: "16px", borderRadius: "var(--r-lg)", background: "var(--pos-soft)", borderColor: "transparent" }}>
-            <span className="avatar lg" style={{ "--av-bg": "var(--surface)", color: "var(--pos)" }}>
-              <span className="ic i-gift xl" aria-hidden="true"></span>
-            </span>
-            <div className="col grow" style={{ gap: "2px" }}>
-              <strong style={{ fontSize: "20px" }}>
-                You earned a reward!
-              </strong>
-              <span className="t-sm t-2">
-                For finishing “Needs and wants”
-              </span>
-            </div>
-            <span className="amt pos" style={{ fontSize: "26px", fontFamily: "var(--font-display)" }}>
-              +0.50
-              <span className="cur">
-                CCD
-              </span>
-            </span>
-          </div>
-        </main>
-        <footer style={{ position: "sticky", bottom: "0", background: "var(--surface)", borderTop: "2px solid var(--border)", padding: "12px clamp(12px, 3vw, 24px) 16px" }}>
-          <div style={{ maxWidth: "780px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "10px" }}>
-            <div className="row wrap" style={{ gap: "8px" }}>
-              <button className="btn btn-secondary btn-sm">
-                Teach me something
-              </button>
-              <button className="btn btn-secondary btn-sm">
-                What can I buy?
-              </button>
-              <button className="btn btn-secondary btn-sm">
-                How’s my goal?
-              </button>
-            </div>
-            <form className="row" style={{ gap: "10px" }}>
-              <label htmlFor="chat-in" style={{ position: "absolute", left: "-9999px" }}>
-                Message Bean
-              </label>
-              <div className="input-group grow" style={{ borderRadius: "999px", borderWidth: "2px", minHeight: "56px" }}>
-                <input id="chat-in" placeholder="Ask Bean…" style={{ fontFamily: "var(--font-read)", fontSize: "18px" }} />
-              </div>
-              <button className="btn btn-primary btn-icon" aria-label="Send" style={{ width: "56px", padding: "0" }}>
-                <span className="ic i-arrow lg" aria-hidden="true"></span>
-              </button>
-            </form>
-          </div>
-        </footer>
+        ) : null}
+        <div ref={endRef} className="kc-end" aria-hidden="true"></div>
       </div>
-    </>
+
+      <div className="kc-bar">
+        <div className="kc-bar-in">
+          <div className="kc-chips" role="group" aria-label="Quick questions">
+            {CHIPS.map((chip) => (
+              <button key={chip} type="button" className="btn btn-secondary btn-sm" disabled={Boolean(waiting)} onClick={() => send(chip)}>{chip}</button>
+            ))}
+          </div>
+          <form className="row" style={{ gap: 10 }} onSubmit={submit}>
+            <label htmlFor="chat-in" style={{ position: 'absolute', left: -9999 }}>Message {bean}</label>
+            <div className="input-group grow" style={{ borderRadius: 999, borderWidth: 2, minHeight: 56 }}>
+              <input
+                id="chat-in"
+                ref={inputRef}
+                value={draft}
+                maxLength={MAX_CHARS}
+                autoComplete="off"
+                enterKeyHint="send"
+                placeholder={`Ask ${bean}…`}
+                onChange={(event) => setDraft(event.target.value)}
+                style={{ fontFamily: 'var(--font-read)', fontSize: 18 }}
+              />
+            </div>
+            <button type="submit" className="btn btn-primary btn-icon" aria-label="Send" disabled={Boolean(waiting) || !draft.trim()} style={{ width: 56, minHeight: 56, flex: 'none' }}>
+              <span className="ic i-arrow lg" aria-hidden="true"></span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </ChildShell>
   );
 }

@@ -1,147 +1,104 @@
 'use client';
-// GENERATED from design/ChildActivity.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
+// "My jar": the child's own history, newest first and grouped by day, in kind and simple words.
+// Earned, added by a grown-up, spent, saved to a goal, and the times a shop said no (with why).
 import Link from 'next/link';
-import { Fragment } from 'react';
-import { DCLogic, useDC } from '@/lib/dc';
-import { BeanMark } from '@/components/art/Bean';
+import { Banner, ExplorerLink } from '@/components/Bits';
+import { ChildShell, kidHref } from '@/components/ChildShell';
+import { byDay, kidEvent, sumOf, timeOf, useExtras } from '@/components/kid/words';
+import { ccd, useApi } from '@/lib/live';
 
-class Logic extends DCLogic {
-  renderVals() {
-    const R = (ico, icon, what, sub, amt, cls) => ({ ico, icon, what, sub, amt, cls });
-    const days = [
-      { day: 'Today', rows: [
-        R('no', 'i-info', 'Shop said no: Game console', 'It costs more than 2 at a time', '—', ''),
-        R('no', 'i-info', 'Shop said no: Space game', 'It is for ages 13 and up', '—', ''),
-        R('out', 'i-bag', 'Bought a story book', 'Family shop', '−1.00', ''),
-        R('in', 'i-gift', 'Lesson reward', 'Needs and wants', '+0.50', 'pos'),
-        R('goal', 'i-target', 'Saved for the zoo', 'Family goal', '1.00', '')
-      ]},
-      { day: 'Monday', rows: [
-        R('in', 'i-calendar', 'Allowance', 'From Robin', '+5.00', 'pos'),
-        R('no', 'i-pause', 'Shop said no: Stickers', 'Bean was resting (paused)', '—', '')
-      ]}
-    ];
-    const cur = 'me';
-    const nav = [['home','Home','i-home','/kid'],['chat','Bean','i-chat','/kid/chat'],['shop','Shop','i-store','/kid/shop'],['goals','Goals','i-target','/kid/goals'],['me','My jar','i-clock','/kid/activity']].map(([id, label, icon, href]) => ({ label, icon, href, cur: id === cur ? 'page' : 'false', fg: id === cur ? 'var(--brand-ink)' : 'var(--text-2)', bg: id === cur ? 'var(--brand-soft)' : 'transparent' }));
-    return { theme: this.props.theme ?? 'light', days, nav };
-  }
+function Tile({ label, value, tone, unit = true }) {
+  return (
+    <div className="card col" style={{ gap: 4, padding: 16, borderWidth: 2 }}>
+      <span className="t-label" style={{ fontSize: 13 }}>{label}</span>
+      <span className={`amt ${tone ?? ''}`} style={{ fontSize: 24, fontFamily: 'var(--font-display)' }}>
+        {value}
+        {unit ? <span className="cur">CCD</span> : null}
+      </span>
+    </div>
+  );
 }
 
-export default function ChildActivity(props) {
-  const v = useDC(Logic, props);
+export default function ChildActivity({ tokenId = '1628' }) {
+  const agentApi = useApi(`/agents/${tokenId}`);
+  const { names } = useExtras(tokenId);
+  const agent = agentApi.data;
+  const events = agent?.events ?? [];
+  const days = byDay(events);
+  const noes = events.filter((event) => event.type === 'refused').length;
+  const aside =
+    agent ? (
+      <span className="amt" style={{ fontSize: 18 }} aria-label={`In my jar: ${ccd(agent.balanceMicroCcd)} CCD`}>{ccd(agent.balanceMicroCcd)}<span className="cur">CCD</span></span>
+    ) : null;
+
   return (
-    <>
-      <div className="jb child" data-theme={v.theme} style={{ width: "100%", display: "flex", flexDirection: "column" }}>
-        <header style={{ display: "flex", alignItems: "center", gap: "12px", padding: "16px clamp(16px, 3vw, 32px)", flexWrap: "wrap" }}>
-          <h1 className="t-h2" style={{ marginRight: "auto" }}>
-            My jar story
-          </h1>
-          <span className="testnet">
-            Testnet
-          </span>
-        </header>
-        <main style={{ flex: "1", padding: "0 clamp(16px, 3vw, 32px) 32px", display: "flex", flexDirection: "column", gap: "20px", maxWidth: "980px", width: "100%", margin: "0 auto" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "12px" }}>
-            <div className="card col" style={{ gap: "4px", borderWidth: "2px", background: "var(--pos-soft)", borderColor: "transparent" }}>
-              <span className="row" style={{ gap: "6px", fontWeight: "600" }}>
-                <span className="ic i-gift" aria-hidden="true" style={{ color: "var(--pos)" }}></span>
-                Earned
-              </span>
-              <span className="amt" style={{ fontSize: "28px", color: "var(--pos)" }}>
-                +5.50
-              </span>
-            </div>
-            <div className="card col" style={{ gap: "4px", borderWidth: "2px", background: "var(--brand-soft)", borderColor: "transparent" }}>
-              <span className="row" style={{ gap: "6px", fontWeight: "600" }}>
-                <span className="ic i-target" aria-hidden="true" style={{ color: "var(--brand-ink)" }}></span>
-                Saved
-              </span>
-              <span className="amt" style={{ fontSize: "28px" }}>
-                1.00
-              </span>
-            </div>
-            <div className="card col" style={{ gap: "4px", borderWidth: "2px" }}>
-              <span className="row" style={{ gap: "6px", fontWeight: "600" }}>
-                <span className="ic i-bag" aria-hidden="true" style={{ color: "var(--text-2)" }}></span>
-                Spent
-              </span>
-              <span className="amt" style={{ fontSize: "28px" }}>
-                1.00
-              </span>
-            </div>
-            <div className="card col" style={{ gap: "4px", borderWidth: "2px" }}>
-              <span className="row" style={{ gap: "6px", fontWeight: "600" }}>
-                <span className="ic i-info" aria-hidden="true" style={{ color: "var(--warn)" }}></span>
-                Shop said no
-              </span>
-              <span className="amt" style={{ fontSize: "28px" }}>
-                3
-              </span>
-            </div>
+    <ChildShell current="activity" agent={tokenId} title="My jar story" avatar={agent?.profile?.avatar} aside={aside}>
+      {agentApi.error && !agent ? (
+        <Banner kind="neg">
+          <strong>{agentApi.error.status === 404 ? 'I can’t find your jar.' : 'I can’t see your jar right now.'}</strong>{' '}
+          {agentApi.error.status === 404 ? 'Please ask your grown-up for help.' : (
+            <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={agentApi.reload}>Try again</button>
+          )}
+        </Banner>
+      ) : null}
+
+      {agentApi.loading && !agent ? (
+        <div className="col" role="status" aria-label="Getting your jar story">
+          {[0, 1, 2].map((n) => <div key={n} className="sk" style={{ height: 72, borderRadius: 'var(--r-lg)' }} aria-hidden="true"></div>)}
+        </div>
+      ) : null}
+
+      {agent?.timelineUnavailable ? (
+        <Banner kind="warn"><strong>I can’t read your jar story right now.</strong> Your money is safe. Try again in a little while.</Banner>
+      ) : null}
+
+      {agent && events.length ? (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(132px, 1fr))', gap: 12 }}>
+            <Tile label="Earned" value={`+${ccd(sumOf(events, 'earn'))}`} tone="pos" />
+            <Tile label="Added by my grown-up" value={`+${ccd(sumOf(events, 'allowance'))}`} tone="pos" />
+            <Tile label="Saved for goals" value={ccd(sumOf(events, 'goal'))} />
+            <Tile label="Spent" value={ccd(sumOf(events, 'buy'))} />
+            <Tile label="Shop said no" value={noes === 1 ? '1 time' : `${noes} times`} unit={false} />
           </div>
-          <p className="t-3" style={{ fontSize: "15px" }}>
-            This week · amounts in CCD
-          </p>
-          {(v.days ?? []).map((d, i0) => (
-            <Fragment key={i0}>
-              <section className="col" style={{ gap: "10px" }}>
-                <h2 className="t-h4" style={{ fontSize: "20px" }}>
-                  {d.day}
-                </h2>
-                <div className="card" style={{ padding: "4px 20px", borderWidth: "2px", borderRadius: "var(--r-lg)" }}>
-                  {(d.rows ?? []).map((r, i1) => (
-                    <Fragment key={i1}>
-                      <div className="row" style={{ gap: "14px", padding: "14px 0", borderBottom: "1px solid var(--border)" }}>
-                        <span className={`tl-ico ${r.ico}`} style={{ width: "48px", height: "48px", borderRadius: "16px" }}>
-                          <span className={`ic ${r.icon} lg`} aria-hidden="true"></span>
-                        </span>
-                        <div className="grow col" style={{ gap: "2px" }}>
-                          <strong>
-                            {r.what}
-                          </strong>
-                          <span className="t-sm t-2">
-                            {r.sub}
-                          </span>
-                        </div>
-                        <span className={`amt ${r.cls}`} style={{ fontSize: "20px" }}>
-                          {r.amt}
+          <p className="t-sm t-3" style={{ margin: 0 }}>All amounts are in CCD.</p>
+
+          {days.map((day) => (
+            <section key={day.key} className="col" style={{ gap: 10 }}>
+              <h2 className="t-h4" style={{ fontSize: 20 }}>{day.label}</h2>
+              <div className="card" style={{ padding: '4px 18px', borderWidth: 2 }}>
+                {day.events.map((event, index) => {
+                  const row = kidEvent(event, names);
+                  return (
+                    <div key={event.transaction} className="row" style={{ gap: 14, padding: '14px 0', alignItems: 'flex-start', borderTop: index ? '1px solid var(--border)' : 0 }}>
+                      <span className={`tl-ico ${row.ico}`} style={{ flex: 'none', ...(row.ico === 'no' ? { background: 'var(--warn-soft)', color: 'var(--warn)' } : null) }}>
+                        <span className={`ic ${row.icon}`} aria-hidden="true"></span>
+                      </span>
+                      <div className="grow col" style={{ gap: 2 }}>
+                        <strong style={{ fontSize: 17, overflowWrap: 'anywhere' }}>{row.title}</strong>
+                        {row.detail ? <span className="t-2" style={{ fontSize: 15 }}>{row.detail}</span> : null}
+                        <span className="row wrap t-sm t-3" style={{ gap: '2px 12px' }}>
+                          {timeOf(event.time)}
+                          {event.explorerUrl ? <ExplorerLink href={event.explorerUrl}>See the record</ExplorerLink> : null}
                         </span>
                       </div>
-                    </Fragment>
-                  ))}
-                </div>
-              </section>
-            </Fragment>
+                      {row.amount ? <span className={`amt ${row.tone}`} style={{ fontSize: 17, flex: 'none' }}>{row.amount}<span className="cur">CCD</span></span> : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
           ))}
-          <div className="card col" style={{ alignItems: "center", textAlign: "center", gap: "10px", borderStyle: "dashed", borderWidth: "2px", padding: "28px" }}>
-            <span className="t-label" style={{ fontSize: "12px" }}>
-              Empty state
-            </span>
-            <span className="avatar lg av-grape">
-              <BeanMark />
-            </span>
-            <strong style={{ fontSize: "20px" }}>
-              Nothing here yet
-            </strong>
-            <p className="t-2" style={{ fontSize: "16px" }}>
-              Finish a lesson to earn your first beans.
-            </p>
-            <Link className="btn btn-primary btn-sm" href="/kid/lesson">
-              Start a lesson
-            </Link>
-          </div>
-        </main>
-        <nav aria-label="Main" style={{ position: "sticky", bottom: "0", display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: "6px", padding: "10px 16px 14px", background: "var(--surface)", borderTop: "2px solid var(--border)" }}>
-          {(v.nav ?? []).map((t, i0) => (
-            <Fragment key={i0}>
-              <Link href={t.href} aria-current={t.cur} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "4px", minHeight: "60px", borderRadius: "18px", textDecoration: "none", fontWeight: "600", fontSize: "14px", color: t.fg, background: t.bg }}>
-                <span className={`ic ${t.icon} lg`} aria-hidden="true"></span>
-                {t.label}
-              </Link>
-            </Fragment>
-          ))}
-        </nav>
-      </div>
-    </>
+        </>
+      ) : null}
+
+      {agent && !events.length && !agent.timelineUnavailable ? (
+        <div className="card col" style={{ gap: 12, alignItems: 'flex-start', borderWidth: 2 }}>
+          <h2 className="t-h4" style={{ fontSize: 20 }}>Nothing here yet</h2>
+          <p className="t-2">Finish a lesson to earn your first money. It will show up here.</p>
+          <Link className="btn btn-primary" href={kidHref('/kid/lesson', tokenId)}>Start a lesson</Link>
+        </div>
+      ) : null}
+    </ChildShell>
   );
 }

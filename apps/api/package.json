@@ -7,6 +7,7 @@
     "start": "tsx src/main.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@jellybean/concordium": "workspace:*",
     "@jellybean/guard": "workspace:*",
     "@x402/core": "~2.33.0",

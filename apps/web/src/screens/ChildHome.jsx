@@ -1,154 +1,165 @@
 'use client';
-// GENERATED from design/ChildHome.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
+// The child's home: their agent says hello, the jar shows what they have, and the next things to do
+// (lessons, goals, a talk, the shop) are one tap away. Everything shown is read live.
 import Link from 'next/link';
-import { Fragment } from 'react';
-import { DCLogic, useDC } from '@/lib/dc';
-import { BeanMark } from '@/components/art/Bean';
+import { Bean, Jar } from '@/components/art/Bean';
+import { Banner } from '@/components/Bits';
+import { ChildShell, kidHref } from '@/components/ChildShell';
+import { goalPercent, jarFill, kidEvent, timeOf, useExtras } from '@/components/kid/words';
+import { ccd, useApi } from '@/lib/live';
 
-class Logic extends DCLogic {
-  renderVals() {
-    const cur = 'home';
-    const tabs = [['home','Home','i-home','/kid'],['chat','Bean','i-chat','/kid/chat'],['shop','Shop','i-store','/kid/shop'],['goals','Goals','i-target','/kid/goals'],['me','My jar','i-clock','/kid/activity']].map(([id, label, icon, href]) => ({ label, icon, href, cur: id === cur ? 'page' : 'false', fg: id === cur ? 'var(--brand-ink)' : 'var(--text-2)', bg: id === cur ? 'var(--brand-soft)' : 'transparent' }));
-    return { theme: this.props.theme ?? 'light', tabs };
-  }
+const TONES = { brand: ['var(--brand-soft)', 'var(--brand-ink)'], pos: ['var(--pos-soft)', 'var(--pos)'], accent: ['var(--accent-soft)', 'var(--accent-ink)'] };
+
+/** What the agent says first. It talks about the newest good news, and never cheers for spending. */
+function hello(child, bean, newest, names) {
+  const hi = child ? `Hi ${child}!` : 'Hi!';
+  if (newest?.type === 'earn') return `${hi} You earned ${ccd(newest.amountMicroCcd)} CCD${names[newest.itemId] ? ` for “${names[newest.itemId]}”` : ' for a lesson'}. Well done!`;
+  if (newest?.type === 'goal') return `${hi} You saved for ${names[newest.itemId] ? `“${names[newest.itemId]}”` : 'a goal'}. That is great saving!`;
+  if (newest?.type === 'allowance') return `${hi} Your grown-up added ${ccd(newest.amountMicroCcd)} CCD to your jar.`;
+  return `${hi} I’m ${bean}. What shall we do today?`;
 }
 
-export default function ChildHome(props) {
-  const v = useDC(Logic, props);
+export default function ChildHome({ tokenId = '1628' }) {
+  const agentApi = useApi(`/agents/${tokenId}`);
+  const { lessons, goals, names } = useExtras(tokenId);
+  const agent = agentApi.data;
+  const child = agent?.profile?.child;
+  const bean = agent?.profile?.agent ?? 'your helper';
+  const events = agent?.events ?? [];
+  const todo = (lessons ?? []).filter((lesson) => lesson.status !== 'done');
+  const open = (goals ?? []).filter((goal) => goal.status !== 'closed' && goal.status !== 'cancelled');
+  const link = (path) => kidHref(path, tokenId);
+
   return (
-    <>
-      <div className="jb child" data-theme={v.theme} style={{ width: "100%", display: "flex", flexDirection: "column" }}>
-        <header style={{ display: "flex", alignItems: "center", gap: "12px", padding: "16px clamp(16px, 3vw, 32px)" }}>
-          <span className="avatar av-tangerine">
-            <BeanMark />
-          </span>
-          <strong style={{ fontSize: "20px" }}>
-            Hi, Maya!
-          </strong>
-          <span className="testnet" style={{ marginLeft: "auto" }}>
-            Testnet
-          </span>
-        </header>
-        <main style={{ flex: "1", padding: "8px clamp(16px, 3vw, 32px) 32px", display: "flex", flexWrap: "wrap", gap: "24px", alignItems: "flex-start" }}>
-          <section className="card" style={{ flex: "1 1 380px", minWidth: "0", borderRadius: "var(--r-xl)", borderWidth: "2px", padding: "28px", display: "flex", flexDirection: "column", gap: "20px" }}>
-            <div className="row" style={{ gap: "14px", alignItems: "flex-start" }}>
-              <span className="avatar xl av-grape" style={{ flex: "none" }}>
-                <BeanMark />
-              </span>
-              <div className="bubble agent" style={{ maxWidth: "none" }}>
-                You finished “Needs and wants”. Half a bean jumped into your jar!
-              </div>
-            </div>
-            <div className="row wrap" style={{ gap: "24px", justifyContent: "center" }}>
-              <div className="jar" style={{ width: "190px" }} role="img" aria-label="Bean jar, 4.50 CCD">
-                <svg viewBox="0 0 180 240" aria-hidden="true">
-                  <rect x="42" y="6" width="96" height="24" rx="8" fill="#E0662A"></rect>
-                  <path d="M36 34h108q12 0 12 12v4q12 6 12 22v132q0 28-28 28H40q-28 0-28-28V72q0-16 12-22v-4q0-12 12-12z" fill="var(--glass)" stroke="var(--glass-edge)" strokeWidth="3"></path>
-                  <ellipse cx="44" cy="212" rx="15" ry="10" fill="#7B5CF0" transform="rotate(-20 44 212)"></ellipse>
-                  <ellipse cx="76" cy="216" rx="15" ry="10" fill="#F08A4B" transform="rotate(15 76 216)"></ellipse>
-                  <ellipse cx="108" cy="213" rx="15" ry="10" fill="#3DBE8B" transform="rotate(-10 108 213)"></ellipse>
-                  <ellipse cx="140" cy="210" rx="15" ry="10" fill="#E5566F" transform="rotate(25 140 210)"></ellipse>
-                  <ellipse cx="58" cy="194" rx="15" ry="10" fill="#F2B84B" transform="rotate(30 58 194)"></ellipse>
-                  <ellipse cx="92" cy="195" rx="15" ry="10" fill="#4CA7E8" transform="rotate(-25 92 195)"></ellipse>
-                  <ellipse cx="126" cy="192" rx="15" ry="10" fill="#7B5CF0" transform="rotate(10 126 192)"></ellipse>
-                  <ellipse cx="38" cy="182" rx="14" ry="9" fill="#3DBE8B" transform="rotate(-40 38 182)"></ellipse>
-                  <ellipse cx="148" cy="180" rx="14" ry="9" fill="#F08A4B" transform="rotate(35 148 180)"></ellipse>
-                  <ellipse cx="74" cy="175" rx="15" ry="10" fill="#E5566F" transform="rotate(5 74 175)"></ellipse>
-                  <ellipse cx="108" cy="174" rx="15" ry="10" fill="#F2B84B" transform="rotate(-30 108 174)"></ellipse>
-                  <ellipse cx="90" cy="150" rx="15" ry="10" fill="#3DBE8B" transform="rotate(20 90 150)"></ellipse>
-                  <path d="M30 80q-4 40 0 80" stroke="#fff" strokeWidth="6" strokeLinecap="round" opacity=".5" fill="none"></path>
-                </svg>
-              </div>
-              <div className="col" style={{ gap: "8px", justifyContent: "center" }}>
-                <span className="t-label" style={{ fontSize: "13px" }}>
-                  In my jar
-                </span>
-                <span className="amt xl" style={{ fontSize: "56px" }}>
-                  4.50
-                  <span className="cur">
-                    CCD
-                  </span>
-                </span>
-                <span className="row" style={{ gap: "8px", fontSize: "16px" }}>
-                  <span className="ic i-calendar" aria-hidden="true" style={{ color: "var(--accent-ink)" }}></span>
-                  5 more on Monday
-                </span>
-              </div>
-            </div>
-          </section>
-          <div className="col" style={{ flex: "1 1 360px", minWidth: "0", gap: "20px" }}>
-            <section className="col" style={{ gap: "12px" }}>
-              <h2 className="t-h3">
-                Lessons to do
-              </h2>
-              <Link className="lesson" href="/kid/lesson" style={{ textDecoration: "none", color: "inherit" }}>
-                <span className="art" style={{ background: "var(--brand-soft)", color: "var(--brand-ink)" }}>
-                  <span className="ic i-target lg" aria-hidden="true"></span>
-                </span>
-                <div className="grow">
-                  <strong>
-                    Saving for later
-                  </strong>
-                  <div className="t-sm t-3">
-                    5 steps · earn 0.50
-                  </div>
-                </div>
-                <span className="ic i-chevron lg" aria-hidden="true"></span>
-              </Link>
-              <Link className="lesson" href="/kid/lesson" style={{ textDecoration: "none", color: "inherit" }}>
-                <span className="art" style={{ background: "var(--accent-soft)", color: "var(--accent-ink)" }}>
-                  <span className="ic i-gift lg" aria-hidden="true"></span>
-                </span>
-                <div className="grow">
-                  <strong>
-                    Earning
-                  </strong>
-                  <div className="t-sm t-3">
-                    4 steps · earn 0.50
-                  </div>
-                </div>
-                <span className="ic i-chevron lg" aria-hidden="true"></span>
-              </Link>
-            </section>
-            <section className="card col" style={{ gap: "12px", borderWidth: "2px", borderRadius: "var(--r-lg)" }}>
-              <div className="row between">
-                <h2 className="t-h4" style={{ fontSize: "20px" }}>
-                  Family trip to the zoo
-                </h2>
-                <Link href="/kid/goals" className="t-sm" style={{ fontWeight: "600" }}>
-                  Add
-                </Link>
-              </div>
-              <div className="progress" role="progressbar" aria-label="Zoo goal" aria-valuenow="35" aria-valuemin="0" aria-valuemax="100">
-                <span style={{ width: "35%" }}></span>
-              </div>
-              <span className="t-sm t-2">
-                14 of 40 · you added 4
-              </span>
-            </section>
-            <div className="row wrap" style={{ gap: "12px" }}>
-              <Link className="btn btn-primary" href="/kid/chat" style={{ flex: "1" }}>
-                <span className="ic i-chat" aria-hidden="true"></span>
-                Talk to Bean
-              </Link>
-              <Link className="btn btn-secondary" href="/kid/shop" style={{ flex: "1" }}>
-                <span className="ic i-store" aria-hidden="true"></span>
-                Shop
-              </Link>
+    <ChildShell current="home" agent={tokenId} title={child ? `Hi, ${child}!` : 'Hi!'} avatar={agent?.profile?.avatar}>
+      {agentApi.error && !agent ? (
+        <Banner kind="neg">
+          <strong>{agentApi.error.status === 404 ? 'I can’t find your jar.' : 'I can’t see your jar right now.'}</strong>{' '}
+          {agentApi.error.status === 404 ? 'Please ask your grown-up for help.' : 'It’s not your fault.'}{' '}
+          {agentApi.error.status === 404 ? null : (
+            <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={agentApi.reload}>Try again</button>
+          )}
+        </Banner>
+      ) : null}
+      {agent && agent.status !== 'active' ? (
+        <Banner kind="warn" icon="i-pause">
+          <strong>Buying is paused.</strong> {agent.status === 'paused' ? 'Your grown-up paused it for now.' : 'Please talk to your grown-up.'} You can still learn and look around.
+        </Banner>
+      ) : null}
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
+        <section className="card col" style={{ flex: '1 1 340px', minWidth: 0, gap: 20, borderWidth: 2, borderRadius: 'var(--r-xl)' }} aria-label="My jar">
+          <div className="row" style={{ gap: 12, alignItems: 'flex-end' }}>
+            <Bean color="grape" face size={84} title={agent ? bean : undefined} />
+            {agent ? (
+              <div className="bubble agent" style={{ maxWidth: 'none', background: 'var(--surface-2)', boxShadow: 'none' }}>{hello(child, bean, events[0], names)}</div>
+            ) : (
+              <div className="sk grow" style={{ height: 64, borderRadius: 24 }} aria-hidden="true"></div>
+            )}
+          </div>
+          <div className="row wrap" style={{ gap: '12px 28px', justifyContent: 'center' }}>
+            <Jar fill={agent ? jarFill(agent.balanceMicroCcd) : 0} size={170} />
+            <div className="col" style={{ gap: 6, minWidth: 0 }}>
+              <span className="t-label" style={{ fontSize: 13 }}>In my jar</span>
+              {agent ? (
+                <span className="amt xl" style={{ fontSize: 'clamp(40px, 9vw, 56px)' }}>{ccd(agent.balanceMicroCcd)}<span className="cur">CCD</span></span>
+              ) : (
+                <span className="sk" style={{ width: 150, height: 52 }} role="status" aria-label="Getting your jar"></span>
+              )}
+              <Link href={link('/kid/activity')} className="t-sm" style={{ fontWeight: 600 }}>See my jar story</Link>
             </div>
           </div>
-        </main>
-        <nav aria-label="Main" style={{ position: "sticky", bottom: "0", display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: "6px", padding: "10px 16px 14px", background: "var(--surface)", borderTop: "2px solid var(--border)" }}>
-          {(v.tabs ?? []).map((t, i0) => (
-            <Fragment key={i0}>
-              <Link href={t.href} aria-current={t.cur} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "4px", minHeight: "60px", borderRadius: "18px", textDecoration: "none", fontWeight: "600", fontSize: "14px", color: t.fg, background: t.bg }}>
-                <span className={`ic ${t.icon} lg`} aria-hidden="true"></span>
-                {t.label}
-              </Link>
-            </Fragment>
-          ))}
-        </nav>
+          <div className="row wrap" style={{ gap: 12 }}>
+            <Link className="btn btn-primary" href={link('/kid/chat')} style={{ flex: '1 1 150px', minHeight: 60, fontSize: 18 }}>
+              <span className="ic i-chat" aria-hidden="true"></span>
+              Talk to {agent ? bean : 'my helper'}
+            </Link>
+            <Link className="btn btn-secondary" href={link('/kid/shop')} style={{ flex: '1 1 150px', minHeight: 60, fontSize: 18 }}>
+              <span className="ic i-store" aria-hidden="true"></span>
+              Shop
+            </Link>
+          </div>
+        </section>
+
+        <div className="col" style={{ flex: '1 1 340px', minWidth: 0, gap: 24 }}>
+          {todo.length ? (
+            <section className="col" style={{ gap: 12 }}>
+              <div className="row between">
+                <h2 className="t-h4" style={{ fontSize: 20 }}>Lessons to do</h2>
+                <Link href={link('/kid/lesson')} className="t-sm" style={{ fontWeight: 600 }}>All lessons</Link>
+              </div>
+              {todo.slice(0, 3).map((lesson) => {
+                const [bg, fg] = TONES[lesson.tone] ?? TONES.brand;
+                const reward = /^\d+$/.test(String(lesson.rewardMicroCcd)) ? `earn ${ccd(lesson.rewardMicroCcd)} CCD` : null;
+                const steps = typeof lesson.steps === 'number' ? `${lesson.steps} steps` : null;
+                return (
+                  <Link key={lesson.id} className="lesson" href={link(`/kid/lesson?lesson=${encodeURIComponent(lesson.id)}`)} style={{ textDecoration: 'none', color: 'inherit' }}>
+                    <span className="art" style={{ background: bg, color: fg }}>
+                      <span className={`ic ${typeof lesson.icon === 'string' && /^i-[a-z]+$/.test(lesson.icon) ? lesson.icon : 'i-book'} lg`} aria-hidden="true"></span>
+                    </span>
+                    <div className="grow">
+                      <strong style={{ overflowWrap: 'anywhere' }}>{lesson.title}</strong>
+                      <div className="t-sm t-3">{[steps, reward].filter(Boolean).join(' · ')}</div>
+                    </div>
+                    <span className="ic i-chevron lg" aria-hidden="true"></span>
+                  </Link>
+                );
+              })}
+            </section>
+          ) : null}
+
+          {open.length ? (
+            <section className="col" style={{ gap: 12 }}>
+              <div className="row between">
+                <h2 className="t-h4" style={{ fontSize: 20 }}>Saving together</h2>
+                <Link href={link('/kid/goals')} className="t-sm" style={{ fontWeight: 600 }}>My goals</Link>
+              </div>
+              {open.slice(0, 2).map((goal) => {
+                const pct = goalPercent(goal);
+                const mine = /^\d+$/.test(String(goal.mineMicroCcd)) && BigInt(goal.mineMicroCcd) > 0n ? ccd(goal.mineMicroCcd) : null;
+                return (
+                  <Link key={goal.id} className="card col" href={link('/kid/goals')} style={{ gap: 10, borderWidth: 2, textDecoration: 'none', color: 'inherit' }}>
+                    <span className="row" style={{ gap: 8 }}>
+                      <span className="ic i-target" aria-hidden="true" style={{ color: 'var(--brand-ink)' }}></span>
+                      <strong style={{ fontSize: 18, overflowWrap: 'anywhere' }}>{goal.name}</strong>
+                    </span>
+                    <div className="progress" role="progressbar" aria-label={`${goal.name}: ${pct} percent saved`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                      <span style={{ width: `${pct}%` }}></span>
+                    </div>
+                    <span className="t-sm t-2">
+                      {pct >= 100 ? 'You got there! ' : ''}{ccd(goal.savedMicroCcd ?? '0')} of {ccd(goal.targetMicroCcd)} CCD saved{mine ? ` · you added ${mine}` : ''}
+                    </span>
+                  </Link>
+                );
+              })}
+            </section>
+          ) : null}
+
+          {agent ? (
+            <section className="col" style={{ gap: 4 }}>
+              <div className="row between">
+                <h2 className="t-h4" style={{ fontSize: 20 }}>What happened</h2>
+                {events.length ? <Link href={link('/kid/activity')} className="t-sm" style={{ fontWeight: 600 }}>See all</Link> : null}
+              </div>
+              {agent.timelineUnavailable ? <p className="t-2">I can’t read your jar story right now. Your money is safe.</p> : null}
+              {!agent.timelineUnavailable && !events.length ? <p className="t-2">Nothing yet. Finish a lesson to earn your first money.</p> : null}
+              {events.slice(0, 3).map((event) => {
+                const row = kidEvent(event, names);
+                return (
+                  <div key={event.transaction} className="row" style={{ gap: 12, padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
+                    <span className={`tl-ico ${row.ico}`} style={{ flex: 'none', ...(row.ico === 'no' ? { background: 'var(--warn-soft)', color: 'var(--warn)' } : null) }}><span className={`ic ${row.icon}`} aria-hidden="true"></span></span>
+                    <div className="grow">
+                      <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{row.title}</strong>
+                      <span className="t-sm t-3">{new Date(event.time).toDateString() === new Date().toDateString() ? `Today ${timeOf(event.time)}` : new Date(event.time).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}</span>
+                    </div>
+                    {row.amount ? <span className={`amt ${row.tone}`}>{row.amount}<span className="cur">CCD</span></span> : null}
+                  </div>
+                );
+              })}
+            </section>
+          ) : null}
+        </div>
       </div>
-    </>
+    </ChildShell>
   );
 }
