@@ -9,7 +9,10 @@
     "identity": "tsx scripts/identity.ts",
     "accounts": "tsx scripts/accounts.ts",
     "spike:memo": "tsx scripts/spike1-memo-payment.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "api": "pnpm --filter @jellybean/api start",
+    "merchant": "pnpm --filter @jellybean/merchant-outside start",
+    "web": "pnpm --filter @jellybean/web dev"
   },
   "dependencies": {
     "@concordium/web-sdk": "^12.1.0",
