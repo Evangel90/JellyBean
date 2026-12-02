@@ -1,11 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  // The browser talks to the JellyBean API through this proxy, so there is one origin and no CORS.
-  async rewrites() {
-    const api = process.env.API_URL ?? 'http://localhost:4020';
-    return [{ source: '/api/:path*', destination: `${api}/:path*` }];
-  },
+  poweredByHeader: false,
+  // A second build directory (NEXT_DIST_DIR=.next-agent) lets a production build run next to `next dev`,
+  // which owns `.next`.
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
+  // The browser reaches the JellyBean API through src/app/api/[...path]/route.ts, a server-side proxy
+  // that adds the API key. There is deliberately no rewrite here: a rewrite cannot add a secret header
+  // and cuts requests at 30 seconds.
 };
 
 export default nextConfig;

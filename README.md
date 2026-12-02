@@ -58,6 +58,31 @@ pnpm test                         # unit tests
 pnpm tsx scripts/e2e-purchase.ts  # live check on testnet: buy, age gate, over limit, pause
 ```
 
+Run like this, there is no sign-in: the API on :4020 answers anyone who can reach it, and it holds the
+family's keys. That is fine on your own machine and nowhere else.
+
+### On a shared or public address
+
+Three environment variables lock it down (all are listed with the rest in [.env.example](.env.example)):
+
+| Variable | Set on | What it does |
+|---|---|---|
+| `JB_API_KEY` | API and web | The API refuses every route without the key, except the ones shops and badge checkers call. The web app adds it on its server, so it never reaches the browser. |
+| `JB_FAMILY_PASSCODE` | web | Everything except the landing page, badge check, merchant guide and the outside shop asks for this passcode at `/sign-in`. |
+| `JB_SESSION_SECRET` | web | Signs the 12-hour session cookie. Required with the passcode. |
+
+```
+export JB_API_KEY=$(openssl rand -hex 32)
+pnpm api
+JB_FAMILY_PASSCODE='a long phrase' JB_SESSION_SECRET=$(openssl rand -hex 32) pnpm web
+```
+
+The passcode is one shared secret for a demo, not an account per person: everyone who has it can do
+everything a parent can. The real sign-in is the parent's own wallet. `/sign-out` ends a session.
+
+[docs/DEPLOY.md](docs/DEPLOY.md) has the Render Blueprint (`render.yaml`), the steps, and the risks of
+hosting custodial testnet keys.
+
 ## Honest limits of this build
 
 - **Keys are custodial.** The API holds the parent, treasury and agent keys and signs for them. The pages say so. The live product has the parent sign in their own wallet.

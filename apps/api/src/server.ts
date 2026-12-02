@@ -29,6 +29,7 @@ import { familyItemNames, familyShopRoutes } from './familyshop.ts';
 import { chatRoutes } from './chat.ts';
 import { evmRoutes } from './evm.ts';
 import { proofRoutes } from './proof.ts';
+import { apiKeyGuard } from './auth.ts';
 
 // Refusal reports cost the sponsor a transaction each, so one merchant may only record this many per agent per window.
 const REFUSAL_LIMIT = 10;
@@ -39,6 +40,9 @@ export function createApi() {
   const sponsor = account('sponsor');
   const facilitator = createFacilitator(sponsor);
   const app = express();
+  app.disable('x-powered-by');
+  // With JB_API_KEY set, only the shop-facing routes answer without the key (see auth.ts).
+  app.use(apiKeyGuard());
   app.use(express.json({ limit: '200kb' }));
 
   // Transactions sent by the sponsor account must go out one at a time to keep its nonce in order.
