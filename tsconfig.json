@@ -10,5 +10,9 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["scripts", "packages/*/src"]
+  "include": [
+    "scripts",
+    "packages/*/src",
+    "apps/*/src"
+  ]
 }
