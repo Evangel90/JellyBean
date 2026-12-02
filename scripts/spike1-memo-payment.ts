@@ -9,6 +9,7 @@ import {
   client,
   createFacilitator,
   createMemoPayment,
+  facilitatorExtra,
   memoFromSummary,
   explorerTx,
   transferWithMemo,
@@ -41,7 +42,7 @@ await showMemo('   allowance settled', allowanceTx);
 console.log('\nb) x402 purchase: agent -> merchant, 1 CCD, fee sponsored');
 const before = await balance(agent);
 const facilitator = createFacilitator(sponsor);
-const requirements = await buildRequirements(facilitator, { payTo: merchant.address, amountMicroCcd: 1_000_000n });
+const requirements = await buildRequirements(facilitatorExtra(facilitator), { payTo: merchant.address, amountMicroCcd: 1_000_000n });
 const payment = await createMemoPayment(agent, requirements, { v: 1, t: 'buy', a: AGENT_ID, i: 'book-001' });
 const verified = await facilitator.verify(payment, requirements);
 console.log('   verify:', JSON.stringify(verified));

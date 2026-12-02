@@ -13,7 +13,7 @@ import { ExactConcordiumScheme as FacilitatorScheme } from '@x402/concordium/exa
 import { ExactConcordiumScheme as ServerScheme } from '@x402/concordium/exact/server';
 import type { PaymentPayload, PaymentRequirements } from '@x402/core/types';
 import { client } from './chain.ts';
-import { encodeMemo, type JellyMemo } from './memo.ts';
+import { decodeMemo, encodeMemo, type JellyMemo } from './memo.ts';
 import type { Account } from './wallet.ts';
 
 export const NETWORK = CONCORDIUM_TESTNET_CAIP2;
@@ -28,9 +28,17 @@ export function createFacilitator(sponsor: Account): FacilitatorScheme {
   return new FacilitatorScheme({ signer });
 }
 
-/** Payment requirements a merchant returns with its 402 response. Priced in test CCD. */
+/** What a facilitator advertises for this network: the account that sponsors fees. */
+export function facilitatorExtra(facilitator: FacilitatorScheme): Record<string, unknown> {
+  return facilitator.getExtra(NETWORK) ?? {};
+}
+
+/**
+ * Payment requirements a merchant returns with its 402 response. Priced in test CCD.
+ * `extra` comes from the facilitator (in process, or its /supported endpoint) and names the fee payer.
+ */
 export async function buildRequirements(
-  facilitator: FacilitatorScheme,
+  extra: Record<string, unknown>,
   opts: { payTo: string; amountMicroCcd: bigint },
 ): Promise<PaymentRequirements> {
   const price = await server.parsePrice({ amount: opts.amountMicroCcd.toString(), asset: 'CCD' }, NETWORK);
@@ -43,11 +51,7 @@ export async function buildRequirements(
     maxTimeoutSeconds: 120,
     extra: price.extra ?? {},
   } as PaymentRequirements;
-  return server.enhancePaymentRequirements(
-    base,
-    { x402Version: X402_VERSION, scheme: 'exact', network: NETWORK, extra: facilitator.getExtra(NETWORK) },
-    [],
-  );
+  return server.enhancePaymentRequirements(base, { x402Version: X402_VERSION, scheme: 'exact', network: NETWORK, extra }, []);
 }
 
 /** Builds and signs a sponsored CCD transfer that carries a JellyBean memo. */
@@ -94,4 +98,22 @@ function toJsonSafe(value: unknown): unknown {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, toJsonSafe(v)]));
   }
   return value;
+}
+
+/** Reads the JellyBean memo out of an x402 payment payload, before it is settled. */
+export function memoFromPayment(payment: PaymentPayload): JellyMemo | undefined {
+  const tx = (payment.payload as { signedTransaction?: { payload?: { memo?: unknown } } }).signedTransaction;
+  const hex = tx?.payload?.memo;
+  if (typeof hex !== 'string') return undefined;
+  // The SDK serialises a memo with a 2-byte length prefix; accept it with or without.
+  return decodeMemo(hex) ?? decodeMemo(hex.slice(4));
+}
+
+export const encodeHeader = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64');
+export function decodeHeader<T = unknown>(value: unknown): T | undefined {
+  try {
+    return JSON.parse(Buffer.from(String(value), 'base64').toString('utf8')) as T;
+  } catch {
+    return undefined;
+  }
 }
