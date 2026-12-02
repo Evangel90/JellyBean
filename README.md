@@ -1,0 +1,68 @@
+# JellyBean
+
+A money agent for every child, with a verified adult accountable for it.
+
+Built for the Concordium Trusted Agents hackathon. Runs on Concordium testnet.
+
+## What it does
+
+- A parent registers an agent for each child in the **Concordium Agent Registry** and writes its rules on chain: age band, limit per purchase, paused or active.
+- Each agent has its own account. The balance is the child's budget.
+- Agents pay by **x402** with a memo that says what the payment was for. Our facilitator sponsors the fee, and only for registered agent wallets.
+- Any shop puts the **guard** in front of a priced route. It reads the badge and rules from the registry, then sells or refuses. A refusal is signed by the shop and recorded on the agent's own account.
+- The parent sees every payment and every refusal in one timeline, each linked to CCDExplorer, and can pause an agent or change a rule with one transaction.
+
+## What is on chain
+
+| Thing | Where |
+|---|---|
+| Agent identity and owner | Agent Registry token (testnet contract `12802,0`) |
+| Rules | Registry metadata: `jb.ageBand`, `jb.maxPerPurchase`, `jb.paused`, `jb.adultProof` |
+| Agent's paying account | Registry `agentWallet`, bound with a proof signed by the agent's key |
+| Payments, allowance, rewards | Transfers with a JSON memo on the agent's account |
+| Refusals | Zero-amount memo transfers to the agent's account, reported by the shop with a signature |
+
+Nothing personal is stored on chain. A child is a first name, a bean avatar and an age band, and only the age band is public.
+
+## Repository
+
+```
+apps/
+  api/               JellyBean API: x402 facilitator, refusal records, family, shop, lessons, goals
+  merchant-outside/  An independent shop ("Kite & Pebble") that uses only the guard and the chain
+  web/               Next.js app: landing, parent dashboard, child view, shop, badge check
+packages/
+  concordium/        Registry client, memo payments, timeline reader, account helpers
+  guard/             Merchant middleware: badge and rule checks, then x402
+scripts/             Testnet setup and the live end-to-end purchase check
+```
+
+## Run it
+
+Needs Node 20+, pnpm 9, and a funded testnet wallet in `.secrets/` (created by the setup scripts).
+
+```
+pnpm install
+pnpm identity      # once: creates a testnet identity
+pnpm accounts      # once: creates and funds the parent, treasury, sponsor and shop accounts
+
+pnpm merchant      # outside shop on :4021
+pnpm api           # API on :4020
+pnpm web           # web app on :3000
+```
+
+Open http://localhost:3000.
+
+```
+pnpm test                         # unit tests
+pnpm tsx scripts/e2e-purchase.ts  # live check on testnet: buy, age gate, over limit, pause
+```
+
+## Honest limits of this build
+
+- **Keys are custodial.** The API holds the parent, treasury and agent keys and signs for them. The pages say so. The live product has the parent sign in their own wallet.
+- **The 18+ proof is not connected yet.** The guard can require it (`requireAdultProof`), and the rule key exists, but no agent has it set.
+- **Test CCD, not a stablecoin.** Testnet stablecoins are issued by request.
+- **No database.** Family state lives in JSON files next to the dev keys.
+
+See [docs/GO-LIVE.md](docs/GO-LIVE.md) for the route to mainnet and [PLAN.md](PLAN.md) for the build plan.
