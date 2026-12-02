@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ageLabel, lookOf } from '@/components/shop/catalogue';
 import { ccd, useApi } from '@/lib/live';
+import { BeanMark } from '@/components/art/Bean';
 
 const INK = '#1F3D2B';
 const RUST = '#B5532E';
@@ -34,9 +35,7 @@ export default function Storefront() {
         </div>
         <div style={{ flex: '1 1 320px', display: 'flex', gap: 14, alignItems: 'center', background: '#FFFDF8', border: `1px solid ${LINE}`, borderRadius: 14, padding: 16 }}>
           <span style={{ width: 44, height: 44, borderRadius: '50%', background: '#E9E3FF', display: 'grid', placeItems: 'center', flex: 'none' }}>
-            <svg viewBox="0 0 64 64" width="30" aria-hidden="true">
-              <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="#7B5CF0"></path>
-            </svg>
+            <BeanMark />
           </span>
           <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>We check every agent’s badge before we sell. If it isn’t right for the buyer, we’ll say why — and nothing is charged.</p>
         </div>

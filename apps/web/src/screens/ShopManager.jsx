@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Fragment } from 'react';
 import { DCLogic, useDC } from '@/lib/dc';
+import { Logo } from '@/components/Logo';
 
 class Logic extends DCLogic {
   renderVals() {
@@ -24,17 +25,7 @@ export default function ShopManager(props) {
       <div className="jb" data-theme={v.theme} style={{ width: "100%" }}>
         <div className="shell">
           <aside className="side" aria-label="Main">
-            <Link className="logo" href="/parent" style={{ padding: "4px 12px 20px" }}>
-              <span className="avatar av-grape" style={{ width: "32px", height: "32px" }}>
-                <svg viewBox="0 0 64 64" aria-hidden="true">
-                  <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                  <circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                  <circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                  <path d="M28 41q5 4 10 0" stroke="#1C1A2B" strokeWidth="2.6" fill="none" strokeLinecap="round"></path>
-                </svg>
-              </span>
-              JellyBean
-            </Link>
+            <Logo href="/parent" style={{ padding: "4px 12px 20px" }} />
             <Link className="nav" href="/parent">
               <span className="ic i-home" aria-hidden="true"></span>
               Family

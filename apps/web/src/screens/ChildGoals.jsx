@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Fragment } from 'react';
 import { DCLogic, useDC } from '@/lib/dc';
+import { BeanMark } from '@/components/art/Bean';
 
 class Logic extends DCLogic {
   renderVals() {
@@ -61,14 +62,7 @@ export default function ChildGoals(props) {
                   <ellipse cx="545" cy="28" rx="10" ry="6" fill="#3DBE8B" transform="rotate(-40 545 28)"></ellipse>
                 </svg>
                 <span className="avatar xl av-grape">
-                  <svg viewBox="0 -4 64 68" aria-hidden="true">
-                    <path d="M33 9q2-7 7-8" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round"></path>
-                    <circle cx="41" cy="1" r="3" fill="currentColor"></circle>
-                    <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                    <circle cx="24" cy="31" r="3.2" fill="#1C1A2B"></circle>
-                    <circle cx="40" cy="31" r="3.2" fill="#1C1A2B"></circle>
-                    <path d="M25 39q7 8 14 0" stroke="#1C1A2B" strokeWidth="2.6" fill="#1C1A2B" strokeLinecap="round"></path>
-                  </svg>
+                  <BeanMark />
                 </span>
                 <h2 className="t-h1">
                   You did it, together!
@@ -123,17 +117,13 @@ export default function ChildGoals(props) {
             <div className="row wrap" style={{ gap: "10px" }}>
               <span className="row" style={{ gap: "6px", fontSize: "15px" }}>
                 <span className="avatar sm av-tangerine">
-                  <svg viewBox="0 0 64 64" aria-hidden="true">
-                    <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                  </svg>
+                  <BeanMark />
                 </span>
                 You 4
               </span>
               <span className="row" style={{ gap: "6px", fontSize: "15px" }}>
                 <span className="avatar sm av-sky">
-                  <svg viewBox="0 0 64 64" aria-hidden="true">
-                    <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                  </svg>
+                  <BeanMark />
                 </span>
                 Leo 2
               </span>

@@ -2,6 +2,7 @@
 // GENERATED from design/States.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
 import Link from 'next/link';
 import { DCLogic, useDC } from '@/lib/dc';
+import { BeanMark } from '@/components/art/Bean';
 
 class Logic extends DCLogic {
   renderVals() { return { theme: this.props.theme ?? 'light' }; }
@@ -192,9 +193,7 @@ export default function States(props) {
                 <div className="row between">
                   <span className="row">
                     <span className="avatar av-sky">
-                      <svg viewBox="0 0 64 64" aria-hidden="true">
-                        <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                      </svg>
+                      <BeanMark />
                     </span>
                     <strong>
                       Leo
@@ -216,9 +215,7 @@ export default function States(props) {
                 <div className="row between">
                   <span className="row">
                     <span className="avatar" style={{ "--av-bg": "var(--surface-3)", color: "var(--text-3)" }}>
-                      <svg viewBox="0 0 64 64" aria-hidden="true">
-                        <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                      </svg>
+                      <BeanMark />
                     </span>
                     <strong className="t-2">
                       Old agent

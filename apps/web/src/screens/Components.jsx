@@ -2,6 +2,7 @@
 // GENERATED from design/Components.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
 import { Fragment } from 'react';
 import { DCLogic, useDC } from '@/lib/dc';
+import { BeanMark } from '@/components/art/Bean';
 
 class Logic extends DCLogic {
   renderVals() {
@@ -223,12 +224,7 @@ export default function Components(props) {
             <div className="badge-big">
               <div className="row" style={{ gap: "10px" }}>
                 <span className="avatar av-grape">
-                  <svg viewBox="0 0 64 64" aria-hidden="true">
-                    <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                    <circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                    <circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                    <path d="M28 41q5 4 10 0" stroke="#1C1A2B" strokeWidth="2.6" fill="none" strokeLinecap="round"></path>
-                  </svg>
+                  <BeanMark />
                 </span>
                 <div className="col" style={{ gap: "2px" }}>
                   <strong>
@@ -361,9 +357,7 @@ export default function Components(props) {
                 </span>
                 <span className="tl-meta">
                   <span className="avatar sm av-tangerine" style={{ width: "20px", height: "20px" }}>
-                    <svg viewBox="0 0 64 64" aria-hidden="true">
-                      <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                    </svg>
+                    <BeanMark />
                   </span>
                   {"Maya · Bean "}
                   <span className="chain chain-ccd">
@@ -705,12 +699,7 @@ export default function Components(props) {
                 <Fragment key={i0}>
                   <button aria-pressed={a.on} aria-label={a.label}>
                     <span className={`avatar lg ${a.cls}`}>
-                      <svg viewBox="0 0 64 64" aria-hidden="true">
-                        <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                        <circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                        <circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                        <path d="M28 41q5 4 10 0" stroke="#1C1A2B" strokeWidth="2.6" fill="none" strokeLinecap="round"></path>
-                      </svg>
+                      <BeanMark />
                     </span>
                   </button>
                 </Fragment>

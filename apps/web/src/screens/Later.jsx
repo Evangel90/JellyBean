@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Fragment } from 'react';
 import { DCLogic, useDC } from '@/lib/dc';
+import { BeanMark } from '@/components/art/Bean';
 
 class Logic extends DCLogic {
   renderVals() {
@@ -89,9 +90,7 @@ export default function Later(props) {
                 <div className="row between">
                   <span className="row t-xs t-3" style={{ gap: "6px" }}>
                     <span className="avatar sm av-grape" style={{ width: "20px", height: "20px" }}>
-                      <svg viewBox="0 0 64 64" aria-hidden="true">
-                        <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                      </svg>
+                      <BeanMark />
                     </span>
                     JellyBean · now
                   </span>
@@ -267,9 +266,7 @@ export default function Later(props) {
                 <div className="row between t-sm">
                   <span className="row">
                     <span className="avatar sm av-tangerine">
-                      <svg viewBox="0 0 64 64" aria-hidden="true">
-                        <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                      </svg>
+                      <BeanMark />
                     </span>
                     Maya
                   </span>
@@ -280,9 +277,7 @@ export default function Later(props) {
                 <div className="row between t-sm">
                   <span className="row">
                     <span className="avatar sm av-sky">
-                      <svg viewBox="0 0 64 64" aria-hidden="true">
-                        <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                      </svg>
+                      <BeanMark />
                     </span>
                     Leo
                   </span>

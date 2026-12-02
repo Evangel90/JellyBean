@@ -190,6 +190,13 @@ function convert(name) {
     "import { DCLogic, useDC } from '@/lib/dc';",
   ].filter(Boolean);
 
+  // One logo and one avatar drawing across the app: swap the canvas's inline copies for the shared components.
+  let jsx = body.join('\n')
+    .replace(/<(Link|a) className="logo" href=("[^"]*"|\{[^}]*\})( style=\{\{[^}]*\}\})?>[\s\S]*?<\/\1>/g, (_, _tag, href, style) => `<Logo href=${href}${style ?? ''} />`)
+    .replace(/<svg viewBox="0 (?:0|-4) 64 (?:64|68)"[^>]*>(?:(?!<\/svg>)[\s\S])*?M22 8c13-5(?:(?!<\/svg>)[\s\S])*?<\/svg>/g, '<BeanMark />');
+  if (jsx.includes('<Logo ')) imports.push("import { Logo } from '@/components/Logo';");
+  if (jsx.includes('<BeanMark')) imports.push("import { BeanMark } from '@/components/art/Bean';");
+
   const source = `'use client';
 ${MARKER}${name}.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
 ${imports.join('\n')}
@@ -200,7 +207,7 @@ export default function ${name}(props) {
   const v = useDC(Logic, props);
   return (
     <>
-${body.join('\n')}
+${jsx}
     </>
   );
 }

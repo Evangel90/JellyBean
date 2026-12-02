@@ -2,6 +2,7 @@
 // GENERATED from design/ChildChat.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
 import Link from 'next/link';
 import { DCLogic, useDC } from '@/lib/dc';
+import { BeanMark } from '@/components/art/Bean';
 
 class Logic extends DCLogic {
   renderVals() { return { theme: this.props.theme ?? 'light' }; }
@@ -17,14 +18,7 @@ export default function ChildChat(props) {
             <span className="ic i-chevron lg" aria-hidden="true" style={{ transform: "rotate(180deg)" }}></span>
           </Link>
           <span className="avatar av-grape">
-            <svg viewBox="0 -4 64 68" aria-hidden="true">
-              <path d="M33 9q2-7 7-8" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round"></path>
-              <circle cx="41" cy="1" r="3" fill="currentColor"></circle>
-              <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-              <circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle>
-              <circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle>
-              <path d="M28 41q5 4 10 0" stroke="#1C1A2B" strokeWidth="2.6" fill="none" strokeLinecap="round"></path>
-            </svg>
+            <BeanMark />
           </span>
           <div className="grow">
             <strong>

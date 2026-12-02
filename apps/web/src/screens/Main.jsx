@@ -2,6 +2,7 @@
 // GENERATED from design/Main.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
 import { Fragment } from 'react';
 import { DCLogic, useDC } from '@/lib/dc';
+import { BeanMark } from '@/components/art/Bean';
 
 class Logic extends DCLogic {
   renderVals() {
@@ -29,12 +30,7 @@ export default function Main(props) {
           <div style={{ display: "flex", flexDirection: "column", gap: "14px", maxWidth: "760px" }}>
             <div className="logo">
               <span className="avatar av-grape" style={{ width: "40px", height: "40px" }}>
-                <svg viewBox="0 0 64 64" aria-hidden="true">
-                  <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                  <circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                  <circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                  <path d="M28 41q5 4 10 0" stroke="#1C1A2B" strokeWidth="2.6" fill="none" strokeLinecap="round"></path>
-                </svg>
+                <BeanMark />
               </span>
               JellyBean
             </div>
@@ -139,10 +135,7 @@ export default function Main(props) {
                 {(v.beans ?? []).map((b, i0) => (
                   <Fragment key={i0}>
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "6px", width: "92px" }}>
-                      <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
-                        <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill={b.hex}></path>
-                        <ellipse cx="22" cy="20" rx="7" ry="3.5" fill="#fff" opacity=".35" transform="rotate(-30 22 20)"></ellipse>
-                      </svg>
+                      <BeanMark />
                       <span className="t-mono t-xs">
                         {b.name}
                       </span>

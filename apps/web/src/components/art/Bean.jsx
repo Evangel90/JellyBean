@@ -93,3 +93,19 @@ export function Shield({ size = 72, className }) {
     </svg>
   );
 }
+
+/**
+ * The bean face used inside every avatar circle. It takes its colour from the surrounding
+ * `av-<flavour>` class, so one drawing serves every child, agent and the logo.
+ */
+export function BeanMark() {
+  return (
+    <svg viewBox="0 0 100 72" aria-hidden="true">
+      <path d={BODY} fill="currentColor" />
+      <path d="M24 24c7-9 19-14 31-14" stroke="#fff" strokeWidth="5" strokeLinecap="round" fill="none" opacity=".5" />
+      <circle cx="40" cy="34" r="3.8" fill="#1B1340" />
+      <circle cx="62" cy="34" r="3.8" fill="#1B1340" />
+      <path d="M44 43q7 8 14 0" stroke="#1B1340" strokeWidth="3.2" strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}

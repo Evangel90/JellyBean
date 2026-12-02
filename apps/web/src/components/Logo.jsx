@@ -1,10 +1,10 @@
 import Link from 'next/link';
-import { Bean } from './art/Bean';
+import { BeanMark } from './art/Bean';
 
 export function Logo({ href = '/', size = 34, style }) {
   return (
     <Link className="logo" href={href} style={style}>
-      <Bean color="grape" face size={size} rotate={-8} />
+      <span className="avatar av-grape" style={{ width: size, height: size }}><BeanMark /></span>
       JellyBean
     </Link>
   );

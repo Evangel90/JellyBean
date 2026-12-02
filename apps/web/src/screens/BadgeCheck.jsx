@@ -8,6 +8,7 @@ import { BeanFace } from '@/components/BeanFace';
 import { CopyButton, StatusPill } from '@/components/Bits';
 import { band, ccd, shortBadge } from '@/lib/live';
 import { useTheme } from '@/lib/theme';
+import { Logo } from '@/components/Logo';
 
 const VERDICT = {
   active: { banner: 'pos', icon: 'i-check', head: 'Can pay within its rules.' },
@@ -54,7 +55,7 @@ export default function BadgeCheck({ initial = '' }) {
   return (
     <div className="jb" data-theme={theme} style={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
       <nav style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '18px clamp(16px, 4vw, 56px)', borderBottom: '1px solid var(--border)' }}>
-        <Link className="logo" href="/"><BeanFace className="av-grape" style={{ width: 36, height: 36 }} />JellyBean</Link>
+        <Logo href="/" />
         <span className="t-sm t-3 hide-phone">Badge check</span>
         <span className="testnet" style={{ marginLeft: 'auto' }}>Testnet</span>
       </nav>

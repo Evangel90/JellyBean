@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Fragment } from 'react';
 import { DCLogic, useDC } from '@/lib/dc';
+import { BeanMark } from '@/components/art/Bean';
 
 class Logic extends DCLogic {
   renderVals() {
@@ -19,12 +20,7 @@ export default function ChildHome(props) {
       <div className="jb child" data-theme={v.theme} style={{ width: "100%", display: "flex", flexDirection: "column" }}>
         <header style={{ display: "flex", alignItems: "center", gap: "12px", padding: "16px clamp(16px, 3vw, 32px)" }}>
           <span className="avatar av-tangerine">
-            <svg viewBox="0 0 64 64" aria-hidden="true">
-              <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-              <circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle>
-              <circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle>
-              <path d="M28 41q5 4 10 0" stroke="#1C1A2B" strokeWidth="2.6" fill="none" strokeLinecap="round"></path>
-            </svg>
+            <BeanMark />
           </span>
           <strong style={{ fontSize: "20px" }}>
             Hi, Maya!
@@ -37,14 +33,7 @@ export default function ChildHome(props) {
           <section className="card" style={{ flex: "1 1 380px", minWidth: "0", borderRadius: "var(--r-xl)", borderWidth: "2px", padding: "28px", display: "flex", flexDirection: "column", gap: "20px" }}>
             <div className="row" style={{ gap: "14px", alignItems: "flex-start" }}>
               <span className="avatar xl av-grape" style={{ flex: "none" }}>
-                <svg viewBox="0 -4 64 68" aria-hidden="true">
-                  <path d="M33 9q2-7 7-8" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round"></path>
-                  <circle cx="41" cy="1" r="3" fill="currentColor"></circle>
-                  <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                  <circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                  <circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                  <path d="M28 41q5 4 10 0" stroke="#1C1A2B" strokeWidth="2.6" fill="none" strokeLinecap="round"></path>
-                </svg>
+                <BeanMark />
               </span>
               <div className="bubble agent" style={{ maxWidth: "none" }}>
                 You finished “Needs and wants”. Half a bean jumped into your jar!

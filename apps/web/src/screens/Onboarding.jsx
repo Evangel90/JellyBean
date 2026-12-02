@@ -2,6 +2,8 @@
 // GENERATED from design/Onboarding.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
 import Link from 'next/link';
 import { DCLogic, useDC } from '@/lib/dc';
+import { Logo } from '@/components/Logo';
+import { BeanMark } from '@/components/art/Bean';
 
 class Logic extends DCLogic {
   renderVals() { return { theme: this.props.theme ?? 'light' }; }
@@ -13,17 +15,7 @@ export default function Onboarding(props) {
     <>
       <div className="jb" data-theme={v.theme} style={{ width: "100%" }}>
         <header style={{ display: "flex", alignItems: "center", gap: "16px", padding: "16px clamp(16px, 4vw, 40px)", borderBottom: "1px solid var(--border)", background: "var(--surface)", flexWrap: "wrap" }}>
-          <Link className="logo" href="/">
-            <span className="avatar av-grape" style={{ width: "32px", height: "32px" }}>
-              <svg viewBox="0 0 64 64" aria-hidden="true">
-                <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                <circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                <circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                <path d="M28 41q5 4 10 0" stroke="#1C1A2B" strokeWidth="2.6" fill="none" strokeLinecap="round"></path>
-              </svg>
-            </span>
-            JellyBean
-          </Link>
+          <Logo href="/" />
           <ol className="hsteps hide-phone" style={{ marginLeft: "auto" }}>
             <li className="done">
               <span className="n">
@@ -269,14 +261,7 @@ export default function Onboarding(props) {
           </div>
           <section className="card col" style={{ gap: "16px", alignItems: "center", textAlign: "center", padding: "48px 24px" }}>
             <span className="avatar xl av-grape">
-              <svg viewBox="0 -4 64 68" aria-hidden="true">
-                <path d="M33 9q2-7 7-8" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round"></path>
-                <circle cx="41" cy="1" r="3" fill="currentColor"></circle>
-                <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                <circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                <circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                <path d="M28 41q5 4 10 0" stroke="#1C1A2B" strokeWidth="2.6" fill="none" strokeLinecap="round"></path>
-              </svg>
+              <BeanMark />
             </span>
             <h2 className="t-h3">
               Empty state · no children yet
