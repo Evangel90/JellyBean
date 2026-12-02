@@ -13,7 +13,9 @@ import {
   registry,
   writeAuditRecord,
 } from '@jellybean/concordium';
+import { createAgentRoutes } from './create.ts';
 import { familyRoutes } from './family.ts';
+import { shopRoutes } from './shop.ts';
 
 const REASONS = new Set([
   'revoked', 'paused', 'no_adult_proof', 'age_gate', 'over_cap', 'wrong_wallet', 'bad_memo', 'payment_invalid', 'settlement_failed',
@@ -94,6 +96,8 @@ export function createApi() {
     [account('treasury').address]: 'Family treasury',
   };
   app.use(familyRoutes({ sponsor, shopNames, itemNames }));
+  app.use(shopRoutes());
+  app.use(createAgentRoutes());
 
   // What the parent sees: every payment, allowance, reward and refusal for one agent, read from chain.
   app.get('/agents/:tokenId/timeline', async (req, res) => {
