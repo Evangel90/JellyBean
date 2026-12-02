@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { BadgeQr } from '@/components/BadgeQr';
 import { BeanFace } from '@/components/BeanFace';
-import { CopyButton, StatusPill } from '@/components/Bits';
+import { CopyButton, ExplorerLink, StatusPill } from '@/components/Bits';
 import { band, ccd, shortBadge } from '@/lib/live';
 import { useTheme } from '@/lib/theme';
 import { Logo } from '@/components/Logo';
@@ -16,6 +16,52 @@ const VERDICT = {
   paused: { banner: 'warn', icon: 'i-pause', head: 'Paused by its guardian.', sub: 'Refuse payment for now. Nothing is wrong with the badge.' },
   revoked: { banner: 'neg', icon: 'i-x', head: 'Revoked for good.', sub: 'This agent can never pay again. Refuse payment.' },
 };
+
+/** The words for the "Verified adult" fact, from the API's check of the on-chain record. */
+function adultLine(agent) {
+  // An API from before the on-chain check only said whether a value was written. That is not a check,
+  // so it is never shown as a yes.
+  if (agent.adultProofProblem === undefined) {
+    return {
+      icon: 'i-alert',
+      color: 'var(--warn)',
+      label: 'Not checked',
+      note: 'This server has not checked the record on chain.',
+      sentence: 'Whether a verified adult stands behind it has not been checked, so treat it as not verified.',
+    };
+  }
+  if (agent.verifiedAdult && agent.adultProofSimulated) {
+    return {
+      icon: 'i-alert',
+      color: 'var(--warn)',
+      label: 'Simulated for testing',
+      note: 'No 18+ proof was made. The record is marked “dev-simulated” on chain.',
+      sentence: 'The adult proof behind it is simulated for testing on testnet: no 18+ proof was made. A shop that does not accept simulated proofs will refuse.',
+    };
+  }
+  if (agent.verifiedAdult) {
+    return { icon: 'i-shield', color: 'var(--pos)', label: 'Yes · proof on chain', note: null, sentence: 'A verified adult is accountable for this agent.' };
+  }
+  if (agent.adultProofProblem === 'chain_unreachable') {
+    return {
+      icon: 'i-alert',
+      color: 'var(--warn)',
+      label: 'Could not check',
+      note: 'The chain could not be read just now.',
+      sentence: 'The adult proof could not be checked just now, so treat it as not verified.',
+    };
+  }
+  if (agent.adultProof) {
+    return {
+      icon: 'i-alert',
+      color: 'var(--neg)',
+      label: 'No · record not valid',
+      note: agent.adultProofProblem === 'simulated' ? 'It points to a simulated record, which is not accepted here.' : 'A value is written on the agent, but it is not a trusted verifier’s record for its owner.',
+      sentence: 'A proof is written on it, but it does not check out, so a shop that requires a verified adult will refuse.',
+    };
+  }
+  return { icon: 'i-alert', color: 'var(--warn)', label: 'Not recorded', note: null, sentence: 'No verified adult is recorded behind it yet, so a shop that requires one will refuse.' };
+}
 
 export default function BadgeCheck({ initial = '' }) {
   const theme = useTheme();
@@ -52,6 +98,9 @@ export default function BadgeCheck({ initial = '' }) {
 
   const agent = state.agent;
   const verdict = agent ? VERDICT[agent.status] : null;
+  // "Verified adult" is yes only when the API's check passed: a trusted verifier's record on chain that
+  // names this agent's owner. A value merely written on the agent does not count.
+  const adult = agent ? adultLine(agent) : null;
 
   return (
     <div className="jb" data-theme={theme} style={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -97,16 +146,20 @@ export default function BadgeCheck({ initial = '' }) {
                   <span className={`ic ${verdict.icon}`} aria-hidden="true"></span>
                   <div>
                     <strong>{verdict.head}</strong>{' '}
-                    {verdict.sub ?? (agent.verifiedAdult ? 'A verified adult is accountable for this agent.' : 'No verified adult is recorded behind it yet, so a shop that requires one will refuse.')}
+                    {verdict.sub ?? adult.sentence}
                   </div>
                 </div>
                 <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 'clamp(10px, 2cqi, 16px)' }}>
                   <div className="well col" style={{ gap: 4 }}>
                     <dt className="t-label">Verified adult</dt>
                     <dd style={{ margin: 0, fontWeight: 650 }} className="row">
-                      <span className={`ic ${agent.verifiedAdult ? 'i-shield' : 'i-alert'}`} aria-hidden="true" style={{ color: agent.verifiedAdult ? 'var(--pos)' : 'var(--warn)' }}></span>
-                      {agent.verifiedAdult ? 'Yes · proof on chain' : 'Not recorded'}
+                      <span className={`ic ${adult.icon}`} aria-hidden="true" style={{ color: adult.color }}></span>
+                      {adult.label}
                     </dd>
+                    {adult.note ? <dd className="t-xs t-3" style={{ margin: 0 }}>{adult.note}</dd> : null}
+                    {agent.verifiedAdult && agent.adultProofUrl ? (
+                      <dd className="t-xs" style={{ margin: 0 }}><ExplorerLink href={agent.adultProofUrl}>{agent.adultProofSimulated ? 'Simulated record' : 'Verifier’s record'}</ExplorerLink></dd>
+                    ) : null}
                   </div>
                   <div className="well col" style={{ gap: 4 }}><dt className="t-label">Age band</dt><dd style={{ margin: 0, fontWeight: 650 }}>{band(agent.ageBand)}</dd></div>
                   <div className="well col" style={{ gap: 4 }}><dt className="t-label">Limit per purchase</dt><dd style={{ margin: 0, fontWeight: 650 }}>{agent.maxPerPurchaseMicroCcd ? `${ccd(agent.maxPerPurchaseMicroCcd)} CCD` : 'Not set'}</dd></div>
@@ -142,7 +195,7 @@ export default function BadgeCheck({ initial = '' }) {
 
         <section className="g3">
           <div className="col" style={{ gap: 6 }}><span className="ic i-lock" aria-hidden="true" style={{ color: 'var(--text-3)' }}></span><strong>What you can’t see</strong><p className="t-sm t-2">Names, faces, birthdates, places, balances, purchases. None of it is on this page or in the badge.</p></div>
-          <div className="col" style={{ gap: 6 }}><span className="ic i-shield" aria-hidden="true" style={{ color: 'var(--text-3)' }}></span><strong>How “verified adult” works</strong><p className="t-sm t-2">The parent proves they’re over 18 with a zero-knowledge proof. Only the yes/no is recorded.</p></div>
+          <div className="col" style={{ gap: 6 }}><span className="ic i-shield" aria-hidden="true" style={{ color: 'var(--text-3)' }}></span><strong>How “verified adult” works</strong><p className="t-sm t-2">The parent proves they’re over 18 with a zero-knowledge proof. A verifier records the yes on chain against the parent’s account, and this page checks that record. Writing “verified” on an agent by hand does not pass.</p></div>
           <div className="col" style={{ gap: 6 }}><span className="ic i-store" aria-hidden="true" style={{ color: 'var(--text-3)' }}></span><strong>Running a shop?</strong><p className="t-sm t-2"><Link href="/merchants">Add this check to your checkout</Link> in a few lines.</p></div>
         </section>
       </main>

@@ -126,5 +126,58 @@ try {
   api.close();
   shop.close();
 }
+// ---- Adult proof (added at the end; nothing above is changed) ----
+// A shop that sets requireAdultProof follows the agent's jb.adultProof rule to a transaction on chain and
+// accepts it only if a trusted verifier sent it and it names the agent's owner. These checks only read the
+// chain: they send no transaction and move no money, and they pass whether or not an attestation exists yet.
+{
+  console.log('\nAdult proof…');
+  const { checkAdultProof, getRule } = await import('@jellybean/concordium');
+  const { checkAgent, chainRegistry } = await import('../packages/guard/src/index.ts');
+  const { CATALOGUE } = await import('../apps/merchant-outside/src/server.ts');
+  const book = CATALOGUE.find((i) => i.id === 'book-001')!;
+  const strictShop = { payTo: merchant.address, facilitatorUrl, requireAdultProof: true };
+  const testShop = { ...strictShop, allowSimulatedProof: true };
+  const answer = async (config: Parameters<typeof checkAgent>[2]) => {
+    const decision = await checkAgent(badge, book, config);
+    return decision.ok ? 'ok' : `${decision.reason} (${decision.detail})`;
+  };
+
+  const recorded = await getRule(tokenId, RULE_KEYS.adultProof);
+  const proof = await checkAdultProof(recorded, parent.address, { allowSimulatedProof: true });
+  if (proof.ok) {
+    console.log(`      agent ${tokenId} points to ${proof.simulated ? 'a SIMULATED' : 'an'} attestation: ${proof.explorerUrl}`);
+    const lenient = await answer(testShop);
+    check(lenient === 'ok', 'a shop that requires an adult proof accepts an agent whose owner is attested', lenient);
+    const strict = await answer(strictShop);
+    check(
+      proof.simulated ? strict.startsWith('no_adult_proof') : strict === 'ok',
+      proof.simulated ? 'a shop that does not allow simulated proofs refuses a simulated attestation with no_adult_proof' : 'a shop that does not allow simulated proofs accepts the real attestation',
+      strict,
+    );
+  } else {
+    console.log(`      agent ${tokenId} has no valid attestation yet (${proof.problem}); checking that it is refused`);
+    const refused = await answer(testShop);
+    check(refused.startsWith('no_adult_proof'), 'an agent without a valid adult proof is refused with no_adult_proof when the shop requires it', refused);
+  }
+  const open = await answer({ payTo: merchant.address, facilitatorUrl });
+  check(open === 'ok', 'a shop that does not require an adult proof is unaffected', open);
+
+  // Forgery: the owner can write anything into their own agent's record. Here the rule is read as if the
+  // owner had pointed it at some other real transaction (a refusal record from this run, or an old transfer).
+  const someTransaction = refusalRecords[0]?.transaction ?? '53ad5bbff804ea402976b06323a60cf5f873c4432dfd4e9167a5b371f57befef';
+  const withRule = (value: string) => ({
+    ...testShop,
+    registry: { ...chainRegistry, getRule: async (id: string, key: string) => (key === RULE_KEYS.adultProof ? value : chainRegistry.getRule(id, key)) },
+  });
+  const forged = await answer(withRule(someTransaction));
+  check(forged.startsWith('no_adult_proof'), 'a forged adult proof that points at an unrelated transaction is refused', forged);
+  const madeUp = await answer(withRule('verified-adult'));
+  check(madeUp.startsWith('no_adult_proof'), 'a forged adult proof that is not a transaction hash is refused', madeUp);
+  const missing = await answer(withRule('0'.repeat(64)));
+  check(missing.startsWith('no_adult_proof'), 'a forged adult proof that points at a transaction that does not exist is refused', missing);
+}
+
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

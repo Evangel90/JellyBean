@@ -8,3 +8,4 @@ export * from './agents.ts';
 export * from './buyer.ts';
 export * from './timeline.ts';
 export * from './refusal.ts';
+export * from './attest.ts';

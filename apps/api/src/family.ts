@@ -94,12 +94,24 @@ async function publicFacts(record: RegistryRecord) {
     getRule(tokenId, RULE_KEYS.paused),
     getRule(tokenId, RULE_KEYS.adultProof),
   ]);
+  // The rule is only a pointer the owner wrote. "Verified adult" is true only if it passes the same
+  // check a shop's guard makes: a trusted verifier's attestation on chain that names this agent's owner.
+  // (Imported here so this function is the only part of the file the proof work touches.)
+  const { checkAdultProof, simulatedProofAllowed } = await import('@jellybean/concordium');
+  const proof = await checkAdultProof(adultProof, record.owner_account, { allowSimulatedProof: simulatedProofAllowed() });
   return {
     tokenId,
     badge: record.token_address ?? null,
     status: record.status !== 'Active' ? 'revoked' : paused === '1' ? 'paused' : 'active',
-    verifiedAdult: Boolean(adultProof),
+    verifiedAdult: proof.ok,
+    /** True when the attestation was written without a proof, for testing on testnet. */
+    adultProofSimulated: Boolean(proof.simulated),
+    /** The value of the rule as written, valid or not. */
     adultProof: adultProof || null,
+    /** The attestation transaction, when the rule passes the check. */
+    adultProofUrl: proof.ok ? proof.explorerUrl : null,
+    /** Why the rule does not count: not_set, not_a_transaction, not_found, failed, not_an_attestation, untrusted_verifier, wrong_owner, simulated, chain_unreachable. */
+    adultProofProblem: proof.ok ? null : proof.problem,
     ageBand,
     maxPerPurchaseMicroCcd: cap && /^\d+$/.test(cap) ? cap : null,
     chains: ['concordium'],

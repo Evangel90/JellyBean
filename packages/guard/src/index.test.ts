@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RULE_KEYS } from '@jellybean/concordium';
+import { JELLYBEAN_VERIFIER, RULE_KEYS, SIMULATED_PROOF, rememberFinal, type ChainRecord } from '@jellybean/concordium';
 import { checkAgent, minAgeOfBand, type GuardConfig, type Item, type RegistryReader } from './index.ts';
 
 const BADGE = 'JyP9Vd7z2nNJMgAatVwM3';
@@ -15,8 +15,22 @@ const rules: Record<string, string | null> = {
 };
 
 /** A registry that answers from memory. Any rule can be overridden; `null` means "not set on chain". */
-function fakeRegistry(opts: { record?: unknown; rules?: Record<string, string | null>; agentError?: Error; ruleError?: Error } = {}): RegistryReader {
+function fakeRegistry(
+  opts: {
+    record?: unknown;
+    rules?: Record<string, string | null>;
+    agentError?: Error;
+    ruleError?: Error;
+    /** Final transactions on the fake chain, by hash. */
+    transactions?: Record<string, ChainRecord>;
+    chainError?: Error;
+  } = {},
+): RegistryReader {
   return {
+    readTransaction: async (hash) => {
+      if (opts.chainError) throw opts.chainError;
+      return opts.transactions?.[hash] ?? null;
+    },
     agentByBadge: async () => {
       if (opts.agentError) throw opts.agentError;
       return ('record' in opts ? opts.record : record) as never;
@@ -86,11 +100,139 @@ describe('checkAgent', () => {
     expect(await reasonFor(book, fakeRegistry({ rules: { [RULE_KEYS.paused]: null } }))).toBe('ok');
   });
 
-  it('requires an adult proof only when the merchant asks for one', async () => {
-    const noProof = fakeRegistry({ rules: { [RULE_KEYS.adultProof]: null } });
-    expect(await reasonFor(book, noProof, { requireAdultProof: true })).toBe('no_adult_proof');
-    expect(await reasonFor(book, noProof)).toBe('ok');
-    expect(await reasonFor(book, fakeRegistry(), { requireAdultProof: true })).toBe('ok');
+  describe('adult proof', () => {
+    const PARENT = '3kBx2h5Y2veb4hZgAJWPrr8RyQESKm5TjzF3ti1QQ4VSYLwK1G';
+    const OTHER = '4FmiTW2L2AccyR9VjzsnpWFSAcohXWf7Vf797i36y526mqiEcp';
+    const ROGUE = '3U4sfVSqGG6XK8g6eho2qRYtnHc4MWJBG1dfxdtPGbfHwFxini';
+    const ATTESTATION = 'a1'.repeat(32);
+    const ANCHOR = 'b2'.repeat(32);
+    const data = (content: unknown) => Buffer.from(JSON.stringify(content), 'utf8').toString('hex');
+    const attested = (owner: string, x = ANCHOR, sender: string = JELLYBEAN_VERIFIER): ChainRecord => ({
+      sender,
+      succeeded: true,
+      dataHex: data({ v: 1, t: 'adult', o: owner, x }),
+    });
+    const need = { requireAdultProof: true };
+    /** An agent owned by PARENT whose rule points at `value`, on a chain holding `transactions`. */
+    const agent = (value: string | null, transactions: Record<string, ChainRecord> = {}, owner = PARENT) =>
+      fakeRegistry({ record: { ...record, owner_account: owner }, rules: { [RULE_KEYS.adultProof]: value }, transactions });
+
+    it('is only checked when the merchant asks for one', async () => {
+      expect(await reasonFor(book, agent(null))).toBe('ok');
+      expect(await reasonFor(book, agent('anything'))).toBe('ok');
+      expect(await reasonFor(book, agent(null), need)).toBe('no_adult_proof');
+    });
+
+    it('accepts an attestation from the trusted verifier that names the agent\'s owner', async () => {
+      expect(await reasonFor(book, agent(ATTESTATION, { [ATTESTATION]: attested(PARENT) }), need)).toBe('ok');
+    });
+
+    it('refuses a value that is not a transaction hash', async () => {
+      for (const value of ['proof-tx', 'yes', '1', ATTESTATION.toUpperCase(), ATTESTATION.slice(2), `${ATTESTATION}00`, PARENT]) {
+        expect(await reasonFor(book, agent(value, { [value]: attested(PARENT) }), need)).toBe('no_adult_proof');
+      }
+    });
+
+    it('refuses a hash that is not on chain', async () => {
+      expect(await reasonFor(book, agent(ATTESTATION), need)).toBe('no_adult_proof');
+    });
+
+    it('refuses an attestation sent by an account that is not a trusted verifier', async () => {
+      // The owner can write the very same content from their own account. It must not count.
+      expect(await reasonFor(book, agent(ATTESTATION, { [ATTESTATION]: attested(PARENT, ANCHOR, PARENT) }), need)).toBe('no_adult_proof');
+      expect(await reasonFor(book, agent(ATTESTATION, { [ATTESTATION]: attested(PARENT, ANCHOR, ROGUE) }), need)).toBe('no_adult_proof');
+      expect(await reasonFor(book, agent(ATTESTATION, { [ATTESTATION]: { ...attested(PARENT), sender: null } }), need)).toBe('no_adult_proof');
+    });
+
+    it('trusts exactly the verifiers the merchant lists', async () => {
+      const chain = { [ATTESTATION]: attested(PARENT, ANCHOR, ROGUE) };
+      expect(await reasonFor(book, agent(ATTESTATION, chain), { ...need, trustedVerifiers: [ROGUE] })).toBe('ok');
+      const ours = { [ATTESTATION]: attested(PARENT) };
+      expect(await reasonFor(book, agent(ATTESTATION, ours), { ...need, trustedVerifiers: [ROGUE] })).toBe('no_adult_proof');
+      expect(await reasonFor(book, agent(ATTESTATION, ours), { ...need, trustedVerifiers: [] })).toBe('no_adult_proof');
+    });
+
+    it('refuses an attestation that names a different account (copied from another family)', async () => {
+      expect(await reasonFor(book, agent(ATTESTATION, { [ATTESTATION]: attested(OTHER) }), need)).toBe('no_adult_proof');
+    });
+
+    it('refuses once the agent is transferred to a new owner, and accepts the new owner\'s own proof', async () => {
+      const second = 'c3'.repeat(32);
+      const chain = { [ATTESTATION]: attested(PARENT), [second]: attested(OTHER) };
+      expect(await reasonFor(book, agent(ATTESTATION, chain, PARENT), need)).toBe('ok');
+      expect(await reasonFor(book, agent(ATTESTATION, chain, OTHER), need)).toBe('no_adult_proof');
+      expect(await reasonFor(book, agent(second, chain, OTHER), need)).toBe('ok');
+    });
+
+    it('refuses a transaction that failed', async () => {
+      const failed: ChainRecord = { sender: JELLYBEAN_VERIFIER, succeeded: false, dataHex: null };
+      expect(await reasonFor(book, agent(ATTESTATION, { [ATTESTATION]: failed }), need)).toBe('no_adult_proof');
+      // Even if a reader were to hand back content for a failed transaction, it does not count.
+      expect(await reasonFor(book, agent(ATTESTATION, { [ATTESTATION]: { ...attested(PARENT), succeeded: false } }), need)).toBe('no_adult_proof');
+    });
+
+    it('refuses a trusted verifier\'s transaction that is not a well-formed attestation', async () => {
+      const contents: (string | null)[] = [
+        null,
+        'zz',
+        data('adult'),
+        data({ v: 1, t: 'refused', a: '1628', o: PARENT, x: ANCHOR }),
+        data({ v: 2, t: 'adult', o: PARENT, x: ANCHOR }),
+        data({ v: 1, t: 'adult', o: PARENT }),
+        data({ v: 1, t: 'adult', o: PARENT, x: 'trust me' }),
+        data({ v: 1, t: 'adult', o: [PARENT], x: ANCHOR }),
+      ];
+      for (const dataHex of contents) {
+        const chain = { [ATTESTATION]: { sender: JELLYBEAN_VERIFIER, succeeded: true, dataHex } };
+        expect(await reasonFor(book, agent(ATTESTATION, chain), need)).toBe('no_adult_proof');
+      }
+    });
+
+    it('fails closed when the chain cannot be read, without calling it "no proof"', async () => {
+      const down = fakeRegistry({ record: { ...record, owner_account: PARENT }, rules: { [RULE_KEYS.adultProof]: ATTESTATION }, chainError: new Error('UNAVAILABLE') });
+      const decision = await checkAgent(BADGE, book, config(down, need));
+      expect(decision).toMatchObject({ ok: false, reason: 'registry_unavailable', agent: { tokenId: '1628' } });
+      // A shop that does not require the proof never reads the chain for it.
+      expect(await reasonFor(book, down)).toBe('ok');
+    });
+
+    it('accepts a simulated attestation only when the merchant allows simulated proofs', async () => {
+      const chain = { [ATTESTATION]: attested(PARENT, SIMULATED_PROOF) };
+      expect(await reasonFor(book, agent(ATTESTATION, chain), need)).toBe('no_adult_proof');
+      expect(await reasonFor(book, agent(ATTESTATION, chain), { ...need, allowSimulatedProof: false })).toBe('no_adult_proof');
+      expect(await reasonFor(book, agent(ATTESTATION, chain), { ...need, allowSimulatedProof: true })).toBe('ok');
+      // Allowing simulated proofs does not loosen anything else.
+      expect(await reasonFor(book, agent(ATTESTATION, { [ATTESTATION]: attested(OTHER, SIMULATED_PROOF) }), { ...need, allowSimulatedProof: true })).toBe('no_adult_proof');
+      expect(await reasonFor(book, agent(ATTESTATION, { [ATTESTATION]: attested(PARENT, SIMULATED_PROOF, PARENT) }), { ...need, allowSimulatedProof: true })).toBe('no_adult_proof');
+    });
+
+    it('checks revoked and paused before the proof, and the proof before the age gate and cap', async () => {
+      const noProof = { [RULE_KEYS.adultProof]: null };
+      expect(await reasonFor(book, fakeRegistry({ record: { ...record, status: 'Revoked' }, rules: noProof }), need)).toBe('revoked');
+      expect(await reasonFor(book, fakeRegistry({ rules: { ...noProof, [RULE_KEYS.paused]: '1' } }), need)).toBe('paused');
+      expect(await reasonFor(game13, fakeRegistry({ rules: noProof }), need)).toBe('no_adult_proof');
+    });
+
+    it('reads each final attestation from chain once, however many purchases follow', async () => {
+      let reads = 0;
+      const chain: Record<string, ChainRecord> = {};
+      const readTransaction = rememberFinal(async (hash) => {
+        reads++;
+        return chain[hash] ?? null;
+      });
+      const registry = { ...agent(ATTESTATION), readTransaction };
+      // Not on chain yet: asked every time, never remembered as missing.
+      expect(await reasonFor(book, registry, need)).toBe('no_adult_proof');
+      expect(await reasonFor(book, registry, need)).toBe('no_adult_proof');
+      expect(reads).toBe(2);
+      chain[ATTESTATION] = attested(PARENT);
+      for (let i = 0; i < 5; i++) expect(await reasonFor(book, registry, need)).toBe('ok');
+      expect(reads).toBe(3);
+      // The remembered record is the transaction, not the decision: a new owner is still refused.
+      const moved = { ...agent(ATTESTATION, {}, OTHER), readTransaction };
+      expect(await reasonFor(book, moved, need)).toBe('no_adult_proof');
+      expect(reads).toBe(3);
+    });
   });
 
   describe('age gate', () => {

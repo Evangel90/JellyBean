@@ -8,6 +8,7 @@ import {
   RULE_KEYS,
   X402_VERSION,
   buildRequirements,
+  checkAdultProof,
   decodeHeader,
   encodeHeader,
   getRule,
@@ -15,6 +16,7 @@ import {
   registry,
   signRefusal,
   type RefusalSigner,
+  type TransactionReader,
 } from '@jellybean/concordium';
 
 export interface Item {
@@ -56,6 +58,12 @@ export interface RegistryReader {
   agentByBadge(badge: string): Promise<{ token_id?: string | number; owner_account?: string; agent_wallet?: string | null; status?: string } | null | undefined>;
   /** One rule from the agent's on-chain record, or null if it is not set. */
   getRule(tokenId: string, key: string): Promise<string | null>;
+  /**
+   * Reads a final transaction by hash, to check the attestation an agent's adult proof points to.
+   * Resolves to null if there is no such transaction and throws if the chain cannot be read.
+   * Left out, the guard reads the chain node and remembers each final transaction it has read.
+   */
+  readTransaction?: TransactionReader;
 }
 
 export const chainRegistry: RegistryReader = {
@@ -68,8 +76,22 @@ export interface GuardConfig {
   payTo: string;
   /** Base URL of the x402 facilitator that verifies, sponsors and settles payments. */
   facilitatorUrl: string;
-  /** Refuse agents whose owner has no recorded 18+ proof. */
+  /**
+   * Refuse agents with no verified adult behind them. The agent's `jb.adultProof` rule must be the hash
+   * of a transaction, sent by one of `trustedVerifiers`, that names the agent's current owner account.
+   * A value the owner made up, or one copied from another family's agent, is refused.
+   */
   requireAdultProof?: boolean;
+  /**
+   * Verifier accounts whose attestations this shop accepts. Default: JellyBean's verifier
+   * (`JELLYBEAN_VERIFIER` from `@jellybean/concordium`). An empty list accepts nobody.
+   */
+  trustedVerifiers?: readonly string[];
+  /**
+   * Accept attestations marked `dev-simulated`, which were written without any 18+ proof so the flow
+   * can be tested on testnet. Off by default. A shop taking real money must leave it off.
+   */
+  allowSimulatedProof?: boolean;
   /**
    * The merchant's own account address and signing key. Refusal reports are signed with it, and the
    * facilitator only records signed reports. Without it refusals are still returned to the buyer but
@@ -128,8 +150,20 @@ export async function checkAgent(badge: string | undefined, item: Item, config: 
 
   if (record.status !== 'Active') return refuse('revoked', 'This agent has been revoked by its owner.', agent);
   if (paused === '1') return refuse('paused', 'This agent is paused by its parent.', agent);
-  if (config.requireAdultProof && !adultProof) {
-    return refuse('no_adult_proof', 'No verified adult is recorded behind this agent.', agent);
+  if (config.requireAdultProof) {
+    // The rule is only a pointer. What counts is the transaction it points to, read from chain: who
+    // sent it and which account it names. Checked against the owner as it is now, so an agent that
+    // changed hands does not keep the previous owner's proof.
+    const proof = await checkAdultProof(adultProof, agent.owner, {
+      trustedVerifiers: config.trustedVerifiers,
+      allowSimulatedProof: config.allowSimulatedProof,
+      read: reader.readTransaction,
+    });
+    if (!proof.ok) {
+      return proof.problem === 'chain_unreachable'
+        ? refuse('registry_unavailable', 'The adult proof could not be checked on chain, so the purchase was not allowed.', agent)
+        : refuse('no_adult_proof', `No verified adult is recorded behind this agent. ${proof.detail}`, agent);
+    }
   }
   if (item.minAge != null) {
     const age = minAgeOfBand(ageBand);
