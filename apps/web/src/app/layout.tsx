@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 
 const FONTS =
-  'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Figtree:wght@400..700&family=Lexend:wght@400..600&family=JetBrains+Mono:wght@400;500&display=swap';
+  'https://fonts.googleapis.com/css2?family=Gabarito:wght@500..900&family=Onest:wght@400..700&family=Lexend:wght@400..600&family=JetBrains+Mono:wght@400;500&display=swap';
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

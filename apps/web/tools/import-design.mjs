@@ -237,9 +237,5 @@ export default function Page() {
   console.log(`wrote  ${name} -> ${ROUTES[name]}`);
 }
 
-// Stylesheet: point icon masks at the files in public/icons.
-const css = readFileSync(join(DESIGN, 'jellybean.css'), 'utf8')
-  .replace(/\.i-([a-z]+)\{--i:url\(\/_blob\/[0-9a-f]+\)\}/g, '.i-$1{--i:url(/icons/$1.svg)}');
-if (css.includes('/_blob/')) throw new Error('jellybean.css still references an unresolved upload');
-write(join(root, 'src/styles/jellybean.css'), css);
-console.log('wrote  src/styles/jellybean.css');
+// The stylesheet in src/styles/jellybean.css started as the canvas's stylesheet and has since been
+// redesigned by hand, so it is no longer regenerated here. design/jellybean.css keeps the original.

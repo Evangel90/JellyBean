@@ -40,7 +40,7 @@ export function ccd(micro) {
   const n = BigInt(micro);
   const abs = n < 0n ? -n : n;
   const cents = (abs + 5000n) / 10000n;
-  return `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`;
+  return `${(cents / 100n).toLocaleString('en-US')}.${String(cents % 100n).padStart(2, '0')}`;
 }
 
 export const shortHash = (hash) => (hash && hash.length > 12 ? `${hash.slice(0, 4)}…${hash.slice(-4)}` : hash ?? '');

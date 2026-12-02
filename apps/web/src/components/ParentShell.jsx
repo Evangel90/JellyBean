@@ -2,7 +2,8 @@
 // Frame for parent screens: side menu on desktop, top bar and tab bar on phones.
 import Link from 'next/link';
 import { useTheme } from '@/lib/theme';
-import { BeanFace } from './BeanFace';
+import { Logo } from './Logo';
+import { ThemeToggle } from './ThemeToggle';
 
 const NAV = [
   ['family', '/parent', 'i-home', 'Family'],
@@ -27,16 +28,22 @@ export function ParentShell({ current, title, back, crumbs = [], children }) {
     <div className="jb" data-theme={theme} style={{ width: '100%' }}>
       <div className="shell">
         <aside className="side" aria-label="Main">
-          <Link className="logo" href="/parent" style={{ padding: '4px 12px 20px' }}>
-            <BeanFace className="av-grape" style={{ width: 32, height: 32 }} />
-            JellyBean
-          </Link>
+          <Logo href="/parent" style={{ padding: '4px 12px 22px' }} />
           {NAV.map(([key, href, icon, label]) => (
             <Link key={key} className="nav" href={href} aria-current={key === current ? 'page' : undefined}>
               <span className={`ic ${icon}`} aria-hidden="true"></span>
               {label}
             </Link>
           ))}
+          <span className="spacer"></span>
+          <Link className="nav" href="/check">
+            <span className="ic i-shield" aria-hidden="true"></span>
+            Check a badge
+          </Link>
+          <Link className="nav" href="/kid">
+            <span className="ic i-chat" aria-hidden="true"></span>
+            Child view
+          </Link>
         </aside>
         <div className="main">
           <header className="mbar">
@@ -47,6 +54,7 @@ export function ParentShell({ current, title, back, crumbs = [], children }) {
             ) : null}
             <strong>{title}</strong>
             <span className="testnet" style={{ marginLeft: 'auto' }}>Testnet</span>
+            <ThemeToggle />
           </header>
           <header className="topbar">
             {crumbs.map((crumb, i) => (
@@ -60,6 +68,7 @@ export function ParentShell({ current, title, back, crumbs = [], children }) {
               </span>
             ))}
             <span className="testnet" style={{ marginLeft: 'auto' }}>Testnet</span>
+            <ThemeToggle />
           </header>
           <main className="page">{children}</main>
           <nav className="tabbar" aria-label="Main">

@@ -26,7 +26,8 @@ function ChildCard({ agent, last }) {
           <BeanFace className={`lg av-${profile.avatar}`} />
           <div>
             <h2 className="t-h4">{profile.child}</h2>
-            <span className="t-xs t-3">Agent {profile.agent} · #{agent.tokenId} · {band(agent.ageBand)}</span>
+            <span className="t-xs t-3" style={{ display: 'block' }}>Agent {profile.agent} · #{agent.tokenId}</span>
+            <span className="t-xs t-3" style={{ display: 'block' }}>Ages {band(agent.ageBand)}</span>
           </div>
         </div>
         <StatusPill status={agent.status} />

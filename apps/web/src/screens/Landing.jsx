@@ -1,421 +1,251 @@
 'use client';
-// GENERATED from design/Landing.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
+// Landing page. The hero shows the product's defining moment: a child's agent being told no at the
+// till, kindly, with a record the parent can see. Below it, visitors can try the three checks themselves.
 import Link from 'next/link';
-import { DCLogic, useDC } from '@/lib/dc';
+import { useState } from 'react';
+import '@/styles/landing.css';
+import { Bean, Jar, Shield } from '@/components/art/Bean';
+import { Logo } from '@/components/Logo';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { useTheme } from '@/lib/theme';
 
-class Logic extends DCLogic {
-  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+// The example agent's rules, as a shop would read them from chain.
+const RULES = { band: '8–12', minAge: 8, cap: 2 };
+const ITEMS = [
+  { id: 'book', name: 'Story book', note: 'Any age', price: 1, minAge: 0, color: 'grape', icon: 'i-book' },
+  { id: 'game', name: 'Space game', note: 'Ages 13 and up', price: 1.5, minAge: 13, color: 'cherry', icon: 'i-play' },
+  { id: 'console', name: 'Game console', note: 'Any age', price: 50, minAge: 0, color: 'sky', icon: 'i-gift' },
+];
+const TINT = { grape: ['#E7DEFF', '#5B2BE0'], cherry: ['#FFDCE5', '#C01F4A'], sky: ['#D6EDFF', '#0F6DB8'] };
+
+function verdict(item) {
+  const ageOk = item.minAge <= RULES.minAge;
+  const capOk = item.price <= RULES.cap;
+  return {
+    ok: ageOk && capOk,
+    title: ageOk && capOk ? 'Sold.' : !ageOk ? 'Refused: age limit.' : 'Refused: over the limit.',
+    line: ageOk && capOk
+      ? 'The agent pays, the shop delivers, and the payment lands in the parent’s timeline.'
+      : 'Nothing is charged. The refusal and its reason are written on chain for the parent.',
+    checks: [
+      { ok: true, label: 'Verified adult behind the agent', value: 'Yes' },
+      { ok: true, label: 'Agent is active', value: 'Not paused' },
+      { ok: ageOk, label: item.minAge ? `Item is for ages ${item.minAge}+` : 'No age limit on this item', value: `Band ${RULES.band}` },
+      { ok: capOk, label: `Price is ${item.price.toFixed(2)} CCD`, value: `Limit ${RULES.cap.toFixed(2)} CCD` },
+    ],
+  };
 }
 
-export default function Landing(props) {
-  const v = useDC(Logic, props);
+function Phone({ theme }) {
   return (
-    <>
-      <div className="jb" data-theme={v.theme} style={{ width: "100%" }}>
-        <nav style={{ display: "flex", alignItems: "center", gap: "24px", padding: "18px clamp(16px, 4vw, 56px)", borderBottom: "1px solid var(--border)", flexWrap: "wrap" }}>
-          <a className="logo" href="#">
-            <span className="avatar av-grape" style={{ width: "36px", height: "36px" }}>
-              <svg viewBox="0 0 64 64" aria-hidden="true">
-                <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                <circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                <circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                <path d="M28 41q5 4 10 0" stroke="#1C1A2B" strokeWidth="2.6" fill="none" strokeLinecap="round"></path>
-              </svg>
-            </span>
-            JellyBean
-          </a>
-          <div className="row hide-narrow" style={{ gap: "24px", marginLeft: "16px" }}>
-            <a href="#how" className="t-sm" style={{ color: "var(--text-2)", textDecoration: "none", fontWeight: "600" }}>
-              How it works
-            </a>
-            <a href="#parents" className="t-sm" style={{ color: "var(--text-2)", textDecoration: "none", fontWeight: "600" }}>
-              Parents
-            </a>
-            <a href="#merchants" className="t-sm" style={{ color: "var(--text-2)", textDecoration: "none", fontWeight: "600" }}>
-              Merchants
-            </a>
-            <Link href="/check" className="t-sm" style={{ color: "var(--text-2)", textDecoration: "none", fontWeight: "600" }}>
-              Check a badge
-            </Link>
+    <div className="lp-phone">
+      <div className="jb child lp-screen" data-theme={theme}>
+        <div className="row" style={{ gap: 10, marginBottom: 4 }}>
+          <Bean color="tangerine" face size={44} />
+          <div>
+            <strong style={{ fontSize: 16, display: 'block', lineHeight: 1.2 }}>Bean</strong>
+            <span style={{ fontSize: 13, color: 'var(--text-3)' }}>Maya’s money helper</span>
           </div>
-          <div className="row" style={{ marginLeft: "auto", gap: "8px" }}>
-            <a className="btn btn-ghost hide-phone" href="#">
-              Sign in
-            </a>
-            <Link className="btn btn-primary" href="/parent/onboarding">
-              Get started
-            </Link>
-          </div>
-        </nav>
-        <section style={{ maxWidth: "1240px", margin: "0 auto", padding: "clamp(40px, 7vw, 96px) clamp(16px, 4vw, 56px)", display: "flex", flexWrap: "wrap", gap: "56px", alignItems: "center" }}>
-          <div style={{ flex: "1 1 460px", display: "flex", flexDirection: "column", gap: "24px", minWidth: "0" }}>
-            <span className="pill pill-verified" style={{ alignSelf: "flex-start" }}>
-              <span className="ic i-shield" aria-hidden="true"></span>
-              A verified adult behind every agent
-            </span>
-            <h1 className="t-display">
-              Pocket money that teaches — and can’t go rogue.
-            </h1>
-            <p className="t-lead" style={{ maxWidth: "540px" }}>
-              Each child gets an AI money agent that teaches, rewards and buys within the rules you set. Shops check those rules before they take a payment, so “no” happens at the till, not on your statement.
-            </p>
-            <div className="row wrap">
-              <Link className="btn btn-primary" href="/parent/onboarding">
-                {"Set up your family "}
-                <span className="ic i-arrow" aria-hidden="true"></span>
-              </Link>
-              <a className="btn btn-secondary" href="#how">
-                See how it works
-              </a>
-            </div>
-            <p className="t-xs t-3">
-              Free while in testnet. You’ll need a Concordium wallet to prove you’re over 18 — we never see your birthdate.
-            </p>
-          </div>
-          <div style={{ flex: "1 1 420px", minWidth: "0", position: "relative", display: "flex", flexDirection: "column", gap: "14px" }}>
-            <div className="jb child" data-theme={v.theme} style={{ borderRadius: "32px", padding: "24px", display: "flex", flexDirection: "column", gap: "14px", border: "1px solid var(--border)", boxShadow: "var(--shadow-2)" }}>
-              <div className="row" style={{ gap: "12px" }}>
-                <span className="avatar lg av-grape">
-                  <svg viewBox="0 -4 64 68" aria-hidden="true">
-                    <path d="M33 9q2-7 7-8" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round"></path>
-                    <circle cx="41" cy="1" r="3" fill="currentColor"></circle>
-                    <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                    <circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                    <circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                    <path d="M28 41q5 4 10 0" stroke="#1C1A2B" strokeWidth="2.6" fill="none" strokeLinecap="round"></path>
-                  </svg>
-                </span>
-                <div>
-                  <strong>
-                    Bean
-                  </strong>
-                  <div className="t-sm t-3">
-                    Maya’s money agent
-                  </div>
-                </div>
-              </div>
-              <div className="bubble me">
-                Can I buy the space game?
-              </div>
-              <div className="bubble agent">
-                That game is for ages 13 and up, so the shop said no. Want to look at the story books instead?
-              </div>
-              <div className="refusal">
-                <span className="ri">
-                  <span className="ic i-info lg" aria-hidden="true"></span>
-                </span>
-                <div>
-                  <h4 style={{ fontSize: "17px" }}>
-                    Not this time
-                  </h4>
-                  <p style={{ fontSize: "15px" }}>
-                    Space game is for 13+. You are in the 8–12 group.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="card row" style={{ gap: "12px", alignSelf: "flex-end", maxWidth: "380px", boxShadow: "var(--shadow-2)" }}>
-              <span className="tl-ico no">
-                <span className="ic i-x" aria-hidden="true"></span>
-              </span>
-              <div className="grow">
-                <div className="t-sm" style={{ fontWeight: "650" }}>
-                  Refused · Space game
-                </div>
-                <div className="t-xs t-3">
-                  Age limit · recorded on chain
-                </div>
-              </div>
-              <a className="xlink" href="#">
-                {"77d2…e0f4 "}
-                <span className="ic i-external" aria-hidden="true"></span>
-              </a>
-            </div>
-          </div>
-        </section>
-        <section style={{ background: "var(--surface)", borderBlock: "1px solid var(--border)" }}>
-          <div style={{ maxWidth: "1240px", margin: "0 auto", padding: "72px clamp(16px, 4vw, 56px)", display: "flex", flexDirection: "column", gap: "32px" }}>
-            <div className="col" style={{ gap: "10px", maxWidth: "720px" }}>
-              <span className="t-label">
-                The problem
-              </span>
-              <h2 className="t-h2">
-                Kids are about to have agents that can spend. Nobody can tell who’s accountable.
-              </h2>
-            </div>
-            <div className="g3">
-              <div className="col" style={{ gap: "8px" }}>
-                <span className="ic i-alert lg" aria-hidden="true" style={{ color: "var(--accent-ink)" }}></span>
-                <h3 className="t-h4">
-                  Shops can’t see an age
-                </h3>
-                <p className="t-2 t-sm">
-                  A payment from a bot looks the same whether it belongs to a 9-year-old or a 40-year-old.
-                </p>
-              </div>
-              <div className="col" style={{ gap: "8px" }}>
-                <span className="ic i-users lg" aria-hidden="true" style={{ color: "var(--accent-ink)" }}></span>
-                <h3 className="t-h4">
-                  Parents find out too late
-                </h3>
-                <p className="t-2 t-sm">
-                  Limits live in app settings that shops never read. The first sign of trouble is the statement.
-                </p>
-              </div>
-              <div className="col" style={{ gap: "8px" }}>
-                <span className="ic i-lock lg" aria-hidden="true" style={{ color: "var(--accent-ink)" }}></span>
-                <h3 className="t-h4">
-                  Proving age leaks data
-                </h3>
-                <p className="t-2 t-sm">
-                  Most age checks copy an ID document. JellyBean proves “over 18” and nothing else.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-        <section id="how" style={{ maxWidth: "1240px", margin: "0 auto", padding: "80px clamp(16px, 4vw, 56px)", display: "flex", flexDirection: "column", gap: "36px" }}>
-          <div className="col" style={{ gap: "10px" }}>
-            <span className="t-label">
-              How it works
-            </span>
-            <h2 className="t-h2">
-              Three steps. About five minutes.
-            </h2>
-          </div>
-          <div className="g3">
-            <div className="card pad-lg col" style={{ gap: "14px" }}>
-              <span className="avatar" style={{ "--av-bg": "var(--brand-soft)", color: "var(--brand-ink)", font: "700 20px var(--font-display)" }}>
-                1
-              </span>
-              <h3 className="t-h3">
-                Prove you’re an adult
-              </h3>
-              <p className="t-2">
-                Your Concordium wallet makes a zero-knowledge proof that you’re over 18. No birthdate leaves your phone.
-              </p>
-              <span className="pill pill-verified" style={{ alignSelf: "flex-start" }}>
-                <span className="ic i-shield" aria-hidden="true"></span>
-                Verified adult
-              </span>
-            </div>
-            <div className="card pad-lg col" style={{ gap: "14px" }}>
-              <span className="avatar" style={{ "--av-bg": "var(--brand-soft)", color: "var(--brand-ink)", font: "700 20px var(--font-display)" }}>
-                2
-              </span>
-              <h3 className="t-h3">
-                Create an agent per child
-              </h3>
-              <p className="t-2">
-                Pick an age band, a limit per purchase and a weekly allowance. You sign the rules; they live on a public chain.
-              </p>
-              <div className="row wrap" style={{ gap: "6px" }}>
-                <span className="age">
-                  8–12
-                </span>
-                <span className="hash">
-                  ≤ 2 CCD / buy
-                </span>
-                <span className="hash">
-                  5 CCD / week
-                </span>
-              </div>
-            </div>
-            <div className="card pad-lg col" style={{ gap: "14px" }}>
-              <span className="avatar" style={{ "--av-bg": "var(--brand-soft)", color: "var(--brand-ink)", font: "700 20px var(--font-display)" }}>
-                3
-              </span>
-              <h3 className="t-h3">
-                Shops check before they sell
-              </h3>
-              <p className="t-2">
-                Any shop reads the agent’s badge. Inside the rules: sold. Outside: refused, with a reason you can see.
-              </p>
-              <div className="row wrap" style={{ gap: "6px" }}>
-                <span className="pill pill-active">
-                  <span className="ic i-check" aria-hidden="true"></span>
-                  Sold
-                </span>
-                <span className="pill pill-revoked">
-                  <span className="ic i-x" aria-hidden="true"></span>
-                  Refused · over limit
-                </span>
-              </div>
-            </div>
-          </div>
-        </section>
-        <section id="parents" style={{ maxWidth: "1240px", margin: "0 auto", padding: "0 clamp(16px, 4vw, 56px) 80px" }}>
-          <div className="split" style={{ gap: "48px", alignItems: "center" }}>
-            <div className="card" style={{ padding: "8px 20px" }}>
-              <div className="tl">
-                <div className="tl-row">
-                  <span className="tl-ico in">
-                    <span className="ic i-calendar" aria-hidden="true"></span>
-                  </span>
-                  <span className="tl-what">
-                    Allowance received
-                  </span>
-                  <span className="tl-meta">
-                    Maya · Bean · Mon 08:00
-                  </span>
-                  <span className="tl-right">
-                    <span className="amt pos">
-                      +5.00
-                      <span className="cur">
-                        CCD
-                      </span>
-                    </span>
-                  </span>
-                </div>
-                <div className="tl-row">
-                  <span className="tl-ico in">
-                    <span className="ic i-gift" aria-hidden="true"></span>
-                  </span>
-                  <span className="tl-what">
-                    Lesson reward · Needs and wants
-                  </span>
-                  <span className="tl-meta">
-                    Maya · Bean · Mon 16:42
-                  </span>
-                  <span className="tl-right">
-                    <span className="amt pos">
-                      +0.50
-                      <span className="cur">
-                        CCD
-                      </span>
-                    </span>
-                  </span>
-                </div>
-                <div className="tl-row">
-                  <span className="tl-ico out">
-                    <span className="ic i-bag" aria-hidden="true"></span>
-                  </span>
-                  <span className="tl-what">
-                    Bought · Story book
-                  </span>
-                  <span className="tl-meta">
-                    Maya · Bean · Family shop
-                  </span>
-                  <span className="tl-right">
-                    <span className="amt neg">
-                      −1.00
-                      <span className="cur">
-                        CCD
-                      </span>
-                    </span>
-                  </span>
-                </div>
-                <div className="tl-row">
-                  <span className="tl-ico no">
-                    <span className="ic i-x" aria-hidden="true"></span>
-                  </span>
-                  <span className="tl-what">
-                    {"Refused · Game console "}
-                    <span className="tl-reason">
-                      — over the limit
-                    </span>
-                  </span>
-                  <span className="tl-meta">
-                    Maya · Bean · Family shop
-                  </span>
-                  <span className="tl-right">
-                    <span className="amt void">
-                      50.00
-                      <span className="cur">
-                        CCD
-                      </span>
-                    </span>
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div className="col" style={{ gap: "16px" }}>
-              <span className="t-label">
-                For parents
-              </span>
-              <h2 className="t-h2">
-                See every yes and every no.
-              </h2>
-              <p className="t-lead">
-                Purchases, rewards, allowance and refusals land in one timeline, each with a link to the public record. Pause an agent in one tap. Change a rule with one signature.
-              </p>
-              <ul className="col" style={{ gap: "10px", padding: "0", margin: "0", listStyle: "none" }}>
-                <li className="row" style={{ alignItems: "flex-start" }}>
-                  <span className="ic i-check" aria-hidden="true" style={{ color: "var(--pos)" }}></span>
-                  Weekly allowance from a family treasury
-                </li>
-                <li className="row" style={{ alignItems: "flex-start" }}>
-                  <span className="ic i-check" aria-hidden="true" style={{ color: "var(--pos)" }}></span>
-                  Money lessons that pay small rewards
-                </li>
-                <li className="row" style={{ alignItems: "flex-start" }}>
-                  <span className="ic i-check" aria-hidden="true" style={{ color: "var(--pos)" }}></span>
-                  Shared goals the whole family saves toward
-                </li>
-                <li className="row" style={{ alignItems: "flex-start" }}>
-                  <span className="ic i-check" aria-hidden="true" style={{ color: "var(--pos)" }}></span>
-                  Invite a co-guardian — also a verified adult
-                </li>
-              </ul>
-            </div>
-          </div>
-        </section>
-        <section id="merchants" style={{ background: "var(--surface)", borderBlock: "1px solid var(--border)" }}>
-          <div style={{ maxWidth: "1240px", margin: "0 auto", padding: "72px clamp(16px, 4vw, 56px)" }} className="split">
-            <div className="col" style={{ gap: "16px" }}>
-              <span className="t-label">
-                For merchants
-              </span>
-              <h2 className="t-h2">
-                One check before you take payment.
-              </h2>
-              <p className="t-lead">
-                Read the badge, get a yes or a no with a reason. Works with Concordium today and on Ethereum with the same identity and rules.
-              </p>
-              <div className="row wrap">
-                <Link className="btn btn-primary" href="/merchants">
-                  Add the check
-                </Link>
-                <Link className="btn btn-secondary" href="/check">
-                  <span className="ic i-qr" aria-hidden="true"></span>
-                  Try a badge
-                </Link>
-              </div>
-            </div>
-            <pre className="t-mono" style={{ margin: "0", background: "#1C1A2B", color: "#E8E5F5", padding: "24px", borderRadius: "var(--r-lg)", fontSize: "13px", lineHeight: "1.7", overflowX: "auto" }}>
-              {"const result = await jellybean.check({ badge: \"JyP9Vd7z2nNJMgAatVwM3\", amount: { value: \"1.50\", asset: \"CCD\" }, minAge: 13, }); if (!result.ok) refuse(result.reason); // → \"age_limit\" · recorded on chain"}
-            </pre>
-          </div>
-        </section>
-        <section style={{ maxWidth: "1240px", margin: "0 auto", padding: "88px clamp(16px, 4vw, 56px)", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "20px" }}>
-          <h2 className="t-h1" style={{ maxWidth: "760px" }}>
-            Give them room to learn. Keep your hand on the rules.
-          </h2>
-          <Link className="btn btn-primary" href="/parent/onboarding">
-            {"Set up your family "}
-            <span className="ic i-arrow" aria-hidden="true"></span>
-          </Link>
-          <span className="testnet">
-            Running on testnet
-          </span>
-        </section>
-        <footer style={{ borderTop: "1px solid var(--border)", padding: "28px clamp(16px, 4vw, 56px)", display: "flex", gap: "20px", flexWrap: "wrap", justifyContent: "space-between" }} className="t-sm t-3">
-          <span>
-            © JellyBean
-          </span>
-          <div className="row wrap" style={{ gap: "20px" }}>
-            <a href="#" style={{ color: "var(--text-2)" }}>
-              Privacy
-            </a>
-            <a href="#" style={{ color: "var(--text-2)" }}>
-              For merchants
-            </a>
-            <Link href="/check" style={{ color: "var(--text-2)" }}>
-              Badge check
-            </Link>
-          </div>
-        </footer>
+        </div>
+        <div className="bubble me">Can I buy the space game?</div>
+        <div className="bubble agent">I asked the shop. That game is for ages 13 and up, so they said no.</div>
+        <div className="refusal">
+          <span className="ri"><span className="ic i-info" aria-hidden="true"></span></span>
+          <div><h4>Not this time</h4><p>Space game is for 13+. You are in the 8–12 group.</p></div>
+        </div>
+        <div className="bubble agent">You have 4 beans. The story book costs 1. Want to look?</div>
       </div>
-    </>
+    </div>
+  );
+}
+
+export default function Landing() {
+  const theme = useTheme();
+  const [picked, setPicked] = useState('game');
+  const item = ITEMS.find((i) => i.id === picked);
+  const v = verdict(item);
+
+  return (
+    <div className="jb lp" data-theme={theme}>
+      <header className="lp-nav">
+        <div className="lp-wrap">
+          <Logo />
+          <nav className="lp-links" aria-label="Sections">
+            <a href="#try">Try it</a>
+            <a href="#how">How it works</a>
+            <a href="#parents">Parents</a>
+            <a href="#shops">Shops</a>
+          </nav>
+          <ThemeToggle />
+          <Link className="btn btn-light" href="/parent">Open the demo</Link>
+        </div>
+      </header>
+
+      <section className="lp-hero">
+        <span className="lp-blob" style={{ width: 520, height: 520, right: -160, top: -180 }}></span>
+        <span className="lp-blob" style={{ width: 300, height: 300, left: -120, bottom: -140 }}></span>
+        <div className="lp-wrap">
+          <div>
+            <h1>Pocket money with a grown-up behind it.</h1>
+            <p className="lead">Every child gets a money agent that teaches, saves and shops. Every agent has a verified adult accountable for it, and shops check the rules before they take a payment.</p>
+            <div className="lp-cta">
+              <Link className="btn btn-light" href="/parent">Open the demo family</Link>
+              <Link className="btn btn-clear" href="/check?badge=JyP9Vd7z2nNJMgAatVwM3">Check a real badge</Link>
+            </div>
+            <p className="lp-fine">Running on Concordium testnet. Proving you’re over 18 never reveals your birthdate.</p>
+          </div>
+          <div className="lp-stage">
+            <Bean color="honey" size={86} className="lp-float" style={{ left: '4%', top: '2%', '--r1': '-18deg', '--d': '120ms' }} />
+            <Bean color="mint" size={64} className="lp-float" style={{ right: '6%', top: '0%', '--r1': '22deg', '--d': '260ms' }} />
+            <Bean color="cherry" size={74} className="lp-float" style={{ left: '0%', bottom: '8%', '--r1': '28deg', '--d': '380ms' }} />
+            <Bean color="sky" size={56} className="lp-float" style={{ right: '14%', bottom: '0%', '--r1': '-12deg', '--d': '480ms' }} />
+            <div className="lp-phone-wrap">
+              <Phone theme={theme} />
+              <div className="lp-chip a">
+                <span className="dot" style={{ background: '#D5F7EB', color: '#0A7A5C' }}><span className="ic i-shield" aria-hidden="true"></span></span>
+                <span>Verified adult<small>Proof on chain, no birthdate</small></span>
+              </div>
+              <div className="lp-chip b">
+                <span className="dot" style={{ background: '#FFE0E8', color: '#C01F4A' }}><span className="ic i-x" aria-hidden="true"></span></span>
+                <span>Refused at the till<small>Age limit · sent to parent</small></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="lp-sec" id="try">
+        <div className="lp-wrap">
+          <h2>Be the shop. Pick something Maya’s agent wants to buy.</h2>
+          <p className="sub">Maya is in the 8–12 band and her parent set a limit of 2 CCD per purchase. A shop reads those rules from the agent’s badge and decides in a second.</p>
+          <div className="lp-till">
+            <div className="lp-items" role="group" aria-label="Items">
+              {ITEMS.map((i) => (
+                <button key={i.id} type="button" className="lp-item" aria-pressed={i.id === picked} onClick={() => setPicked(i.id)}>
+                  <span className="art" style={{ background: TINT[i.color][0], color: TINT[i.color][1] }}><span className={`ic ${i.icon} lg`} aria-hidden="true"></span></span>
+                  <span><strong>{i.name}</strong><span className="t-sm t-3">{i.note}</span></span>
+                  <span className="price">{i.price.toFixed(2)} CCD</span>
+                </button>
+              ))}
+              <p className="t-sm t-3" style={{ marginTop: 4 }}>This is a preview with made-up items. The <Link href="/store">demo shop</Link> does it with real testnet payments.</p>
+            </div>
+            <div className={`lp-verdict ${v.ok ? 'yes' : 'no'}`} aria-live="polite">
+              <div className="row" style={{ gap: 14 }}>
+                <Bean color={v.ok ? 'mint' : 'cherry'} face mood={v.ok ? 'happy' : 'oh'} size={72} />
+                <h3>{v.title}</h3>
+              </div>
+              <ul className="lp-checks">
+                {v.checks.map((c) => (
+                  <li key={c.label} className={c.ok ? 'ok' : 'bad'}>
+                    <span className={`ic ${c.ok ? 'i-check' : 'i-x'}`} aria-hidden="true"></span>
+                    {c.label}
+                    <span className="v">{c.value}</span>
+                  </li>
+                ))}
+              </ul>
+              <p style={{ color: 'var(--text-2)' }}>{v.line}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="lp-sec" id="how" style={{ paddingTop: 0 }}>
+        <div className="lp-wrap">
+          <h2>Set up in three steps.</h2>
+          <div className="lp-steps">
+            <article className="lp-step s1">
+              <span className="n">1</span>
+              <h3>Prove you’re an adult</h3>
+              <p>Your Concordium wallet proves you are over 18 without showing your birthdate or your name.</p>
+              <div className="pic"><Shield size={84} /><span className="lp-tag"><span className="ic i-check sm" aria-hidden="true"></span>Over 18: yes</span></div>
+            </article>
+            <article className="lp-step s2">
+              <span className="n">2</span>
+              <h3>Make an agent for each child</h3>
+              <p>Choose an age band and a limit per purchase. You sign the rules and they are stored on a public chain.</p>
+              <div className="pic"><Bean color="tangerine" face size={92} /><span className="lp-tag">Band 8–12</span><span className="lp-tag">Up to 2 CCD</span></div>
+            </article>
+            <article className="lp-step s3">
+              <span className="n">3</span>
+              <h3>Shops check before they sell</h3>
+              <p>Inside the rules, the agent pays. Outside them, the shop says no and you see why.</p>
+              <div className="pic"><Jar size={92} fill={9} /><span className="lp-tag"><span className="ic i-check sm" aria-hidden="true"></span>Sold</span><span className="lp-tag"><span className="ic i-x sm" aria-hidden="true"></span>Refused</span></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section className="lp-sec" id="parents" style={{ paddingTop: 0 }}>
+        <div className="lp-wrap lp-duo">
+          <div className="lp-ledger">
+            <div className="tl">
+              <div className="tl-row"><span className="tl-ico in"><span className="ic i-calendar" aria-hidden="true"></span></span><span className="tl-what">Allowance received</span><span className="tl-meta">Maya · Monday 08:00</span><span className="tl-right"><span className="amt pos">+5.00<span className="cur">CCD</span></span></span></div>
+              <div className="tl-row"><span className="tl-ico out"><span className="ic i-bag" aria-hidden="true"></span></span><span className="tl-what">Bought · Story book</span><span className="tl-meta">Maya · Kite &amp; Pebble</span><span className="tl-right"><span className="amt neg">−1.00<span className="cur">CCD</span></span></span></div>
+              <div className="tl-row"><span className="tl-ico no"><span className="ic i-x" aria-hidden="true"></span></span><span className="tl-what">Refused · Space game <span className="tl-reason">age limit</span></span><span className="tl-meta">Maya · Kite &amp; Pebble</span><span className="tl-right"><span className="xlink">77d2…e0f4</span></span></div>
+              <div className="tl-row"><span className="tl-ico no"><span className="ic i-x" aria-hidden="true"></span></span><span className="tl-what">Refused · Game console <span className="tl-reason">over the limit</span></span><span className="tl-meta">Maya · Kite &amp; Pebble</span><span className="tl-right"><span className="xlink">9a04…5c1d</span></span></div>
+            </div>
+          </div>
+          <div>
+            <h2>See every yes and every no.</h2>
+            <p className="sub">Payments, top-ups and refusals land in one timeline, each linked to its public record.</p>
+            <ul className="lp-list">
+              <li><span className="ic i-check" aria-hidden="true"></span>Pause an agent with one tap; every shop refuses until you resume.</li>
+              <li><span className="ic i-check" aria-hidden="true"></span>Change the spending limit or age band with one signature.</li>
+              <li><span className="ic i-check" aria-hidden="true"></span>Top up from a family treasury. The balance is the budget.</li>
+            </ul>
+            <div className="lp-cta"><Link className="btn btn-primary" href="/parent">See the parent view</Link><Link className="btn btn-secondary" href="/kid">See the child view</Link></div>
+          </div>
+        </div>
+      </section>
+
+      <section className="lp-night lp-sec" id="shops">
+        <div className="lp-wrap lp-duo">
+          <div>
+            <h2>For shops: one check before you take payment.</h2>
+            <p className="sub">Put the guard in front of a priced route. It reads the agent’s badge and rules from the Concordium Agent Registry, takes the payment if they pass, and records a signed refusal if they don’t.</p>
+            <div className="lp-cta"><Link className="btn btn-primary" href="/merchants">Add the check</Link><Link className="btn btn-secondary" href="/store">Visit the demo shop</Link></div>
+          </div>
+          <pre className="lp-code" aria-label="Example code"><code><span className="k">import</span> {'{ sell }'} <span className="k">from</span> <span className="s">'@jellybean/guard'</span>;{'\n\n'}<span className="c">{'// Checks the badge and rules, then takes payment.'}</span>{'\n'}app.get(<span className="s">'/items/:id'</span>, sell({'\n'}  {'{ payTo, facilitatorUrl, signer }'},{'\n'}  (req) =&gt; catalogue.find(req.params.id),{'\n'}  (item) =&gt; deliver(item),{'\n'}));</code></pre>
+        </div>
+      </section>
+
+      <section className="lp-sec">
+        <div className="lp-wrap lp-privacy">
+          <Bean color="sky" face mood="wink" size={180} rotate={-6} />
+          <div>
+            <h2>To us, a child is a first name, a bean and an age band.</h2>
+            <p className="sub">Nothing personal goes on chain, and shops never learn who is behind a badge.</p>
+            <div className="lp-facts">
+              <span className="lp-fact"><span className="ic i-check sm" aria-hidden="true"></span>First name</span>
+              <span className="lp-fact"><span className="ic i-check sm" aria-hidden="true"></span>Bean avatar</span>
+              <span className="lp-fact"><span className="ic i-check sm" aria-hidden="true"></span>Age band</span>
+              <span className="lp-fact no">Photo</span>
+              <span className="lp-fact no">Birthdate</span>
+              <span className="lp-fact no">Surname</span>
+              <span className="lp-fact no">Location</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="lp-close">
+        <Bean color="grape" size={120} style={{ position: 'absolute', left: '4%', top: '12%' }} rotate={-20} />
+        <Bean color="honey" size={90} style={{ position: 'absolute', right: '6%', bottom: '14%' }} rotate={24} />
+        <h2>Give their first agent a grown-up.</h2>
+        <div className="lp-cta" style={{ position: 'relative' }}>
+          <Link className="btn btn-dark" href="/parent/agents/new">Create a child’s agent</Link>
+          <Link className="btn btn-light" href="/parent" style={{ background: '#fff', color: '#1B1340' }}>Open the demo family</Link>
+        </div>
+      </section>
+
+      <footer className="lp-foot">
+        <span>JellyBean · built for the Concordium Trusted Agents hackathon</span>
+        <span style={{ marginLeft: 'auto', display: 'flex', gap: 22, flexWrap: 'wrap' }}>
+          <Link href="/check">Check a badge</Link>
+          <Link href="/merchants">For shops</Link>
+          <Link href="/store">Demo shop</Link>
+        </span>
+      </footer>
+    </div>
   );
 }
