@@ -48,3 +48,13 @@ agent's badge and on-chain rules before taking an x402 payment. Read `PLAN.md` f
   (add `--blink-settings=preferredColorScheme=1` for light; the machine default is dark). Headless Chrome will not go narrower than 500 px:
   to check phone widths, write a small HTML file in your scratch folder with `<iframe>`s of width 320 and 390 pointing at the page and screenshot that.
 - Report back briefly: files changed, exact API shapes, what you tested with results and explorer links, what is unfinished or unverified.
+
+## Update (second round)
+- Built and committed since this brief was written: allowance and treasury (`allowance.ts`), lessons, goals, family shop, child home/activity/chat,
+  revoke, signed refusal records, a full responsive pass. Read the route file for a feature before you touch its screen.
+- An ordinary testnet transfer costs about 4.5 CCD in fees. Only the treasury, parent and sponsor accounts can afford that. Anything sent from an
+  agent or goal account must be a sponsored transfer (see `packages/concordium/src/x402.ts` and the sweep in `apps/api/src/allowance.ts`).
+- Driving a real browser: `tools/browser-audit.mjs` shows how to run headless Chrome over the DevTools protocol at true device widths, click,
+  type and read the page. Copy the approach into your scratch folder for click-through tests; do not edit that file.
+- Two API processes share the same on-chain accounts, so `inOrder` cannot protect across your test instance and the main one: on a nonce or
+  duplicate error wait a few seconds and retry once, and keep live transactions few.

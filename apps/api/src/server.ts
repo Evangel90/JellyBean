@@ -27,6 +27,8 @@ import { lessonNames, lessonRoutes } from './lessons.ts';
 import { goalNames, goalRoutes } from './goals.ts';
 import { familyItemNames, familyShopRoutes } from './familyshop.ts';
 import { chatRoutes } from './chat.ts';
+import { evmRoutes } from './evm.ts';
+import { proofRoutes } from './proof.ts';
 
 // Refusal reports cost the sponsor a transaction each, so one merchant may only record this many per agent per window.
 const REFUSAL_LIMIT = 10;
@@ -162,6 +164,8 @@ export function createApi() {
   app.use(goalRoutes());
   app.use(familyShopRoutes());
   app.use(chatRoutes());
+  app.use(proofRoutes());
+  app.use(evmRoutes());
 
   // What the parent sees: every payment, allowance, reward and refusal for one agent, read from chain.
   app.get('/agents/:tokenId/timeline', async (req, res) => {
