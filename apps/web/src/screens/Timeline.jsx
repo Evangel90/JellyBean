@@ -1,39 +1,42 @@
 'use client';
-// GENERATED from design/Timeline.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
+// Parent timeline: every payment and refusal for the family's agents, read from chain through the API.
 import Link from 'next/link';
 import { Fragment } from 'react';
 import { DCLogic, useDC } from '@/lib/dc';
+import { toRow, useApi } from '@/lib/live';
 
 class Logic extends DCLogic {
   renderVals() {
     const s = this.state || {};
-    const kid = s.kid || 'all', type = s.type || 'all', sel = s.sel ?? 1;
-    const R = [
-      { id: 0, k: 'maya', t: 'refused', what: 'Refused · Game console', reason: '— over the limit', who: 'Maya · Bean', where: 'Family shop', time: '16:55', full: 'Wed 2 Dec, 16:55:12', amt: '50.00', amtCls: 'void', tx: '9a04…5c1d', why: 'Game console costs 50.00 CCD. Bean’s limit is 2.00 CCD per purchase.', rule: 'Limit per purchase' },
-      { id: 1, k: 'maya', t: 'refused', what: 'Refused · Space game', reason: '— age limit', who: 'Maya · Bean', where: 'Family shop', time: '16:50', full: 'Wed 2 Dec, 16:50:31', amt: '1.50', amtCls: 'void', tx: '77d2…e0f4', why: 'Space game is for ages 13+. Bean’s band is 8–12.', rule: 'Age band' },
-      { id: 2, k: 'maya', t: 'purchase', what: 'Bought · Story book', reason: '', who: 'Maya · Bean', where: 'Family shop', time: '16:47', full: 'Wed 2 Dec, 16:47:02', amt: '−1.00', amtCls: 'neg', tx: 'b81c…3e90', rule: 'All passed' },
-      { id: 3, k: 'maya', t: 'reward', what: 'Lesson reward · Needs and wants', reason: '', who: 'Maya · Bean', where: 'Lessons', time: '16:42', full: 'Wed 2 Dec, 16:42:20', amt: '+0.50', amtCls: 'pos', tx: '4c9e…01ab', rule: 'Lesson finished' },
-      { id: 4, k: 'maya', t: 'goal', what: 'Added to goal · Family trip to the zoo', reason: '', who: 'Maya · Bean', where: 'Shared goal', time: '12:10', full: 'Wed 2 Dec, 12:10:44', amt: '1.00', amtCls: '', tx: 'e2a7…9f13', rule: 'Goal: anyone can add' },
-      { id: 5, k: 'leo', t: 'refused', what: 'Refused · Movie ticket', reason: '— agent paused', who: 'Leo · Pip', where: 'Kite & Pebble', time: 'Yesterday 18:20', full: 'Tue 1 Dec, 18:20:09', amt: '3.00', amtCls: 'void', tx: 'c4d1…2b7a', why: 'Pip was paused by Robin, so every shop says no until it’s resumed.', rule: 'Status' },
-      { id: 6, k: 'leo', t: 'purchase', what: 'Bought · Comic pack', reason: '', who: 'Leo · Pip', where: 'Kite & Pebble', time: 'Yesterday 11:05', full: 'Tue 1 Dec, 11:05:51', amt: '−2.00', amtCls: 'neg', tx: '2e1f…77a0', eth: true, rule: 'All passed' },
-      { id: 7, k: 'maya', t: 'allowance', what: 'Allowance received', reason: '', who: 'Maya · Bean', where: 'Treasury', time: 'Mon 08:00', full: 'Mon 30 Nov, 08:00:00', amt: '+5.00', amtCls: 'pos', tx: '6b30…ad41', rule: 'Weekly allowance' }
-    ];
-    const ICO = { refused: ['no','i-x'], purchase: ['out','i-bag'], reward: ['in','i-gift'], goal: ['goal','i-target'], allowance: ['in','i-calendar'] };
-    const rows = R.filter((r) => (kid === 'all' || r.k === kid) && (type === 'all' || r.t === type)).map((r) => ({
-      ...r, ico: ICO[r.t][0], icon: ICO[r.t][1], chain: r.eth ? 'Ethereum' : 'Concordium', chainCls: r.eth ? 'chain-eth' : 'chain-ccd',
+    const { data, error, loading } = this.props.live;
+    const agents = data?.agents ?? [];
+    const byId = Object.fromEntries(agents.map((a) => [a.tokenId, a]));
+    const kid = s.kid || 'all', type = s.type || 'all';
+    const all = (data?.recent ?? []).map((e) => toRow(e, byId[e.tokenId]));
+    const shown = all.filter((r) => (kid === 'all' || r.k === kid) && (type === 'all' || r.t === type));
+    const sel = shown.some((r) => r.id === s.sel) ? s.sel : shown[0]?.id;
+    const rows = shown.map((r) => ({
+      ...r, chain: 'Concordium', chainCls: 'chain-ccd',
       sel: r.id === sel ? 'true' : 'false', bg: r.id === sel ? 'var(--surface-2)' : 'transparent', pick: () => this.setState({ sel: r.id })
     }));
-    const d0 = R.find((r) => r.id === sel) || R[0];
-    const refused = d0.t === 'refused';
-    const d = { ...d0, isRefused: refused, isEth: !!d0.eth, status: refused ? 'Refused' : 'Confirmed', pill: refused ? 'pill-revoked' : 'pill-active', icon: refused ? 'i-x' : 'i-check' };
-    const kids = [['all','Everyone'],['maya','Maya'],['leo','Leo']].map(([id, label]) => ({ label, on: id === kid ? 'true' : 'false', pick: () => this.setState({ kid: id }) }));
+    const d0 = shown.find((r) => r.id === sel);
+    const d = d0 ? { ...d0, isEth: false, status: d0.isRefused ? 'Refused' : 'Confirmed', pill: d0.isRefused ? 'pill-revoked' : 'pill-active', icon: d0.isRefused ? 'i-x' : 'i-check', rulesHref: `/parent/agents/${d0.k}` } : null;
+    const kids = [['all', 'Everyone'], ...agents.map((a) => [a.tokenId, a.profile.child])].map(([id, label]) => ({ label, on: id === kid ? 'true' : 'false', pick: () => this.setState({ kid: id }) }));
     const types = [['all','All'],['purchase','Purchases'],['reward','Rewards'],['allowance','Allowance'],['goal','Goals'],['refused','Refused']].map(([id, label]) => ({ label, on: id === type ? 'true' : 'false', cls: id === type ? 'btn-primary' : 'btn-secondary', pick: () => this.setState({ type: id }) }));
-    return { theme: this.props.theme ?? 'light', rows, d, kids, types, empty: rows.length === 0 };
+    const offline = Boolean(data?.timelineUnavailable) && all.length === 0;
+    const waiting = loading && !data;
+    const emptyHead = waiting ? 'Reading the chain…' : error || offline ? 'The timeline could not be loaded' : 'No activity here yet';
+    const emptyBody = waiting ? 'Fetching payments and refusals from Concordium.'
+      : offline ? 'The activity history could not be reached just now. Reload in a moment.'
+      : error ? `${error.message}. Check that the JellyBean API is running, then reload.`
+      : 'Try another filter.';
+    return { theme: this.props.theme ?? 'light', rows, d, kids, types, empty: rows.length === 0, emptyHead, emptyBody };
   }
 }
 
 export default function Timeline(props) {
-  const v = useDC(Logic, props);
+  const live = useApi('/family');
+  const v = useDC(Logic, { ...props, live });
   return (
     <>
       <div className="jb" data-theme={v.theme} style={{ width: "100%" }}>
@@ -140,10 +143,10 @@ export default function Timeline(props) {
                       <div className="col" style={{ alignItems: "center", textAlign: "center", padding: "48px 12px", gap: "10px" }}>
                         <span className="ic i-clock xl" aria-hidden="true" style={{ color: "var(--text-3)" }}></span>
                         <strong>
-                          No activity here yet
+                          {v.emptyHead}
                         </strong>
                         <p className="t-sm t-2">
-                          Try another filter. Allowance is paid on Mondays.
+                          {v.emptyBody}
                         </p>
                       </div>
                     </>
@@ -163,11 +166,7 @@ export default function Timeline(props) {
                             </span>
                           </span>
                           <span className="tl-meta">
-                            {r.who}
-                            {" · "}
-                            {r.where}
-                            {" · "}
-                            {r.time}
+                            {r.metaWho}
                             {" "}
                             <span className={`chain ${r.chainCls}`}>
                               <span className="glyph" aria-hidden="true"></span>
@@ -175,12 +174,14 @@ export default function Timeline(props) {
                             </span>
                           </span>
                           <span className="tl-right">
-                            <span className={`amt ${r.amtCls}`}>
-                              {r.amt}
-                              <span className="cur">
-                                CCD
+                            {r.hasAmt ? (
+                              <span className={`amt ${r.amtCls}`}>
+                                {r.amt}
+                                <span className="cur">
+                                  CCD
+                                </span>
                               </span>
-                            </span>
+                            ) : null}
                             <span className="xlink">
                               {r.tx}
                               {" "}
@@ -192,6 +193,7 @@ export default function Timeline(props) {
                     ))}
                   </div>
                 </section>
+                {v.d ? (
                 <aside className="card col" style={{ gap: "16px" }} aria-label="Selected entry">
                   <div className="row between">
                     <span className="t-label">
@@ -239,8 +241,7 @@ export default function Timeline(props) {
                       Amount
                     </dt>
                     <dd>
-                      {v.d.amt}
-                      {" CCD"}
+                      {v.d.amtText}
                     </dd>
                     <dt>
                       When
@@ -264,7 +265,7 @@ export default function Timeline(props) {
                         <span className="glyph" aria-hidden="true"></span>
                         Concordium
                       </span>
-                      <a className="xlink" href="#">
+                      <a className="xlink" href={v.d.txUrl} target="_blank" rel="noreferrer">
                         {v.d.tx}
                         {" "}
                         <span className="ic i-external" aria-hidden="true"></span>
@@ -288,16 +289,17 @@ export default function Timeline(props) {
                   {v.d.isRefused ? (
                     <>
                       <div className="row wrap" style={{ gap: "8px" }}>
-                        <Link className="btn btn-secondary btn-sm" href="/parent/agents/1628">
-                          Review Bean’s rules
+                        <Link className="btn btn-secondary btn-sm" href={v.d.rulesHref}>
+                          {`Review ${v.d.agentName}’s rules`}
                         </Link>
                         <button className="btn btn-ghost btn-sm">
-                          Talk to Maya about it
+                          {`Talk to ${v.d.childName} about it`}
                         </button>
                       </div>
                     </>
                   ) : null}
                 </aside>
+                ) : null}
               </div>
             </main>
             <nav className="tabbar" aria-label="Main">

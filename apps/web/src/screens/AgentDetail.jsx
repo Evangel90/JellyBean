@@ -1,471 +1,272 @@
 'use client';
-// GENERATED from design/AgentDetail.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
+// Agent detail for the parent: status, on-chain rules, balance, badge and timeline, all read live.
+// Rule changes, pause and top-up are transactions; in development the API signs them with the
+// parent's key, and the page says so.
 import Link from 'next/link';
-import { DCLogic, useDC } from '@/lib/dc';
+import { useState } from 'react';
+import { BadgeQr } from '@/components/BadgeQr';
+import { BeanFace } from '@/components/BeanFace';
+import { Amount, Banner, CopyButton, ExplorerLink, StatusPill, TimelineRow } from '@/components/Bits';
+import { ParentShell } from '@/components/ParentShell';
+import { band, ccd, postApi, shortBadge, shortHash, toRow, useApi } from '@/lib/live';
 
-class Logic extends DCLogic {
-  renderVals() {
-    const paused = (this.state && this.state.paused != null) ? this.state.paused : !!this.props.paused;
-    const st = paused
-      ? { cls: 'pill-paused', icon: 'i-pause', label: 'Paused', sw: '', switchHead: 'Paused', switchSub: 'Tap to resume · needs signature', btnBg: 'var(--warn-soft)' }
-      : { cls: 'pill-active', icon: 'i-check', label: 'Active', sw: 'on', switchHead: 'Active', switchSub: 'Tap to pause · needs signature', btnBg: 'var(--surface-2)' };
-    return { theme: this.props.theme ?? 'light', paused, pausedStr: paused ? 'true' : 'false', st, toggle: () => this.setState({ paused: !paused }) };
+const BANDS = ['5-7', '8-12', '13-15', '16-17'];
+const toMicro = (text) => {
+  const match = text.trim().match(/^(\d{1,7})(?:\.(\d{1,6}))?$/);
+  return match ? (BigInt(match[1]) * 1_000_000n + BigInt((match[2] ?? '').padEnd(6, '0') || '0')).toString() : null;
+};
+
+export default function AgentDetail({ tokenId }) {
+  const { data: agent, error, loading, reload } = useApi(`/agents/${tokenId}`);
+  const family = useApi('/family');
+  const [editing, setEditing] = useState(null); // 'cap' | 'band' | 'topup'
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(null); // what is being signed and sent
+  const [notice, setNotice] = useState(null); // { kind, text, url }
+
+  const crumbs = [{ label: 'Family', href: '/parent' }, { label: agent ? `${agent.profile.child} · ${agent.profile.agent}` : `Agent #${tokenId}` }];
+
+  if (loading && !agent) {
+    return (
+      <ParentShell current="family" title="Agent" back="/parent" crumbs={crumbs}>
+        <div className="card sk" style={{ height: 132 }} aria-hidden="true"></div>
+        <div className="card sk" style={{ height: 320 }} aria-hidden="true"></div>
+        <p className="t-sm t-3" role="status">Reading this agent’s record from Concordium…</p>
+      </ParentShell>
+    );
   }
-}
+  if (!agent) {
+    const missing = error?.status === 404;
+    return (
+      <ParentShell current="family" title="Agent" back="/parent" crumbs={crumbs}>
+        <Banner kind="neg">
+          <strong>{missing ? `There is no agent #${tokenId}.` : 'This agent could not be loaded.'}</strong>{' '}
+          {missing ? 'Check the number, or go back to your family.' : `${error?.message}. Check that the JellyBean API is running.`}
+        </Banner>
+        <div className="row" style={{ gap: 8 }}>
+          <Link className="btn btn-secondary" href="/parent">Back to family</Link>
+          {missing ? null : <button className="btn btn-primary" onClick={reload}>Try again</button>}
+        </div>
+      </ParentShell>
+    );
+  }
 
-export default function AgentDetail(props) {
-  const v = useDC(Logic, props);
+  const { profile } = agent;
+  const paused = agent.status === 'paused';
+  const revoked = agent.status === 'revoked';
+  const locked = Boolean(busy) || revoked || !agent.devSigner;
+  const rows = agent.events.map((e) => toRow(e, agent));
+  const treasury = family.data?.treasury;
+
+  async function send(label, path, body, done) {
+    setBusy(label);
+    setNotice(null);
+    try {
+      const result = await postApi(path, body);
+      const url = result.explorerUrl ?? result.explorerUrls?.[0];
+      setNotice({ kind: 'pos', text: done, url });
+      setEditing(null);
+      reload();
+      family.reload();
+    } catch (err) {
+      setNotice({ kind: 'neg', text: `${label} did not go through: ${err.message}.` });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const togglePause = () =>
+    send(paused ? 'Resuming' : 'Pausing', `/agents/${tokenId}/rules`, { paused: !paused }, paused ? `${profile.agent} is active again.` : `${profile.agent} is paused. Shops will refuse until you resume.`);
+
+  const saveCap = () => {
+    const micro = toMicro(draft);
+    if (!micro || micro === '0') return setNotice({ kind: 'neg', text: 'Enter a limit above zero, for example 2.00.' });
+    return send('Changing the limit', `/agents/${tokenId}/rules`, { maxPerPurchaseMicroCcd: micro }, `Limit per purchase is now ${ccd(micro)} CCD.`);
+  };
+  const saveBand = () => send('Changing the age band', `/agents/${tokenId}/rules`, { ageBand: draft }, `Age band is now ${band(draft)}.`);
+  const topUp = () => {
+    const micro = toMicro(draft);
+    if (!micro || micro === '0') return setNotice({ kind: 'neg', text: 'Enter an amount above zero, for example 5.00.' });
+    return send('Topping up', `/agents/${tokenId}/topup`, { amountMicroCcd: micro }, `Sent ${ccd(micro)} CCD to ${profile.agent} from the treasury.`);
+  };
+  const open = (what, value) => {
+    setEditing(what);
+    setDraft(value);
+    setNotice(null);
+  };
+
+  const editor = (label, input, onSave, was) => (
+    <div className="rule editing">
+      <div className="row between wrap">
+        <div className="name">{label}</div>
+        <span className="pill pill-pending"><span className="ic i-wallet" aria-hidden="true"></span>{busy ? 'Signing and sending…' : 'Unsigned change'}</span>
+      </div>
+      <div className="row wrap" style={{ gap: 10 }}>{input}<span className="t-sm t-3">was {was}</span></div>
+      <div className="row wrap" style={{ gap: 8 }}>
+        <button className="btn btn-primary btn-sm" onClick={onSave} disabled={Boolean(busy)}><span className="ic i-wallet sm" aria-hidden="true"></span>Sign change</button>
+        <button className="btn btn-ghost btn-sm" onClick={() => setEditing(null)} disabled={Boolean(busy)}>Cancel</button>
+      </div>
+    </div>
+  );
+
   return (
-    <>
-      <div className="jb" data-theme={v.theme} style={{ width: "100%" }}>
-        <div className="shell">
-          <aside className="side" aria-label="Main">
-            <Link className="logo" href="/parent" style={{ padding: "4px 12px 20px" }}>
-              <span className="avatar av-grape" style={{ width: "32px", height: "32px" }}>
-                <svg viewBox="0 0 64 64" aria-hidden="true">
-                  <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                  <circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                  <circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                  <path d="M28 41q5 4 10 0" stroke="#1C1A2B" strokeWidth="2.6" fill="none" strokeLinecap="round"></path>
-                </svg>
-              </span>
-              JellyBean
-            </Link>
-            <Link className="nav" href="/parent" aria-current="page">
-              <span className="ic i-home" aria-hidden="true"></span>
-              Family
-            </Link>
-            <Link className="nav" href="/parent/timeline">
-              <span className="ic i-clock" aria-hidden="true"></span>
-              Timeline
-            </Link>
-            <Link className="nav" href="/parent/treasury">
-              <span className="ic i-wallet" aria-hidden="true"></span>
-              Treasury
-            </Link>
-            <Link className="nav" href="/parent/goals">
-              <span className="ic i-target" aria-hidden="true"></span>
-              Goals
-            </Link>
-            <Link className="nav" href="/parent/shop">
-              <span className="ic i-store" aria-hidden="true"></span>
-              Family shop
-            </Link>
-            <Link className="nav" href="/parent/lessons">
-              <span className="ic i-book" aria-hidden="true"></span>
-              Lessons
-            </Link>
-            <Link className="nav" href="/parent/settings">
-              <span className="ic i-settings" aria-hidden="true"></span>
-              Settings
-            </Link>
-          </aside>
-          <div className="main">
-            <header className="mbar">
-              <Link className="btn btn-ghost btn-icon" href="/parent" aria-label="Back to Family">
-                <span className="ic i-chevron" aria-hidden="true" style={{ transform: "rotate(180deg)" }}></span>
-              </Link>
-              <strong>
-                Bean
-              </strong>
-              <span className="testnet" style={{ marginLeft: "auto" }}>
-                Testnet
-              </span>
-            </header>
-            <header className="topbar">
-              <Link href="/parent" className="t-sm" style={{ color: "var(--text-3)" }}>
-                Family
-              </Link>
-              <span className="ic i-chevron sm" aria-hidden="true" style={{ color: "var(--text-3)" }}></span>
-              <span className="t-sm" style={{ fontWeight: "600" }}>
-                Maya · Bean
-              </span>
-              <span className="testnet" style={{ marginLeft: "auto" }}>
-                Testnet
-              </span>
-            </header>
-            <main className="page">
-              <div className="card row wrap between" style={{ gap: "20px", padding: "24px" }}>
-                <div className="row" style={{ gap: "16px" }}>
-                  <span className="avatar xl av-tangerine">
-                    <svg viewBox="0 0 64 64" aria-hidden="true">
-                      <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                      <circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                      <circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                      <path d="M28 41q5 4 10 0" stroke="#1C1A2B" strokeWidth="2.6" fill="none" strokeLinecap="round"></path>
-                    </svg>
-                  </span>
-                  <div className="col" style={{ gap: "6px" }}>
-                    <div className="row wrap" style={{ gap: "10px" }}>
-                      <h1 className="t-h2">
-                        Bean
-                      </h1>
-                      <span className={`pill ${v.st.cls}`}>
-                        <span className={`ic ${v.st.icon}`} aria-hidden="true"></span>
-                        {v.st.label}
-                      </span>
-                    </div>
-                    <span className="t-2">
-                      Maya’s agent · band 8–12
-                    </span>
-                    <span className="badge-chip" style={{ alignSelf: "flex-start" }}>
-                      <span className="ic i-shield sm" aria-hidden="true"></span>
-                      JyP9Vd…VwM3 · #1628
-                      <button className="copy" aria-label="Copy badge id">
-                        <span className="ic i-copy sm" aria-hidden="true"></span>
-                      </button>
-                    </span>
-                  </div>
-                </div>
-                <button className="card flat row" style={{ gap: "14px", padding: "14px 18px", cursor: "pointer", background: v.st.btnBg, borderColor: "transparent", font: "inherit", color: "inherit", textAlign: "left" }} onClick={v.toggle} aria-pressed={v.pausedStr}>
-                  <span className={`switch lg ${v.st.sw}`}>
-                    <span className="track" aria-hidden="true"></span>
-                  </span>
-                  <span className="col" style={{ gap: "2px" }}>
-                    <strong>
-                      {v.st.switchHead}
-                    </strong>
-                    <span className="t-xs t-3">
-                      {v.st.switchSub}
-                    </span>
-                  </span>
-                </button>
-              </div>
-              {v.paused ? (
-                <>
-                  <div className="banner warn">
-                    <span className="ic i-pause" aria-hidden="true"></span>
-                    <div>
-                      <strong>
-                        Bean is paused.
-                      </strong>
-                      {" Every shop will refuse with “paused”. Allowance is held and paid when you resume. Lessons still work — rewards wait in a queue."}
-                    </div>
-                  </div>
-                </>
-              ) : null}
-              <div className="split">
-                <div className="col" style={{ gap: "20px", minWidth: "0" }}>
-                  <section className="card" style={{ padding: "20px 24px 8px" }}>
-                    <div className="section-head">
-                      <h2 className="t-h4">
-                        Rules
-                      </h2>
-                      <span className="t-xs t-3 row" style={{ gap: "6px" }}>
-                        <span className="ic i-wallet sm" aria-hidden="true"></span>
-                        Each change needs your wallet signature
-                      </span>
-                    </div>
-                    <div className="rule">
-                      <div>
-                        <div className="name">
-                          Age band
-                        </div>
-                        <div className="desc">
-                          Public · shops check it
-                        </div>
-                      </div>
-                      <span className="val">
-                        8–12
-                      </span>
-                      <button className="btn btn-ghost btn-sm">
-                        <span className="ic i-pencil sm" aria-hidden="true"></span>
-                        Edit
-                      </button>
-                    </div>
-                    <div className="rule editing">
-                      <div className="row between wrap">
-                        <div className="name">
-                          Limit per purchase
-                        </div>
-                        <span className="pill pill-pending">
-                          <span className="ic i-wallet" aria-hidden="true"></span>
-                          Unsigned change
-                        </span>
-                      </div>
-                      <div className="row wrap" style={{ gap: "10px" }}>
-                        <div className="input-group" style={{ maxWidth: "220px" }}>
-                          <input aria-label="Limit per purchase" defaultValue="3.00" />
-                          <span className="unit">
-                            CCD
-                          </span>
-                        </div>
-                        <span className="t-sm t-3">
-                          was 2.00 CCD
-                        </span>
-                      </div>
-                      <div className="row wrap" style={{ gap: "8px" }}>
-                        <button className="btn btn-primary btn-sm">
-                          <span className="ic i-wallet sm" aria-hidden="true"></span>
-                          Sign change
-                        </button>
-                        <button className="btn btn-ghost btn-sm">
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                    <div className="rule">
-                      <div>
-                        <div className="name">
-                          Weekly allowance
-                        </div>
-                        <div className="desc">
-                          Private · paid Mondays 08:00
-                        </div>
-                      </div>
-                      <span className="val">
-                        5.00 CCD
-                      </span>
-                      <button className="btn btn-ghost btn-sm">
-                        <span className="ic i-pencil sm" aria-hidden="true"></span>
-                        Edit
-                      </button>
-                    </div>
-                    <div className="rule">
-                      <div>
-                        <div className="name">
-                          Shops
-                        </div>
-                        <div className="desc">
-                          Family shop + any shop that checks badges
-                        </div>
-                      </div>
-                      <span className="val">
-                        All
-                      </span>
-                      <button className="btn btn-ghost btn-sm">
-                        <span className="ic i-pencil sm" aria-hidden="true"></span>
-                        Edit
-                      </button>
-                    </div>
-                    <div className="row between wrap" style={{ padding: "12px 0", gap: "8px" }}>
-                      <span className="t-xs t-3">
-                        Last change signed 28 Nov · 14:02
-                      </span>
-                      <a className="xlink" href="#">
-                        {"rules block 12,984,113 "}
-                        <span className="ic i-external" aria-hidden="true"></span>
-                      </a>
-                    </div>
-                  </section>
-                  <section className="card" style={{ padding: "8px 20px 4px" }}>
-                    <div className="section-head" style={{ padding: "12px 4px 4px" }}>
-                      <h2 className="t-h4">
-                        Bean’s timeline
-                      </h2>
-                      <Link href="/parent/timeline" className="t-sm" style={{ fontWeight: "600" }}>
-                        Open full timeline
-                      </Link>
-                    </div>
-                    <div className="tl">
-                      <div className="tl-row">
-                        <span className="tl-ico no">
-                          <span className="ic i-x" aria-hidden="true"></span>
-                        </span>
-                        <span className="tl-what">
-                          {"Refused · Game console "}
-                          <span className="tl-reason">
-                            — over the limit
-                          </span>
-                        </span>
-                        <span className="tl-meta">
-                          Family shop · 16:55
-                        </span>
-                        <span className="tl-right">
-                          <span className="amt void">
-                            50.00
-                            <span className="cur">
-                              CCD
-                            </span>
-                          </span>
-                          <a className="xlink" href="#">
-                            {"9a04…5c1d "}
-                            <span className="ic i-external" aria-hidden="true"></span>
-                          </a>
-                        </span>
-                      </div>
-                      <div className="tl-row">
-                        <span className="tl-ico no">
-                          <span className="ic i-x" aria-hidden="true"></span>
-                        </span>
-                        <span className="tl-what">
-                          {"Refused · Space game "}
-                          <span className="tl-reason">
-                            — age limit
-                          </span>
-                        </span>
-                        <span className="tl-meta">
-                          Family shop · 16:50
-                        </span>
-                        <span className="tl-right">
-                          <span className="amt void">
-                            1.50
-                            <span className="cur">
-                              CCD
-                            </span>
-                          </span>
-                          <a className="xlink" href="#">
-                            {"77d2…e0f4 "}
-                            <span className="ic i-external" aria-hidden="true"></span>
-                          </a>
-                        </span>
-                      </div>
-                      <div className="tl-row">
-                        <span className="tl-ico out">
-                          <span className="ic i-bag" aria-hidden="true"></span>
-                        </span>
-                        <span className="tl-what">
-                          Bought · Story book
-                        </span>
-                        <span className="tl-meta">
-                          Family shop · 16:47
-                        </span>
-                        <span className="tl-right">
-                          <span className="amt neg">
-                            −1.00
-                            <span className="cur">
-                              CCD
-                            </span>
-                          </span>
-                          <a className="xlink" href="#">
-                            {"b81c…3e90 "}
-                            <span className="ic i-external" aria-hidden="true"></span>
-                          </a>
-                        </span>
-                      </div>
-                      <div className="tl-row">
-                        <span className="tl-ico in">
-                          <span className="ic i-gift" aria-hidden="true"></span>
-                        </span>
-                        <span className="tl-what">
-                          Lesson reward · Needs and wants
-                        </span>
-                        <span className="tl-meta">
-                          16:42
-                        </span>
-                        <span className="tl-right">
-                          <span className="amt pos">
-                            +0.50
-                            <span className="cur">
-                              CCD
-                            </span>
-                          </span>
-                          <a className="xlink" href="#">
-                            {"4c9e…01ab "}
-                            <span className="ic i-external" aria-hidden="true"></span>
-                          </a>
-                        </span>
-                      </div>
-                    </div>
-                  </section>
-                </div>
-                <aside className="col" style={{ gap: "20px" }}>
-                  <section className="card col" style={{ gap: "12px" }}>
-                    <div className="row between">
-                      <h2 className="t-label">
-                        Balance
-                      </h2>
-                      <span className="testnet">
-                        Testnet
-                      </span>
-                    </div>
-                    <span className="amt xl">
-                      4.50
-                      <span className="cur">
-                        CCD
-                      </span>
-                    </span>
-                    <div className="row wrap" style={{ gap: "8px" }}>
-                      <button className="btn btn-primary btn-sm">
-                        <span className="ic i-plus sm" aria-hidden="true"></span>
-                        Top up
-                      </button>
-                      <span className="t-xs t-3">
-                        from treasury (38.00 CCD)
-                      </span>
-                    </div>
-                  </section>
-                  <section className="card col" style={{ gap: "12px", alignItems: "center" }}>
-                    <h2 className="t-label" style={{ alignSelf: "flex-start" }}>
-                      Badge
-                    </h2>
-                    <img src="/qr-sample.svg" alt="QR code for Bean’s badge" style={{ width: "168px", height: "168px", borderRadius: "10px", border: "1px solid var(--border)" }} />
-                    <span className="hash">
-                      {"JyP9Vd7z2nNJMgAatVwM3 "}
-                      <span className="ic i-copy" aria-hidden="true"></span>
-                    </span>
-                    <Link href="/check" className="t-sm" style={{ fontWeight: "600" }}>
-                      See what shops see
-                    </Link>
-                  </section>
-                  <section className="card col" style={{ gap: "12px" }}>
-                    <h2 className="t-label">
-                      Linked wallets
-                    </h2>
-                    <div className="row between">
-                      <span className="chain chain-ccd">
-                        <span className="glyph" aria-hidden="true"></span>
-                        Concordium
-                      </span>
-                      <a className="xlink" href="#">
-                        {"3Fy7…uP2k "}
-                        <span className="ic i-external" aria-hidden="true"></span>
-                      </a>
-                    </div>
-                    <div className="row between">
-                      <span className="chain chain-eth">
-                        <span className="glyph" aria-hidden="true"></span>
-                        Ethereum
-                      </span>
-                      <a className="xlink" href="#">
-                        {"0x7d1e…a90b "}
-                        <span className="ic i-external" aria-hidden="true"></span>
-                      </a>
-                    </div>
-                    <p className="t-xs t-3">
-                      Same identity and rules on both. A shop on Ethereum reads the rules from Concordium.
-                    </p>
-                  </section>
-                  <section className="card col" style={{ gap: "12px", borderColor: "var(--neg)" }}>
-                    <h2 className="t-label" style={{ color: "var(--neg)" }}>
-                      Danger zone
-                    </h2>
-                    <p className="t-sm t-2">
-                      Revoking is permanent. Bean can never pay again; the balance returns to the treasury. Use pause if you only need a break.
-                    </p>
-                    <button className="btn btn-danger-outline btn-sm" style={{ alignSelf: "flex-start" }}>
-                      <span className="ic i-trash sm" aria-hidden="true"></span>
-                      Revoke Bean…
-                    </button>
-                  </section>
-                </aside>
-              </div>
-            </main>
-            <nav className="tabbar" aria-label="Main">
-              <Link href="/parent" aria-current="page">
-                <span className="ic i-home" aria-hidden="true"></span>
-                Family
-              </Link>
-              <Link href="/parent/timeline">
-                <span className="ic i-clock" aria-hidden="true"></span>
-                Timeline
-              </Link>
-              <Link href="/parent/treasury">
-                <span className="ic i-wallet" aria-hidden="true"></span>
-                Treasury
-              </Link>
-              <Link href="/parent/goals">
-                <span className="ic i-target" aria-hidden="true"></span>
-                Goals
-              </Link>
-              <Link href="/parent/settings">
-                <span className="ic i-settings" aria-hidden="true"></span>
-                More
-              </Link>
-            </nav>
+    <ParentShell current="family" title={profile.agent} back="/parent" crumbs={crumbs}>
+      <div className="card row wrap between" style={{ gap: 20, padding: 24 }}>
+        <div className="row" style={{ gap: 16 }}>
+          <BeanFace className={`xl av-${profile.avatar}`} />
+          <div className="col" style={{ gap: 6 }}>
+            <div className="row wrap" style={{ gap: 10 }}><h1 className="t-h2">{profile.agent}</h1><StatusPill status={agent.status} /></div>
+            <span className="t-2">{profile.child}’s agent · band {band(agent.ageBand)}</span>
+            <span className="badge-chip" style={{ alignSelf: 'flex-start' }}>
+              <span className="ic i-shield sm" aria-hidden="true"></span>{shortBadge(agent.badge)} · #{agent.tokenId}
+              <CopyButton value={agent.badge} label="Copy badge id" />
+            </span>
           </div>
         </div>
+        {revoked ? null : (
+          <button
+            className="card flat row"
+            style={{ gap: 14, padding: '14px 18px', cursor: locked ? 'not-allowed' : 'pointer', background: paused ? 'var(--warn-soft)' : 'var(--surface-2)', borderColor: 'transparent', font: 'inherit', color: 'inherit', textAlign: 'left' }}
+            onClick={togglePause}
+            disabled={locked}
+            aria-pressed={paused}
+          >
+            <span className={`switch lg ${paused ? '' : 'on'}`}><span className="track" aria-hidden="true"></span></span>
+            <span className="col" style={{ gap: 2 }}>
+              <strong>{busy === 'Pausing' || busy === 'Resuming' ? `${busy}…` : paused ? 'Paused' : 'Active'}</strong>
+              <span className="t-xs t-3">{busy === 'Pausing' || busy === 'Resuming' ? 'Waiting for the chain to confirm' : paused ? 'Tap to resume · needs signature' : 'Tap to pause · needs signature'}</span>
+            </span>
+          </button>
+        )}
       </div>
-    </>
+
+      {notice ? (
+        <Banner kind={notice.kind} icon={notice.kind === 'pos' ? 'i-check' : 'i-alert'}>
+          {notice.text} {notice.url ? <ExplorerLink href={notice.url}>See the transaction</ExplorerLink> : null}
+        </Banner>
+      ) : null}
+      {paused ? (
+        <Banner kind="warn" icon="i-pause"><strong>{profile.agent} is paused.</strong> Every shop that checks badges will refuse with “paused” until you resume.</Banner>
+      ) : null}
+      {revoked ? (
+        <Banner kind="neg" icon="i-x"><strong>{profile.agent} has been revoked.</strong> It can never pay again.</Banner>
+      ) : null}
+      {agent.devSigner ? (
+        <Banner kind="info" icon="i-info"><strong>Development signer.</strong> Changes on this page are signed by the server with the test parent’s key. In the live product you approve each one in your own wallet.</Banner>
+      ) : (
+        <Banner kind="info" icon="i-wallet"><strong>Connect your wallet to make changes.</strong> Each change needs your signature.</Banner>
+      )}
+
+      <div className="split">
+        <div className="col" style={{ gap: 20, minWidth: 0 }}>
+          <section className="card" style={{ padding: '20px 24px 8px' }}>
+            <div className="section-head"><h2 className="t-h4">Rules</h2><span className="t-xs t-3 row" style={{ gap: 6 }}><span className="ic i-wallet sm" aria-hidden="true"></span>Each change needs a signature</span></div>
+
+            {editing === 'band' ? editor(
+              'Age band',
+              <div className="seg" role="group" aria-label="Age band">
+                {BANDS.map((b) => <button key={b} type="button" aria-pressed={draft === b} onClick={() => setDraft(b)}>{band(b)}</button>)}
+              </div>,
+              saveBand,
+              band(agent.ageBand),
+            ) : (
+              <div className="rule">
+                <div><div className="name">Age band</div><div className="desc">Public · shops check it</div></div>
+                <span className="val">{band(agent.ageBand)}</span>
+                <button className="btn btn-ghost btn-sm" disabled={locked} onClick={() => open('band', agent.ageBand ?? BANDS[1])}><span className="ic i-pencil sm" aria-hidden="true"></span>Edit</button>
+              </div>
+            )}
+
+            {editing === 'cap' ? editor(
+              'Limit per purchase',
+              <div className="input-group" style={{ maxWidth: 220 }}>
+                <input aria-label="Limit per purchase" inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
+                <span className="unit">CCD</span>
+              </div>,
+              saveCap,
+              `${ccd(agent.maxPerPurchaseMicroCcd)} CCD`,
+            ) : (
+              <div className="rule">
+                <div><div className="name">Limit per purchase</div><div className="desc">Public · shops refuse anything above it</div></div>
+                <span className="val">{agent.maxPerPurchaseMicroCcd ? `${ccd(agent.maxPerPurchaseMicroCcd)} CCD` : 'Not set'}</span>
+                <button className="btn btn-ghost btn-sm" disabled={locked} onClick={() => open('cap', agent.maxPerPurchaseMicroCcd ? ccd(agent.maxPerPurchaseMicroCcd) : '')}><span className="ic i-pencil sm" aria-hidden="true"></span>Edit</button>
+              </div>
+            )}
+
+            <div className="rule">
+              <div><div className="name">Verified adult</div><div className="desc">Public · your 18+ proof stands behind this agent</div></div>
+              <span className="val">{agent.verifiedAdult ? 'Yes' : 'Not yet'}</span>
+              {agent.verifiedAdult ? <span></span> : <Link className="btn btn-ghost btn-sm" href="/parent/onboarding">Prove 18+</Link>}
+            </div>
+            <div className="row between wrap" style={{ padding: '12px 0', gap: 8 }}>
+              <span className="t-xs t-3">Rules live on the agent’s record in the Concordium Agent Registry.</span>
+              <Link href={`/check?badge=${agent.badge}`} className="t-sm" style={{ fontWeight: 600 }}>See what shops see</Link>
+            </div>
+          </section>
+
+          <section className="card" style={{ padding: '8px 20px 4px' }}>
+            <div className="section-head" style={{ padding: '12px 4px 4px' }}><h2 className="t-h4">{profile.agent}’s timeline</h2><Link href="/parent/timeline" className="t-sm" style={{ fontWeight: 600 }}>Open full timeline</Link></div>
+            {rows.length ? (
+              <div className="tl">{rows.slice(0, 6).map((row) => <TimelineRow key={row.id} row={row} />)}</div>
+            ) : (
+              <p className="t-sm t-2" style={{ padding: '16px 4px 20px' }}>{agent.timelineUnavailable ? 'The activity history could not be reached just now. Balances and rules are current; reload in a moment.' : 'Nothing yet. Payments, rewards and refusals appear here as soon as they are on chain.'}</p>
+            )}
+          </section>
+        </div>
+
+        <aside className="col" style={{ gap: 20 }}>
+          <section className="card col" style={{ gap: 12 }}>
+            <div className="row between"><h2 className="t-label">Balance</h2><span className="testnet">Testnet</span></div>
+            <Amount value={ccd(agent.balanceMicroCcd)} className="xl" />
+            {editing === 'topup' ? (
+              <div className="col" style={{ gap: 8 }}>
+                <div className="input-group">
+                  <input aria-label="Top-up amount" inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
+                  <span className="unit">CCD</span>
+                </div>
+                <div className="row wrap" style={{ gap: 8 }}>
+                  <button className="btn btn-primary btn-sm" onClick={topUp} disabled={Boolean(busy)}>{busy === 'Topping up' ? 'Sending…' : 'Send from treasury'}</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setEditing(null)} disabled={Boolean(busy)}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <div className="row wrap" style={{ gap: 8 }}>
+                <button className="btn btn-primary btn-sm" disabled={locked} onClick={() => open('topup', '5.00')}><span className="ic i-plus sm" aria-hidden="true"></span>Top up</button>
+                <span className="t-xs t-3">from treasury{treasury ? ` (${ccd(treasury.balanceMicroCcd)} CCD)` : ''}</span>
+              </div>
+            )}
+          </section>
+
+          <section className="card col" style={{ gap: 12, alignItems: 'center' }}>
+            <h2 className="t-label" style={{ alignSelf: 'flex-start' }}>Badge</h2>
+            <BadgeQr badge={agent.badge} label={`QR code for ${profile.agent}’s badge`} />
+            <span className="hash">{agent.badge} <CopyButton value={agent.badge} label="Copy badge id" /></span>
+            <Link href={`/check?badge=${agent.badge}`} className="t-sm" style={{ fontWeight: 600 }}>See what shops see</Link>
+          </section>
+
+          <section className="card col" style={{ gap: 12 }}>
+            <h2 className="t-label">Linked wallets</h2>
+            <div className="row between">
+              <span className="chain chain-ccd"><span className="glyph" aria-hidden="true"></span>Concordium</span>
+              {agent.wallet ? <ExplorerLink href={agent.walletUrl}>{shortHash(agent.wallet)}</ExplorerLink> : <span className="t-xs t-3">Not linked</span>}
+            </div>
+            <div className="row between">
+              <span className="chain chain-eth"><span className="glyph" aria-hidden="true"></span>Ethereum</span>
+              <span className="t-xs t-3">Not linked yet</span>
+            </div>
+            <p className="t-xs t-3">Shops only accept payment from a wallet linked here.</p>
+          </section>
+
+          <section className="card col" style={{ gap: 12, borderColor: 'var(--neg)' }}>
+            <h2 className="t-label" style={{ color: 'var(--neg)' }}>Danger zone</h2>
+            <p className="t-sm t-2">Revoking is permanent. {profile.agent} can never pay again. Use pause if you only need a break.</p>
+            <button className="btn btn-danger-outline btn-sm" style={{ alignSelf: 'flex-start' }} disabled title="Revoking from this page is not built yet">
+              <span className="ic i-trash sm" aria-hidden="true"></span>Revoke {profile.agent}…
+            </button>
+            <span className="t-xs t-3">Not available yet.</span>
+          </section>
+        </aside>
+      </div>
+    </ParentShell>
   );
 }
