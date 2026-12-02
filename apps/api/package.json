@@ -9,6 +9,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
     "@jellybean/concordium": "workspace:*",
+    "@jellybean/evm": "workspace:*",
     "@jellybean/guard": "workspace:*",
     "@x402/core": "~2.33.0",
     "express": "^5.1.0"

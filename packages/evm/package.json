@@ -1,0 +1,11 @@
+{
+  "name": "@jellybean/evm",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@jellybean/concordium": "workspace:*",
+    "viem": "^2.21.0"
+  }
+}
