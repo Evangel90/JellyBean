@@ -6,6 +6,7 @@ import {
   NETWORK,
   X402_VERSION,
   account,
+  agentTimeline,
   createFacilitator,
   facilitatorExtra,
   memoFromPayment,
@@ -72,6 +73,19 @@ export function createApi() {
       if (!status.exists) return void res.status(404).json({ error: 'unknown_agent' });
       const transaction = await inOrder(() => writeAuditRecord(sponsor, { v: 1, t: 'refused', a: tokenId, i: itemId, r: reason }));
       res.json({ transaction });
+    } catch (err) {
+      res.status(502).json({ error: String((err as Error).message ?? err) });
+    }
+  });
+
+  // What the parent sees: every payment, allowance, reward and refusal for one agent, read from chain.
+  app.get('/agents/:tokenId/timeline', async (req, res) => {
+    const tokenId = req.params.tokenId;
+    if (!/^\d+$/.test(tokenId)) return void res.status(400).json({ error: 'invalid_token_id' });
+    try {
+      const { agent_wallet } = await registry<{ agent_wallet: string | null }>('get_agent_wallet', { token_id: tokenId });
+      if (!agent_wallet) return void res.status(404).json({ error: 'agent_has_no_wallet' });
+      res.json({ tokenId, wallet: agent_wallet, events: await agentTimeline({ tokenId, agentAddress: agent_wallet, auditAddress: sponsor.address }) });
     } catch (err) {
       res.status(502).json({ error: String((err as Error).message ?? err) });
     }
