@@ -46,6 +46,14 @@ function profiles(): Record<string, Profile> {
   return JSON.parse(readFileSync(PROFILE_FILE, 'utf8')) as Record<string, Profile>;
 }
 
+/** Saves a child's private profile for an agent and drops cached views so the name shows at once. */
+export function saveProfile(tokenId: string, profile: Profile): void {
+  const all = profiles();
+  all[tokenId] = { child: profile.child, agent: profile.agent, avatar: profile.avatar };
+  writeFileSync(PROFILE_FILE, JSON.stringify(all, null, 2), { mode: 0o600 });
+  cache.clear();
+}
+
 const profileOf = (tokenId: string): Profile => profiles()[tokenId] ?? { child: 'Child', agent: `Agent #${tokenId}`, avatar: 'grape' };
 
 const balanceOf = async (address: string) => (await chainBalance(address)).toString();

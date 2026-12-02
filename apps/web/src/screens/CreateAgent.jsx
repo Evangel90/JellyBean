@@ -1,543 +1,453 @@
 'use client';
-// GENERATED from design/CreateAgent.dc.html. Remove this line once you edit the file by hand, so a re-import leaves it alone.
+// Create an agent: the wizard collects the child's profile and the rules, the parent reviews and
+// signs, then the API creates the agent's account, registers it on Concordium and links its wallet.
+// That takes about a minute, so the screen polls a job and shows each on-chain step as it lands.
 import Link from 'next/link';
-import { Fragment } from 'react';
-import { DCLogic, useDC } from '@/lib/dc';
+import { useEffect, useState } from 'react';
+import { BadgeQr } from '@/components/BadgeQr';
+import { BeanFace } from '@/components/BeanFace';
+import { Banner, CopyButton, ExplorerLink } from '@/components/Bits';
+import { band, ccd, shortHash, useApi } from '@/lib/live';
+import { useTheme } from '@/lib/theme';
 
-class Logic extends DCLogic {
-  renderVals() {
-    const order = ['child','age','limit','review','progress','done'];
-    const labels = ['Child','Age band','Money rules','Review','Sign','Badge'];
-    const step = (this.state && this.state.step) || this.props.step || 'child';
-    const i = order.indexOf(step);
-    const set = (s) => () => this.setState({ step: s });
-    const is = {}; order.forEach((s) => { is[s] = s === step; });
-    const go = {}; order.forEach((s) => { go[s] = set(s); });
-    const picked = (this.state && this.state.av) ?? 1;
-    const avs = ['grape','tangerine','mint','cherry','honey','sky'].map((c, k) => ({ cls: 'av-' + c, label: c + ' bean', on: k === picked ? 'true' : 'false', pick: () => this.setState({ av: k }) }));
-    const nextLabels = { child: 'Continue', age: 'Continue', limit: 'Review', review: 'Sign in wallet', progress: 'Waiting…', done: 'Go to Bean' };
-    return {
-      theme: this.props.theme ?? 'light', is, go, avs,
-      stepNo: Math.min(i + 1, 6),
-      rail: labels.map((label, k) => ({ label, n: k < i ? '✓' : String(k + 1), cls: k < i ? 'done' : (k === i ? 'on' : '') })),
-      showBack: i > 0 && i < 4,
-      back: set(order[Math.max(0, i - 1)]),
-      next: set(order[Math.min(order.length - 1, i + 1)]),
-      nextLabel: nextLabels[step]
-    };
-  }
+const ORDER = ['child', 'age', 'limit', 'review', 'progress', 'done'];
+const RAIL = ['Child', 'Age band', 'Money rules', 'Review', 'Sign', 'Badge'];
+const AVATARS = ['grape', 'tangerine', 'mint', 'cherry', 'honey', 'sky'];
+// Shops compare an item's minimum age with the lowest age in the band.
+const BANDS = [
+  ['5-7', 'Shops refuse anything marked 6+ or higher'],
+  ['8-12', 'Allows items marked up to 8+'],
+  ['13-15', 'Allows items marked up to 13+'],
+  ['16-17', 'Allows items marked up to 16+'],
+];
+const MAX_TOPUP_MICRO = 100_000_000n;
+
+const toMicro = (text) => {
+  const match = text.trim().match(/^(\d{1,7})(?:\.(\d{1,6}))?$/);
+  return match ? (BigInt(match[1]) * 1_000_000n + BigInt((match[2] ?? '').padEnd(6, '0') || '0')).toString() : null;
+};
+
+// Error codes from the API -> words for the parent.
+const PROBLEMS = {
+  invalid_child_name: 'The first name must be 1 to 20 letters.',
+  invalid_agent_name: 'The agent’s name must be 1 to 20 letters or numbers.',
+  invalid_avatar: 'Pick one of the six beans.',
+  invalid_age_band: 'Pick one of the age bands.',
+  invalid_limit: 'The limit per purchase must be an amount above zero.',
+  invalid_top_up: 'The first top-up must be an amount.',
+  top_up_out_of_range: 'The first top-up can be at most 100 CCD.',
+  creation_in_progress: 'Another agent is being created right now. Wait for it to finish, then try again.',
+  sign_in_your_wallet: 'Creating an agent needs your signature, and wallet signing is not connected on this server.',
+  not_found: 'This setup could not be found. It may have been started on a different server.',
+  already_done: 'This agent has already been created.',
+  'HTTP 404': 'The JellyBean API does not offer agent creation yet. Restart the API and try again.',
+};
+const explain = (message) => PROBLEMS[message] ?? message;
+
+async function call(path, method = 'GET', body) {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: body ? { 'content-type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw Object.assign(new Error(json?.error ?? `HTTP ${res.status}`), { status: res.status });
+  return json;
 }
 
-export default function CreateAgent(props) {
-  const v = useDC(Logic, props);
+export default function CreateAgent() {
+  const theme = useTheme();
+  const family = useApi('/family');
+  const [step, setStep] = useState('child');
+  const [form, setForm] = useState({ child: '', agent: 'Bean', avatar: 'tangerine', ageBand: '8-12', limit: '2.00', topUp: '' });
+  const [problem, setProblem] = useState(null);
+  const [jobId, setJobId] = useState(null);
+  const [job, setJob] = useState(null);
+  const [pollError, setPollError] = useState(null);
+  const [sending, setSending] = useState(false);
+
+  const set = (key) => (value) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    setProblem(null);
+  };
+
+  // A reload during setup picks the same job up again.
+  useEffect(() => {
+    const saved = new URLSearchParams(window.location.search).get('job');
+    if (saved && /^[0-9a-f]{8,32}$/.test(saved)) {
+      setJobId(saved);
+      setStep('progress');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!jobId) return undefined;
+    let live = true;
+    let timer;
+    const poll = async () => {
+      try {
+        const next = await call(`/agents/jobs/${jobId}`);
+        if (!live) return;
+        setJob(next);
+        setPollError(null);
+        if (next.status === 'done') setStep('done');
+        if (next.status === 'running') timer = setTimeout(poll, 2000);
+      } catch (err) {
+        if (!live) return;
+        setPollError(err);
+        // A missing job will not appear later; anything else is worth asking again.
+        if (err.status !== 404) timer = setTimeout(poll, 4000);
+      }
+    };
+    poll();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [jobId, sending]);
+
+  const i = ORDER.indexOf(step);
+  // Once a job exists, what it holds is what was sent.
+  const child = job?.profile.child ?? form.child.trim();
+  const agentName = job?.profile.agent ?? form.agent.trim();
+  const avatar = job?.profile.avatar ?? form.avatar;
+  const ageBand = job?.ageBand ?? form.ageBand;
+  const limitMicro = job?.maxPerPurchaseMicroCcd ?? toMicro(form.limit);
+  const topUpMicro = form.topUp.trim() ? toMicro(form.topUp) : '0';
+  const limitText = limitMicro ? `${ccd(limitMicro)} CCD` : 'Not set';
+  const devSigner = family.data ? family.data.devSigner : null;
+  const failed = job?.status === 'failed';
+  const lost = pollError?.status === 404 && !job;
+  const toppedUp = job?.steps.some((s) => s.key === 'topup' && s.status === 'done');
+
+  function check(which) {
+    if (which === 'child') {
+      if (!/^\p{L}{1,20}$/u.test(form.child.trim())) return 'Enter your child’s first name: 1 to 20 letters, no spaces.';
+      if (!/^[\p{L}\p{N}](?:[\p{L}\p{N} '-]{0,18}[\p{L}\p{N}])?$/u.test(form.agent.trim())) return 'Give the agent a name of 1 to 20 letters or numbers.';
+    }
+    if (which === 'limit') {
+      if (!limitMicro || limitMicro === '0') return 'Enter a limit above zero, for example 2.00.';
+      if (topUpMicro == null) return 'Enter the first top-up as an amount, for example 5.00, or leave it empty.';
+      if (BigInt(topUpMicro) > MAX_TOPUP_MICRO) return 'The first top-up can be at most 100 CCD.';
+    }
+    return null;
+  }
+
+  const go = (to) => {
+    setProblem(null);
+    setStep(to);
+  };
+
+  function next() {
+    const issue = check(step);
+    if (issue) return setProblem(issue);
+    return go(ORDER[i + 1]);
+  }
+
+  const follow = (id) => {
+    setJob(null);
+    setPollError(null);
+    setJobId(id);
+    setStep('progress');
+    window.history.replaceState(null, '', `${window.location.pathname}?job=${id}`);
+  };
+
+  async function sign() {
+    const issue = check('child') ?? check('limit');
+    if (issue) return setProblem(issue);
+    setSending(true);
+    setProblem(null);
+    try {
+      const body = { child, agent: agentName, avatar, ageBand, maxPerPurchaseMicroCcd: limitMicro };
+      if (topUpMicro !== '0') body.initialTopUpMicroCcd = topUpMicro;
+      const { jobId: id } = await call('/agents', 'POST', body);
+      follow(id);
+    } catch (err) {
+      setProblem(explain(err.message));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function retry() {
+    setSending(true);
+    setProblem(null);
+    try {
+      await call(`/agents/jobs/${jobId}/retry`, 'POST');
+      setJob((j) => (j ? { ...j, status: 'running', error: undefined } : j));
+    } catch (err) {
+      setProblem(explain(err.message));
+    } finally {
+      // Changing `sending` restarts the polling.
+      setSending(false);
+    }
+  }
+
+  const startOver = () => {
+    window.history.replaceState(null, '', window.location.pathname);
+    setJobId(null);
+    setJob(null);
+    setPollError(null);
+    go('review');
+  };
+
   return (
-    <>
-      <div className="jb" data-theme={v.theme} style={{ width: "100%" }}>
-        <header style={{ display: "flex", alignItems: "center", gap: "16px", padding: "14px clamp(16px, 4vw, 40px)", borderBottom: "1px solid var(--border)", background: "var(--surface)", flexWrap: "wrap" }}>
-          <Link className="btn btn-ghost btn-icon" href="/parent" aria-label="Close and go back to Family">
-            <span className="ic i-x" aria-hidden="true"></span>
-          </Link>
-          <strong>
-            New agent
-          </strong>
-          <ol className="hsteps hide-narrow" style={{ marginLeft: "auto" }}>
-            {(v.rail ?? []).map((s, i0) => (
-              <Fragment key={i0}>
-                <li className={s.cls}>
-                  <span className="n">
-                    {s.n}
-                  </span>
-                  {s.label}
-                </li>
-              </Fragment>
-            ))}
-          </ol>
-          <span className="testnet" style={{ marginLeft: "auto" }}>
-            Testnet
-          </span>
-        </header>
-        <main style={{ maxWidth: "1120px", margin: "0 auto", padding: "clamp(24px, 4vw, 56px) clamp(16px, 4vw, 40px)", display: "flex", flexWrap: "wrap", gap: "32px", alignItems: "flex-start" }}>
-          <section className="card pad-lg col" style={{ flex: "999 1 520px", minWidth: "0", gap: "24px" }}>
-            <span className="t-label">
-              {"Step "}
-              {v.stepNo}
-              {" of 6"}
-            </span>
-            {v.is.child ? (
-              <>
-                <div className="col" style={{ gap: "20px" }}>
-                  <h1 className="t-h2">
-                    Who is this agent for?
-                  </h1>
-                  <div className="field">
-                    <label htmlFor="w-name">
-                      Child’s first name
-                    </label>
-                    <input id="w-name" className="input" defaultValue="Maya" />
-                    <span className="hint">
-                      First name only — no surname, photo or birthdate is ever stored.
-                    </span>
-                  </div>
-                  <div className="field">
-                    <span className="lbl">
-                      Pick a bean
-                    </span>
-                    <div className="avatar-pick" role="group" aria-label="Pick a bean">
-                      {(v.avs ?? []).map((a, i0) => (
-                        <Fragment key={i0}>
-                          <button type="button" aria-pressed={a.on} aria-label={a.label} onClick={a.pick}>
-                            <span className={`avatar lg ${a.cls}`}>
-                              <svg viewBox="0 0 64 64" aria-hidden="true">
-                                <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                                <circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                                <circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                                <path d="M28 41q5 4 10 0" stroke="#1C1A2B" strokeWidth="2.6" fill="none" strokeLinecap="round"></path>
-                              </svg>
-                            </span>
-                          </button>
-                        </Fragment>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="w-agent">
-                      Agent’s name
-                    </label>
-                    <input id="w-agent" className="input" defaultValue="Bean" />
-                    <span className="hint">
-                      Maya can rename it later.
-                    </span>
-                  </div>
+    <div className="jb" data-theme={theme} style={{ width: '100%' }}>
+      <header style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '14px clamp(16px, 4vw, 40px)', borderBottom: '1px solid var(--border)', background: 'var(--surface)', flexWrap: 'wrap' }}>
+        <Link className="btn btn-ghost btn-icon" href="/parent" aria-label="Close and go back to Family"><span className="ic i-x" aria-hidden="true"></span></Link>
+        <strong>New agent</strong>
+        <ol className="hsteps hide-narrow" style={{ marginLeft: 'auto' }}>
+          {RAIL.map((label, k) => (
+            <li key={label} className={k < i ? 'done' : k === i ? 'on' : ''} aria-current={k === i ? 'step' : undefined}>
+              <span className="n">{k < i ? '✓' : k + 1}</span>{label}
+            </li>
+          ))}
+        </ol>
+        <span className="testnet" style={{ marginLeft: 'auto' }}>Testnet</span>
+      </header>
+
+      <main style={{ maxWidth: 1120, margin: '0 auto', padding: 'clamp(24px, 4vw, 56px) clamp(16px, 4vw, 40px)', display: 'flex', flexWrap: 'wrap', gap: 32, alignItems: 'flex-start' }}>
+        <section className="card pad-lg col" style={{ flex: '999 1 520px', minWidth: 0, gap: 24 }}>
+          <span className="t-label">Step {i + 1} of 6</span>
+
+          {step === 'child' ? (
+            <div className="col" style={{ gap: 20 }}>
+              <h1 className="t-h2">Who is this agent for?</h1>
+              <div className="field">
+                <label htmlFor="w-name">Child’s first name</label>
+                <input id="w-name" className="input" value={form.child} maxLength={20} autoComplete="off" onChange={(e) => set('child')(e.target.value)} />
+                <span className="hint">First name only. No surname, photo or birthdate is ever stored.</span>
+              </div>
+              <div className="field">
+                <span className="lbl">Pick a bean</span>
+                <div className="avatar-pick" role="group" aria-label="Pick a bean">
+                  {AVATARS.map((a) => (
+                    <button key={a} type="button" aria-pressed={form.avatar === a} aria-label={`${a} bean`} onClick={() => set('avatar')(a)}>
+                      <BeanFace className={`lg av-${a}`} />
+                    </button>
+                  ))}
                 </div>
-              </>
-            ) : null}
-            {v.is.age ? (
-              <>
-                <div className="col" style={{ gap: "20px" }}>
-                  <h1 className="t-h2">
-                    Which age band?
-                  </h1>
-                  <p className="t-2">
-                    Shops see only the band, never an age or birthdate. It decides which items Bean may buy and how lessons are pitched.
-                  </p>
-                  <div className="col" style={{ gap: "10px" }} role="radiogroup" aria-label="Age band">
-                    <label className="card flat row" style={{ gap: "14px", cursor: "pointer" }}>
-                      <span className="checkbox">
-                        <span className="box" style={{ borderRadius: "50%" }}></span>
+              </div>
+              <div className="field">
+                <label htmlFor="w-agent">Agent’s name</label>
+                <input id="w-agent" className="input" value={form.agent} maxLength={20} autoComplete="off" onChange={(e) => set('agent')(e.target.value)} />
+                <span className="hint">What {form.child.trim() || 'your child'} will call their money agent.</span>
+              </div>
+            </div>
+          ) : null}
+
+          {step === 'age' ? (
+            <div className="col" style={{ gap: 20 }}>
+              <h1 className="t-h2">Which age band?</h1>
+              <p className="t-2">Shops see only the band, never an age or birthdate. It decides which age-marked items {agentName} may buy.</p>
+              <div className="col" style={{ gap: 10 }} role="radiogroup" aria-label="Age band">
+                {BANDS.map(([value, note]) => {
+                  const on = form.ageBand === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      className="card flat row"
+                      style={{ gap: 14, cursor: 'pointer', font: 'inherit', color: 'inherit', textAlign: 'left', ...(on ? { borderColor: 'var(--brand)', boxShadow: '0 0 0 1px var(--brand)' } : null) }}
+                      onClick={() => set('ageBand')(value)}
+                    >
+                      <span className={`checkbox ${on ? 'on' : ''}`}>
+                        <span className="box" style={{ borderRadius: '50%' }}>{on ? <span className="ic i-check sm" aria-hidden="true"></span> : null}</span>
                       </span>
-                      <div className="grow">
-                        <strong>
-                          6–7
-                        </strong>
-                        <div className="t-sm t-3">
-                          Picture-first lessons, family shop only by default
-                        </div>
-                      </div>
-                    </label>
-                    <label className="card flat row" style={{ gap: "14px", cursor: "pointer", borderColor: "var(--brand)", boxShadow: "0 0 0 1px var(--brand)" }}>
-                      <span className="checkbox on">
-                        <span className="box" style={{ borderRadius: "50%" }}>
-                          <span className="ic i-check sm" aria-hidden="true"></span>
-                        </span>
-                      </span>
-                      <div className="grow">
-                        <strong>
-                          8–12
-                        </strong>
-                        <div className="t-sm t-3">
-                          Short reading, partner shops allowed for 6+ and 8+ items
-                        </div>
-                      </div>
-                    </label>
-                    <label className="card flat row" style={{ gap: "14px", cursor: "pointer" }}>
-                      <span className="checkbox">
-                        <span className="box" style={{ borderRadius: "50%" }}></span>
-                      </span>
-                      <div className="grow">
-                        <strong>
-                          13–15
-                        </strong>
-                        <div className="t-sm t-3">
-                          Adds 13+ items, budgeting and comparison lessons
-                        </div>
-                      </div>
-                    </label>
-                  </div>
+                      <span className="grow"><strong>{band(value)}</strong><span className="t-sm t-3" style={{ display: 'block' }}>{note}</span></span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {step === 'limit' ? (
+            <div className="col" style={{ gap: 20 }}>
+              <h1 className="t-h2">Money rules</h1>
+              <div className="field">
+                <label htmlFor="w-limit">Limit per purchase</label>
+                <div className="input-group"><input id="w-limit" inputMode="decimal" value={form.limit} onChange={(e) => set('limit')(e.target.value)} /><span className="unit">CCD</span></div>
+                <span className="hint">Anything above this is refused at the shop. You can change it later with a signature.</span>
+              </div>
+              <div className="field">
+                <label htmlFor="w-topup">First top-up (optional)</label>
+                <div className="input-group"><input id="w-topup" inputMode="decimal" placeholder="0.00" value={form.topUp} onChange={(e) => set('topUp')(e.target.value)} /><span className="unit">CCD</span></div>
+                <span className="hint">
+                  Sent once from the family treasury{family.data?.treasury ? ` (${ccd(family.data.treasury.balanceMicroCcd)} CCD)` : ''} when {agentName} is ready. Leave empty to start at zero.
+                </span>
+              </div>
+              <div className="field">
+                <span className="lbl">Weekly allowance</span>
+                <span className="pill pill-pending" style={{ alignSelf: 'flex-start' }}><span className="ic i-clock" aria-hidden="true"></span>Coming later</span>
+                <span className="hint">Automatic weekly payments are not built yet, so nothing is saved for this. Top up by hand from the agent’s page.</span>
+              </div>
+            </div>
+          ) : null}
+
+          {step === 'review' ? (
+            <div className="col" style={{ gap: 18 }}>
+              <h1 className="t-h2">Check and sign</h1>
+              <p className="t-2">These rules go on a public chain. Only the band, the limit and the status are public, not {child}’s name.</p>
+              <div className="card flat" style={{ padding: '4px 18px' }}>
+                <div className="rule">
+                  <div><div className="name">Child</div><div className="desc">Private · stays in JellyBean</div></div>
+                  <span className="val row" style={{ gap: 8 }}><BeanFace className={`sm av-${avatar}`} />{child} · {agentName}</span>
+                  <button className="btn btn-ghost btn-sm" onClick={() => go('child')}>Edit</button>
                 </div>
-              </>
-            ) : null}
-            {v.is.limit ? (
-              <>
-                <div className="col" style={{ gap: "20px" }}>
-                  <h1 className="t-h2">
-                    Money rules
-                  </h1>
-                  <div className="field">
-                    <label htmlFor="w-limit">
-                      Limit per purchase
-                    </label>
-                    <div className="input-group">
-                      <input id="w-limit" defaultValue="2.00" />
-                      <span className="unit">
-                        CCD
-                      </span>
-                    </div>
-                    <span className="hint">
-                      Anything above this is refused at the shop. Maya can ask you to approve once (coming later).
-                    </span>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="w-allow">
-                      Weekly allowance
-                    </label>
-                    <div className="input-group">
-                      <input id="w-allow" defaultValue="5.00" />
-                      <span className="unit">
-                        CCD
-                      </span>
-                    </div>
-                    <span className="hint">
-                      Paid every Monday at 08:00 from the family treasury.
-                    </span>
-                  </div>
-                  <div className="field">
-                    <span className="lbl">
-                      Start as
-                    </span>
-                    <div className="seg" role="group" aria-label="Start state">
-                      <button type="button" aria-pressed="true">
-                        Active
-                      </button>
-                      <button type="button" aria-pressed="false">
-                        Paused
-                      </button>
-                    </div>
-                  </div>
+                <div className="rule">
+                  <div><div className="name">Age band</div><div className="desc">Public</div></div>
+                  <span className="val">{band(ageBand)}</span>
+                  <button className="btn btn-ghost btn-sm" onClick={() => go('age')}>Edit</button>
                 </div>
-              </>
-            ) : null}
-            {v.is.review ? (
-              <>
-                <div className="col" style={{ gap: "18px" }}>
-                  <h1 className="t-h2">
-                    Check and sign
-                  </h1>
-                  <p className="t-2">
-                    These rules go on a public chain. Only the band and limits are public — not Maya’s name.
-                  </p>
-                  <div className="card flat" style={{ padding: "4px 18px" }}>
-                    <div className="rule">
-                      <div>
-                        <div className="name">
-                          Child
-                        </div>
-                        <div className="desc">
-                          Private — stays in JellyBean
-                        </div>
-                      </div>
-                      <span className="val row" style={{ gap: "8px" }}>
-                        <span className="avatar sm av-tangerine">
-                          <svg viewBox="0 0 64 64" aria-hidden="true">
-                            <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                          </svg>
-                        </span>
-                        Maya
-                      </span>
-                      <button className="btn btn-ghost btn-sm" onClick={v.go.child}>
-                        Edit
-                      </button>
-                    </div>
-                    <div className="rule">
-                      <div>
-                        <div className="name">
-                          Age band
-                        </div>
-                        <div className="desc">
-                          Public
-                        </div>
-                      </div>
-                      <span className="val">
-                        8–12
-                      </span>
-                      <button className="btn btn-ghost btn-sm" onClick={v.go.age}>
-                        Edit
-                      </button>
-                    </div>
-                    <div className="rule">
-                      <div>
-                        <div className="name">
-                          Limit per purchase
-                        </div>
-                        <div className="desc">
-                          Public
-                        </div>
-                      </div>
-                      <span className="val">
-                        2.00 CCD
-                      </span>
-                      <button className="btn btn-ghost btn-sm" onClick={v.go.limit}>
-                        Edit
-                      </button>
-                    </div>
-                    <div className="rule">
-                      <div>
-                        <div className="name">
-                          Weekly allowance
-                        </div>
-                        <div className="desc">
-                          Private
-                        </div>
-                      </div>
-                      <span className="val">
-                        5.00 CCD
-                      </span>
-                      <button className="btn btn-ghost btn-sm" onClick={v.go.limit}>
-                        Edit
-                      </button>
-                    </div>
-                    <div className="rule">
-                      <div>
-                        <div className="name">
-                          Status
-                        </div>
-                        <div className="desc">
-                          Public
-                        </div>
-                      </div>
-                      <span className="pill pill-active">
-                        <span className="ic i-check" aria-hidden="true"></span>
-                        Active
-                      </span>
-                      <span></span>
-                    </div>
-                  </div>
-                  <dl className="sig-preview" style={{ margin: "0" }}>
-                    <dt>
-                      You’ll sign
-                    </dt>
-                    <dd>
-                      Create agent + set rules
-                    </dd>
-                    <dt>
-                      From
-                    </dt>
-                    <dd className="t-mono">
-                      4Gm2…x8Rt
-                    </dd>
-                    <dt>
-                      Network fee
-                    </dt>
-                    <dd>
-                      ≈ 0.006 CCD
-                    </dd>
-                  </dl>
+                <div className="rule">
+                  <div><div className="name">Limit per purchase</div><div className="desc">Public</div></div>
+                  <span className="val">{limitText}</span>
+                  <button className="btn btn-ghost btn-sm" onClick={() => go('limit')}>Edit</button>
                 </div>
-              </>
-            ) : null}
-            {v.is.progress ? (
-              <>
-                <div className="col" style={{ gap: "20px" }}>
-                  <h1 className="t-h2">
-                    Setting up Bean
-                  </h1>
-                  <p className="t-2">
-                    You can leave this page — we’ll notify you when it’s done.
-                  </p>
-                  <ol className="steps">
-                    <li className="done">
-                      <span className="dot">
-                        <span className="ic i-check sm" aria-hidden="true"></span>
-                      </span>
-                      <div>
-                        <div className="t">
-                          Signed in your wallet
-                        </div>
-                        <div className="s">
-                          16:21:40
-                        </div>
-                      </div>
-                    </li>
-                    <li className="done">
-                      <span className="dot">
-                        <span className="ic i-check sm" aria-hidden="true"></span>
-                      </span>
-                      <div>
-                        <div className="t">
-                          Agent wallet created
-                        </div>
-                        <div className="s">
-                          <a className="xlink" href="#">
-                            {"3Fy7…uP2k "}
-                            <span className="ic i-external" aria-hidden="true"></span>
-                          </a>
-                        </div>
-                      </div>
-                    </li>
-                    <li className="current">
-                      <span className="dot">
-                        3
-                      </span>
-                      <div>
-                        <div className="t">
-                          Writing rules on Concordium
-                        </div>
-                        <div className="s">
-                          Pending · usually under 10 seconds
-                        </div>
-                      </div>
-                    </li>
-                    <li>
-                      <span className="dot">
-                        4
-                      </span>
-                      <div>
-                        <div className="t">
-                          Issuing badge
-                        </div>
-                      </div>
-                    </li>
-                    <li>
-                      <span className="dot">
-                        5
-                      </span>
-                      <div>
-                        <div className="t">
-                          Linking Ethereum address
-                        </div>
-                        <div className="s">
-                          Same identity, same rules
-                        </div>
-                      </div>
-                    </li>
-                  </ol>
-                  <div className="banner neg">
-                    <span className="ic i-alert" aria-hidden="true"></span>
-                    <div className="grow">
-                      <strong>
-                        If a step fails:
-                      </strong>
-                      {" we stop, nothing is half-created, and you can retry from that step."}
-                    </div>
-                  </div>
+                <div className="rule">
+                  <div><div className="name">First top-up</div><div className="desc">From the family treasury</div></div>
+                  <span className="val">{topUpMicro && topUpMicro !== '0' ? `${ccd(topUpMicro)} CCD` : 'None'}</span>
+                  <button className="btn btn-ghost btn-sm" onClick={() => go('limit')}>Edit</button>
                 </div>
-              </>
-            ) : null}
-            {v.is.done ? (
-              <>
-                <div className="col" style={{ gap: "18px", alignItems: "center", textAlign: "center" }}>
-                  <span className="pill pill-active">
-                    <span className="ic i-check" aria-hidden="true"></span>
-                    Bean is live
-                  </span>
-                  <h1 className="t-h2">
-                    Meet Bean, Maya’s money agent
-                  </h1>
-                  <div className="badge-big" style={{ width: "100%", maxWidth: "360px" }}>
-                    <div className="row" style={{ gap: "10px" }}>
-                      <span className="avatar av-grape">
-                        <svg viewBox="0 0 64 64" aria-hidden="true">
-                          <path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path>
-                          <circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                          <circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle>
-                          <path d="M28 41q5 4 10 0" stroke="#1C1A2B" strokeWidth="2.6" fill="none" strokeLinecap="round"></path>
-                        </svg>
-                      </span>
-                      <div className="col" style={{ gap: "2px", textAlign: "left" }}>
-                        <strong>
-                          Agent #1628
-                        </strong>
-                        <span className="t-xs t-3">
-                          8–12 · 2.00 CCD limit · verified adult
-                        </span>
-                      </div>
-                    </div>
-                    <img src="/qr-sample.svg" alt="QR code for badge JyP9Vd7z2nNJMgAatVwM3" style={{ width: "160px", height: "160px", borderRadius: "10px" }} />
-                    <span className="hash">
-                      {"JyP9Vd7z2nNJMgAatVwM3 "}
-                      <span className="ic i-copy" aria-hidden="true"></span>
-                    </span>
-                    <div className="row" style={{ gap: "6px" }}>
-                      <span className="chain chain-ccd">
-                        <span className="glyph" aria-hidden="true"></span>
-                        Concordium
-                      </span>
-                      <span className="chain chain-eth">
-                        <span className="glyph" aria-hidden="true"></span>
-                        Ethereum
-                      </span>
-                    </div>
-                  </div>
-                  <p className="t-sm t-2">
-                    Next: open JellyBean on Maya’s tablet and sign her in with this code.
-                  </p>
+                <div className="rule">
+                  <div><div className="name">Status</div><div className="desc">Public · you can pause any time</div></div>
+                  <span className="pill pill-active"><span className="ic i-check" aria-hidden="true"></span>Active</span>
+                  <span></span>
                 </div>
-              </>
-            ) : null}
-            <div className="row between" style={{ borderTop: "1px solid var(--border)", paddingTop: "20px" }}>
-              {v.showBack ? (
-                <>
-                  <button className="btn btn-ghost" onClick={v.back}>
-                    Back
-                  </button>
-                </>
+              </div>
+              <dl className="sig-preview" style={{ margin: 0 }}>
+                <dt>You’ll sign</dt><dd>Register agent with rules, then link its wallet</dd>
+                <dt>From</dt><dd className="t-mono">{family.data ? shortHash(family.data.parent.address) : '…'}</dd>
+                <dt>Network fee</dt><dd>Two small fees in test CCD</dd>
+              </dl>
+              {devSigner === true ? (
+                <Banner kind="info" icon="i-info"><strong>Development signer.</strong> The server signs with the test parent’s key. In the live product you approve this in your own wallet.</Banner>
               ) : null}
-              <span></span>
-              <button className="btn btn-primary" onClick={v.next}>
-                {v.is.review ? (
+              {devSigner === false ? (
+                <Banner kind="warn" icon="i-wallet"><strong>Wallet signing is not connected.</strong> Creating an agent needs your signature, so this cannot be sent from here yet.</Banner>
+              ) : null}
+              {family.error && !family.data ? (
+                <Banner kind="warn"><strong>The JellyBean API could not be reached.</strong> {family.error.message}. Signing will not work until it is running.</Banner>
+              ) : null}
+            </div>
+          ) : null}
+
+          {step === 'progress' ? (
+            <div className="col" style={{ gap: 20 }}>
+              <h1 className="t-h2">{failed || lost ? `Setting up ${agentName || 'the agent'} stopped` : `Setting up ${agentName || 'the agent'}`}</h1>
+              {failed || lost ? null : <p className="t-2" role="status">This takes about a minute on testnet. It carries on if you leave; come back to this page to see it.</p>}
+              {job ? (
+                <ol className="steps">
+                  {job.steps.map((s, k) => (
+                    <li key={s.key} className={s.status === 'done' ? 'done' : s.status === 'running' ? 'current' : s.status === 'failed' ? 'failed' : ''}>
+                      <span className="dot">
+                        {s.status === 'done' ? <span className="ic i-check sm" aria-hidden="true"></span> : s.status === 'failed' ? <span className="ic i-x sm" aria-hidden="true"></span> : k + 1}
+                      </span>
+                      <div>
+                        <div className="t">{s.label}</div>
+                        <div className="s">
+                          {s.status === 'running' ? 'In progress · waiting for Concordium to confirm' : null}
+                          {s.status === 'failed' ? 'Stopped here' : null}
+                          {s.status !== 'running' && s.status !== 'failed' && s.explorerUrl ? (
+                            <ExplorerLink href={s.explorerUrl}>{s.key === 'account' ? `Account ${shortHash(job.wallet)}` : shortHash(s.transaction)}</ExplorerLink>
+                          ) : null}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              ) : lost ? null : (
+                <div className="sk" style={{ height: 150 }} aria-hidden="true"></div>
+              )}
+              {failed ? (
+                <Banner kind="neg">
+                  <strong>A step did not go through.</strong> {explain(job.error ?? 'Unknown error')}
+                  <div className="t-xs" style={{ marginTop: 6 }}>Finished steps are kept. Trying again continues from the step that stopped, so nothing is created twice.</div>
+                </Banner>
+              ) : null}
+              {lost ? <Banner kind="neg"><strong>This setup could not be found.</strong> It may have been started on a different server. Check your family page before starting again, in case the agent was created.</Banner> : null}
+              {pollError && !lost ? <Banner kind="warn"><strong>Progress could not be read just now.</strong> {pollError.message}. Still trying.</Banner> : null}
+              {!failed && !lost ? (
+                <Banner kind="info" icon="i-info"><strong>If a step fails</strong> we stop there and you can try again from that step. Finished steps are not repeated.</Banner>
+              ) : null}
+            </div>
+          ) : null}
+
+          {step === 'done' && job ? (
+            <div className="col" style={{ gap: 18, alignItems: 'center', textAlign: 'center' }}>
+              <span className="pill pill-active"><span className="ic i-check" aria-hidden="true"></span>{agentName} is live</span>
+              <h1 className="t-h2">Meet {agentName}, {child}’s money agent</h1>
+              <div className="badge-big" style={{ width: '100%', maxWidth: 360 }}>
+                <div className="row" style={{ gap: 10 }}>
+                  <BeanFace className={`av-${avatar}`} />
+                  <div className="col" style={{ gap: 2, textAlign: 'left' }}>
+                    <strong>Agent #{job.tokenId}</strong>
+                    <span className="t-xs t-3">{band(ageBand)} · {limitText} limit</span>
+                  </div>
+                </div>
+                {job.badge ? (
                   <>
-                    <span className="ic i-wallet" aria-hidden="true"></span>
+                    <BadgeQr badge={job.badge} size={160} label={`QR code for ${agentName}’s badge`} />
+                    <span className="hash">{job.badge} <CopyButton value={job.badge} label="Copy badge id" /></span>
                   </>
-                ) : null}
-                {v.nextLabel}
+                ) : (
+                  <span className="t-sm t-3">The badge id is still being indexed. It will show on {agentName}’s page.</span>
+                )}
+                <div className="row" style={{ gap: 6 }}><span className="chain chain-ccd"><span className="glyph" aria-hidden="true"></span>Concordium</span></div>
+              </div>
+              <ul className="col t-sm" style={{ gap: 6, listStyle: 'none', margin: 0, padding: 0 }}>
+                {job.steps.filter((s) => s.explorerUrl).map((s) => (
+                  <li key={s.key} className="row" style={{ gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+                    <span className="t-2">{s.label}</span>
+                    <ExplorerLink href={s.explorerUrl}>{s.key === 'account' ? shortHash(job.wallet) : shortHash(s.transaction)}</ExplorerLink>
+                  </li>
+                ))}
+              </ul>
+              <p className="t-sm t-2">
+                {toppedUp ? `${agentName} starts with its first top-up.` : `${agentName} starts with an empty balance. Top it up from its page.`}
+                {job.badge ? <> Anyone can <Link href={`/check?badge=${job.badge}`} style={{ fontWeight: 600 }}>check this badge</Link>.</> : null}
+              </p>
+            </div>
+          ) : null}
+
+          {problem ? <Banner kind="neg">{problem}</Banner> : null}
+
+          <div className="row between" style={{ borderTop: '1px solid var(--border)', paddingTop: 20 }}>
+            {i > 0 && i < 4 ? <button className="btn btn-ghost" onClick={() => go(ORDER[i - 1])} disabled={sending}>Back</button> : null}
+            {step === 'progress' && lost ? <button className="btn btn-ghost" onClick={startOver}>Back to review</button> : null}
+            {step === 'progress' && (failed || lost) ? <Link className="btn btn-ghost" href="/parent">Back to family</Link> : <span></span>}
+            {i < 3 ? <button className="btn btn-primary" onClick={next}>{step === 'limit' ? 'Review' : 'Continue'}</button> : null}
+            {step === 'review' ? (
+              <button className="btn btn-primary" onClick={sign} disabled={sending || devSigner === false}>
+                <span className="ic i-wallet" aria-hidden="true"></span>{sending ? 'Sending…' : 'Sign and create'}
               </button>
+            ) : null}
+            {step === 'progress' && failed ? (
+              <button className="btn btn-primary" onClick={retry} disabled={sending}>{sending ? 'Starting…' : 'Try again'}</button>
+            ) : null}
+            {step === 'progress' && !failed && !lost ? <button className="btn btn-primary" disabled>Waiting…</button> : null}
+            {step === 'done' && job ? <Link className="btn btn-primary" href={`/parent/agents/${job.tokenId}`}>Go to {agentName}</Link> : null}
+          </div>
+        </section>
+
+        <aside className="card col hide-narrow" style={{ flex: '1 1 300px', gap: 14, background: 'var(--surface-2)', borderColor: 'transparent', boxShadow: 'none' }}>
+          <span className="t-label">What shops will see</span>
+          <div className="card col" style={{ gap: 10 }}>
+            <div className="row between">
+              <span className="badge-chip"><span className="ic i-shield sm" aria-hidden="true"></span>{job?.tokenId ? `Agent #${job.tokenId}` : 'New agent'}</span>
+              <span className="pill pill-active"><span className="ic i-check" aria-hidden="true"></span>Active</span>
             </div>
-          </section>
-          <aside className="card col hide-narrow" style={{ flex: "1 1 300px", gap: "14px", background: "var(--surface-2)", borderColor: "transparent", boxShadow: "none" }}>
-            <span className="t-label">
-              What shops will see
-            </span>
-            <div className="card col" style={{ gap: "10px" }}>
-              <div className="row between">
-                <span className="badge-chip">
-                  <span className="ic i-shield sm" aria-hidden="true"></span>
-                  Agent #1628
-                </span>
-                <span className="pill pill-active">
-                  <span className="ic i-check" aria-hidden="true"></span>
-                  Active
-                </span>
-              </div>
-              <div className="row between t-sm">
-                <span className="t-2">
-                  Verified adult
-                </span>
-                <strong>
-                  Yes
-                </strong>
-              </div>
-              <div className="row between t-sm">
-                <span className="t-2">
-                  Age band
-                </span>
-                <strong>
-                  8–12
-                </strong>
-              </div>
-              <div className="row between t-sm">
-                <span className="t-2">
-                  Limit
-                </span>
-                <strong>
-                  2.00 CCD
-                </strong>
-              </div>
-            </div>
-            <p className="t-xs t-3">
-              Not shown anywhere public: Maya’s name, bean, balance, allowance or activity.
-            </p>
-          </aside>
-        </main>
-      </div>
-    </>
+            <div className="row between t-sm"><span className="t-2">Verified adult</span><strong>Not yet</strong></div>
+            <div className="row between t-sm"><span className="t-2">Age band</span><strong>{band(ageBand)}</strong></div>
+            <div className="row between t-sm"><span className="t-2">Limit</span><strong>{limitText}</strong></div>
+          </div>
+          <p className="t-xs t-3">Not shown anywhere public: {child || 'your child'}’s name, bean, balance or activity.</p>
+          <p className="t-xs t-3">“Verified adult” turns to Yes once your 18+ proof is recorded for this agent. Shops that require it refuse until then.</p>
+        </aside>
+      </main>
+    </div>
   );
 }
