@@ -1,0 +1,19 @@
+{
+  "name": "@jellybean/api",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@jellybean/concordium": "workspace:*",
+    "@jellybean/guard": "workspace:*",
+    "@x402/core": "~2.33.0",
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "tsx": "^4.19.0"
+  }
+}
