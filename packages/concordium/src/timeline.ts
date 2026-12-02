@@ -1,7 +1,7 @@
 // The parent's view of what an agent did, rebuilt from chain data alone.
 // Payments, allowances and rewards are memo transfers on the agent's account.
 // Refusals are data-only records written by the sponsor account.
-import { WALLET_PROXY, explorerTx } from './chain.ts';
+import { WALLET_PROXY, explorerTx, getJson } from './chain.ts';
 import { decodeMemo, type JellyMemo, type MemoType } from './memo.ts';
 
 export interface TimelineEvent {
@@ -36,7 +36,7 @@ async function accountTransactions(address: string, maxPages = 10): Promise<Prox
   let from: number | undefined;
   for (let page = 0; page < maxPages; page++) {
     const url = `${WALLET_PROXY}/v1/accTransactions/${address}?limit=100&order=descending${from ? `&from=${from}` : ''}`;
-    const res = (await (await fetch(url)).json()) as { transactions: ProxyTx[] };
+    const res = await getJson<{ transactions: ProxyTx[] }>(url);
     all.push(...res.transactions);
     if (res.transactions.length < 100) break;
     from = res.transactions[res.transactions.length - 1].id;

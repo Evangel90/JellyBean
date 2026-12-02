@@ -21,23 +21,51 @@ let seq = 0;
 
 /** Calls one tool on the registry service and returns its structured result. */
 export async function registry<T = any>(tool: string, args: Record<string, unknown> = {}): Promise<T> {
-  const res = await fetch(MCP_URL, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: ++seq,
-      method: 'tools/call',
-      params: { name: tool, arguments: { network: REGISTRY_NETWORK, ...args } },
-    }),
-  });
+  // The hosted service drops the odd connection under parallel calls; these are safe to repeat
+  // because nothing here changes chain state (build_* tools only prepare a call).
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
+    try {
+      return await callRegistry<T>(tool, args);
+    } catch (err) {
+      lastError = err;
+      if (!(err instanceof RegistryUnreachable)) throw err;
+    }
+  }
+  throw lastError;
+}
+
+class RegistryUnreachable extends Error {}
+
+async function callRegistry<T>(tool: string, args: Record<string, unknown>): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(MCP_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: ++seq,
+        method: 'tools/call',
+        params: { name: tool, arguments: { network: REGISTRY_NETWORK, ...args } },
+      }),
+    });
+  } catch (err) {
+    throw new RegistryUnreachable(`${tool}: the agent registry service could not be reached (${(err as Error).message})`);
+  }
+  if (res.status >= 500) throw new RegistryUnreachable(`${tool}: the agent registry service answered HTTP ${res.status}`);
   const text = await res.text();
   const line = text.startsWith('{') ? text : text.split('\n').find((l) => l.startsWith('data:'))?.slice(5);
   if (!line) throw new Error(`${tool}: empty response (HTTP ${res.status})`);
   const msg = JSON.parse(line);
   if (msg.error) throw new Error(`${tool}: ${msg.error.message}`);
   const raw = msg.result.content?.[0]?.text ?? '';
-  if (msg.result.isError) throw new Error(`${tool}: ${raw}`);
+  // A tool-level failure to reach the chain node is also worth another try.
+  if (msg.result.isError) {
+    if (/no connection established|failed to connect|transport error|timed out/i.test(raw)) throw new RegistryUnreachable(`${tool}: ${raw}`);
+    throw new Error(`${tool}: ${raw}`);
+  }
   return (msg.result.structuredContent ?? JSON.parse(raw)) as T;
 }
 
