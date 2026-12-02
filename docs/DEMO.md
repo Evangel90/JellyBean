@@ -36,7 +36,7 @@ Every step below is something the build does today on testnet, except where mark
 
 ## What not to claim
 
-- Do not say the parent's 18+ proof is live unless the wallet flow has been connected and run. If only the simulated record exists, say "simulated for testing".
+- The 18+ proof on chain is real and was checked by Concordium's verifier service, but a script holding the test parent's keys made it. Say that. Do not say a wallet did it unless the wallet flow has been connected and run.
 - Do not say the chat is AI unless `ANTHROPIC_API_KEY` is set and the screen no longer shows "simple mode".
-- Do not say payments work on a second chain. Say what `docs/SECOND-CHAIN.md` says is proven.
+- Do not say payments work on a second chain. What is proven: an Ethereum key is bound to each agent's Concordium identity, and a shop can resolve an Ethereum payer to the agent's rules (`docs/SECOND-CHAIN.md`).
 - Keys are custodial in this build. Say so if asked.
