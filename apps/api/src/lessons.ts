@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Router } from 'express';
-import { SECRETS_DIR, account, balanceOf as chainBalance, explorerTx, registry, transferWithMemo } from '@jellybean/concordium';
+import { SECRETS_DIR, account, agentTimeline, balanceOf as chainBalance, explorerTx, registry, transferWithMemo } from '@jellybean/concordium';
 import { cached, clearCache, viewOf } from './family.ts';
 import { LESSONS, lessonById, markAnswers, publicLesson, type Lesson } from './lessons-content.ts';
 import { devSigner, fail, inOrder } from './shared.ts';
@@ -262,6 +262,7 @@ export function lessonRoutes() {
   /** Pays the reward for a full score, if the rules allow it. Never throws. */
   async function reward(tokenId: string, lesson: Lesson): Promise<Answer> {
     let claimed = false;
+    let sending = false;
     try {
       // Read fresh, not from the cache: a parent who has just revoked the agent must not see it paid.
       const record = await registry<RegistryRecord | null>('agent_of', { token_id: tokenId });
@@ -296,6 +297,16 @@ export function lessonRoutes() {
       }
 
       claimed = true;
+      // An earlier attempt may have paid without us hearing back (a dropped connection, a restart mid-payment).
+      // The chain is the record, so look there before paying. If it cannot be read, pay nothing this time.
+      const events = await agentTimeline({ tokenId, agentAddress: wallet, auditAddress: account('sponsor').address });
+      const earlier = events.find((e) => e.type === 'earn' && e.itemId === lesson.id);
+      if (earlier) {
+        change((state) => settle(state, tokenId, lesson.id, earlier.transaction));
+        claimed = false;
+        return { status: 200, body: alreadyDone(tokenId, lesson) };
+      }
+      sending = true;
       const transaction = await inOrder(treasury.address, () => transferWithMemo(treasury, wallet, step.amount, { v: 1, t: 'earn', a: tokenId, i: lesson.id }));
       change((state) => settle(state, tokenId, lesson.id, transaction));
       claimed = false;
@@ -318,7 +329,9 @@ export function lessonRoutes() {
       };
     } catch (err) {
       console.error('lesson reward failed:', err);
-      if (claimed) change((state) => release(state, tokenId, lesson.id));
+      // Once the transfer has been handed to the chain its fate is unknown, so the claim stays until it
+      // expires; the next attempt then checks the chain first. Before that point nothing was sent.
+      if (claimed && !sending) change((state) => release(state, tokenId, lesson.id));
       return { status: 502, body: { error: String((err as Error).message ?? err) } };
     }
   }
