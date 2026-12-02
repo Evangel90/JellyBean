@@ -71,12 +71,26 @@ function GoalCard({ goal, busy, canSign, onAdd, onAsk }) {
   const left = remaining(goal);
   const mine = busy?.goalId === goal.id;
   const locked = Boolean(busy) || !canSign;
+  const addButton = useRef(null);
+  const wasAdding = useRef(false);
+  // Closing the form puts the keyboard back on the button that opened it.
+  useEffect(() => {
+    if (!adding && wasAdding.current) addButton.current?.focus();
+    wasAdding.current = adding;
+  }, [adding]);
+  const closeForm = () => {
+    if (mine) return;
+    setAdding(false);
+    setDraft('');
+    setProblem(null);
+  };
 
   const submit = async (event) => {
     event.preventDefault();
     const micro = toMicro(draft);
     if (!micro) return setProblem('Enter an amount in CCD, for example 2.50.');
     if (BigInt(micro) > left) return setProblem(`Only ${ccd(left)} CCD is still needed.`);
+    if (locked) return undefined;
     setProblem(null);
     if (await onAdd(goal, micro)) {
       setAdding(false);
@@ -110,11 +124,11 @@ function GoalCard({ goal, busy, canSign, onAdd, onAsk }) {
       </div>
 
       {adding ? (
-        <form className="well col" style={{ gap: 10 }} onSubmit={submit}>
+        <form className="well col" style={{ gap: 10 }} onSubmit={submit} noValidate onKeyDown={(e) => e.key === 'Escape' && closeForm()}>
           <label className="t-sm" style={{ fontWeight: 650 }} htmlFor={`add-${goal.id}`}>Add from the family treasury</label>
           <div className="row wrap" style={{ gap: 8 }}>
             <div className="input-group" style={{ flex: '1 1 140px', maxWidth: 220 }}>
-              <input id={`add-${goal.id}`} inputMode="decimal" placeholder="0.00" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus disabled={mine} />
+              <input id={`add-${goal.id}`} inputMode="decimal" autoComplete="off" placeholder="0.00" value={draft} onChange={(e) => { setDraft(e.target.value); setProblem(null); }} autoFocus disabled={mine} aria-invalid={Boolean(problem)} />
               <span className="unit">CCD</span>
             </div>
             <button type="button" className="btn btn-ghost btn-sm" disabled={mine} onClick={() => setDraft(ccd(left).replace(/,/g, ''))}>The rest ({ccd(left)})</button>
@@ -123,13 +137,13 @@ function GoalCard({ goal, busy, canSign, onAdd, onAsk }) {
           <span className="t-xs t-3">The treasury also pays the network fee for the transfer.</span>
           <div className="row wrap" style={{ gap: 8 }}>
             <button type="submit" className="btn btn-primary btn-sm" disabled={locked}>{mine ? 'Sending… about half a minute' : 'Send to the goal'}</button>
-            <button type="button" className="btn btn-ghost btn-sm" disabled={mine} onClick={() => { setAdding(false); setProblem(null); }}>Close</button>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={mine} onClick={closeForm}>Cancel</button>
           </div>
         </form>
       ) : (
         <div className="row wrap" style={{ gap: 8 }}>
           {goal.status === 'open' ? (
-            <button type="button" className="btn btn-secondary btn-sm" disabled={locked} onClick={() => setAdding(true)}>
+            <button type="button" ref={addButton} className="btn btn-secondary btn-sm" disabled={locked} onClick={() => setAdding(true)}>
               <span className="ic i-plus sm" aria-hidden="true"></span>Add money
             </button>
           ) : null}
@@ -216,7 +230,9 @@ function CreateGoal({ pictures, canSign, busy, onCreate, nameRef }) {
     const clean = name.trim();
     if (!clean) return setProblem('Give the goal a name.');
     const micro = toMicro(target);
-    if (!micro) return setProblem('Enter a target in CCD, for example 40.');
+    if (!micro) return setProblem('Enter a target above zero in CCD, for example 40.');
+    if (BigInt(micro) > 100_000_000_000n) return setProblem('The target can be at most 100,000 CCD.');
+    if (busy) return undefined;
     setProblem(null);
     if (await onCreate({ name: clean, picture, targetMicroCcd: micro })) {
       setName('');
@@ -276,6 +292,21 @@ export default function Goals() {
   const [ask, setAsk] = useState(null); // { kind: 'payout' | 'cancel', goal }
   const [notice, setNotice] = useState(null); // { kind, text, url? }
   const nameRef = useRef(null);
+  const noticeRef = useRef(null);
+  const opener = useRef(null); // the button that opened the confirmation, to hand the keyboard back
+  // The result banner is at the top; on a phone the form that caused it can be far below.
+  useEffect(() => {
+    if (notice) noticeRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [notice]);
+  const openAsk = (next) => {
+    opener.current = document.activeElement;
+    setAsk(next);
+  };
+  const closeAsk = () => {
+    setAsk(null);
+    const button = opener.current;
+    setTimeout(() => button?.isConnected && button.focus(), 50);
+  };
 
   // Children add from their own screens, so look again now and then.
   useEffect(() => {
@@ -330,6 +361,7 @@ export default function Goals() {
     }));
 
   const confirm = async () => {
+    if (busy) return;
     const { kind, goal } = ask;
     await run(
       { kind, goalId: goal.id, label: kind === 'payout' ? 'Paying out…' : 'Cancelling…' },
@@ -365,9 +397,11 @@ export default function Goals() {
         <Banner kind="info" icon="i-wallet"><strong>Connect your wallet to make changes.</strong> Creating, adding and paying out each need your signature.</Banner>
       ) : null}
       {notice ? (
-        <Banner kind={notice.kind} icon={notice.kind === 'pos' ? 'i-check' : 'i-alert'}>
-          {notice.text} {notice.url ? <ExplorerLink href={notice.url}>{notice.link}</ExplorerLink> : null}
-        </Banner>
+        <div ref={noticeRef} style={{ scrollMarginTop: 76 }}>
+          <Banner kind={notice.kind} icon={notice.kind === 'pos' ? 'i-check' : 'i-alert'}>
+            {notice.text} {notice.url ? <ExplorerLink href={notice.url}>{notice.link}</ExplorerLink> : null}
+          </Banner>
+        </div>
       ) : null}
 
       <div className="split">
@@ -375,7 +409,7 @@ export default function Goals() {
           {loading && !data ? <div className="card sk" style={{ height: 320 }} aria-hidden="true"></div> : null}
 
           {active.map((goal) => (
-            <GoalCard key={goal.id} goal={goal} busy={busy} canSign={canSign} onAdd={add} onAsk={setAsk} />
+            <GoalCard key={goal.id} goal={goal} busy={busy} canSign={canSign} onAdd={add} onAsk={openAsk} />
           ))}
 
           {data && !active.length ? (
@@ -402,6 +436,11 @@ export default function Goals() {
                       <div className="t-xs t-3">
                         {goal.status === 'paid' ? 'Paid out' : 'Cancelled'} {day(goal.closed?.at)} · {ccd(goal.closed?.returnedMicroCcd ?? '0')} CCD to the family treasury
                       </div>
+                      {goal.contributions?.length ? (
+                        <div className="t-xs t-3" style={{ overflowWrap: 'anywhere' }}>
+                          Added by {goal.contributions.map((c) => `${c.member === '0' ? 'you (treasury)' : c.name} ${ccd(c.amountMicroCcd)}`).join(', ')}
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                   {goal.closed?.explorerUrl ? (
@@ -426,7 +465,7 @@ export default function Goals() {
         </aside>
       </div>
 
-      {ask ? <Confirm ask={ask} busy={Boolean(busy)} feePaidBy={data?.feePaidBy} onYes={confirm} onNo={() => setAsk(null)} /> : null}
+      {ask ? <Confirm ask={ask} busy={Boolean(busy)} feePaidBy={data?.feePaidBy} onYes={confirm} onNo={closeAsk} /> : null}
     </ParentShell>
   );
 }

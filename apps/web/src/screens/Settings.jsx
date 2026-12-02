@@ -48,7 +48,8 @@ export default function Settings() {
   const theme = useTheme();
   // What the person chose on this device: 'light', 'dark' or '' (follow the device). Known only after mount.
   const [choice, setChoice] = useState(null);
-  useEffect(() => setChoice(storedTheme()), []);
+  // Read again whenever the theme changes, so the header's toggle and this control never disagree.
+  useEffect(() => setChoice(storedTheme()), [theme]);
   const choose = (value) => {
     setTheme(value || null);
     setChoice(value);

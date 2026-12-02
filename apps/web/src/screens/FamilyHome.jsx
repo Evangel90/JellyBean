@@ -76,7 +76,7 @@ export default function FamilyHome() {
   const week = recent.filter((e) => Date.now() - new Date(e.time).getTime() < WEEK);
 
   const summary = loading && !data ? 'Reading your family’s agents from Concordium…'
-    : error ? 'Your family could not be loaded'
+    : !data ? 'Nothing to show yet'
     : `${agents.length} ${agents.length === 1 ? 'agent' : 'agents'} · treasury ${ccd(data.treasury.balanceMicroCcd)} CCD`;
 
   return (
@@ -90,7 +90,11 @@ export default function FamilyHome() {
       </div>
 
       {error ? (
-        <Banner kind="neg"><strong>The API did not answer.</strong> {error.message}. <button className="btn btn-ghost btn-sm" onClick={reload}>Try again</button></Banner>
+        <Banner kind="neg">
+          <strong>{data ? 'This page could not be refreshed.' : 'Your family could not be loaded.'}</strong>{' '}
+          {/failed to fetch|load failed|networkerror/i.test(error.message) ? 'The JellyBean server could not be reached' : `The server said: ${error.message}`}.{data ? ' You are looking at the last copy that loaded.' : ''}{' '}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={reload} disabled={loading}>{loading ? 'Trying…' : 'Try again'}</button>
+        </Banner>
       ) : null}
 
       {refusedToday.length ? (
@@ -99,7 +103,7 @@ export default function FamilyHome() {
           <div className="grow">
             <strong>{refusedToday.length === 1 ? 'One purchase was refused today.' : `${refusedToday.length} purchases were refused today.`}</strong> Nothing was charged.
           </div>
-          <Link href="/parent/timeline" className="t-sm" style={{ fontWeight: 650, whiteSpace: 'nowrap' }}>Review</Link>
+          <Link href="/parent/timeline?type=refused" className="t-sm" style={{ fontWeight: 650, whiteSpace: 'nowrap' }}>Review</Link>
         </div>
       ) : null}
 
@@ -132,7 +136,7 @@ export default function FamilyHome() {
             {rows.length ? (
               <div className="tl">{rows.slice(0, 6).map((row) => <TimelineRow key={row.id} row={row} showWho />)}</div>
             ) : (
-              <p className="t-sm t-2" style={{ padding: '16px 4px 20px' }}>{loading ? 'Loading…' : data?.timelineUnavailable ? 'The activity history could not be reached just now. Balances and rules are current; reload in a moment.' : 'Nothing yet. Payments, rewards and refusals appear here once they are on chain.'}</p>
+              <p className="t-sm t-2" style={{ padding: '16px 4px 20px' }}>{loading && !data ? 'Loading…' : !data ? 'Activity could not be loaded.' : data.timelineUnavailable ? 'The activity history could not be reached just now. Balances and rules are current; reload in a moment.' : 'Nothing yet. Payments, rewards and refusals appear here once they are on chain.'}</p>
             )}
           </section>
         </div>
@@ -141,7 +145,7 @@ export default function FamilyHome() {
           <section className="card col" style={{ gap: 12 }}>
             <div className="row between"><h2 className="t-label">Family treasury</h2><span className="testnet">Testnet</span></div>
             <Amount value={data ? ccd(data.treasury.balanceMicroCcd) : '—'} className="xl" />
-            <span className="t-sm t-2">Top-ups and lesson rewards are paid from here.</span>
+            <span className="t-sm t-2">Allowances, top-ups and lesson rewards are paid from here.</span>
             <div className="row wrap">
               <Link className="btn btn-secondary btn-sm" href="/parent/treasury">Fund</Link>
               {data ? <a className="btn btn-ghost btn-sm" href={data.treasury.url} target="_blank" rel="noreferrer">View on chain</a> : null}
@@ -164,10 +168,16 @@ export default function FamilyHome() {
           </section>
           <section className="card col" style={{ gap: 10 }}>
             <h2 className="t-label">Last 7 days</h2>
-            <div className="row between t-sm"><span className="t-2">Earned from lessons</span><Amount value={`+${ccd(sum(week, 'earn'))}`} className="pos" /></div>
-            <div className="row between t-sm"><span className="t-2">Spent</span><Amount value={ccd(sum(week, 'buy'))} /></div>
-            <div className="row between t-sm"><span className="t-2">Saved to goals</span><Amount value={ccd(sum(week, 'goal'))} /></div>
-            <div className="row between t-sm"><span className="t-2">Refused</span><span className="t-num" style={{ fontWeight: 650 }}>{week.filter((e) => e.type === 'refused').length}</span></div>
+            {data ? (
+              <>
+                <div className="row between t-sm"><span className="t-2">Earned from lessons</span><Amount value={`+${ccd(sum(week, 'earn'))}`} className="pos" /></div>
+                <div className="row between t-sm"><span className="t-2">Spent</span><Amount value={ccd(sum(week, 'buy'))} /></div>
+                <div className="row between t-sm"><span className="t-2">Saved to goals</span><Amount value={ccd(sum(week, 'goal'))} /></div>
+                <div className="row between t-sm"><span className="t-2">Refused</span><span className="t-num" style={{ fontWeight: 650 }}>{week.filter((e) => e.type === 'refused').length}</span></div>
+              </>
+            ) : (
+              <span className="t-sm t-2">{loading ? 'Loading…' : 'Not available until your family loads.'}</span>
+            )}
           </section>
         </aside>
       </div>

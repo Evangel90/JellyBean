@@ -2,7 +2,7 @@
 // Treasury and weekly allowance for the parent. The balance and the payout history are read from
 // chain; the weekly amounts are private settings kept by the JellyBean API.
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BeanFace } from '@/components/BeanFace';
 import { Amount, Banner, CopyButton, ExplorerLink } from '@/components/Bits';
 import { ParentShell } from '@/components/ParentShell';
@@ -25,14 +25,20 @@ function rowStatus(row, data) {
 
 function PayoutResults({ run }) {
   const pending = run.status === 'pending';
+  const box = useRef(null);
+  // The button is far down the page on a phone; bring the answer into view.
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [pending]);
+  const allPaidAlready = !pending && run.results.length > 0 && run.results.every((r) => r.reason === 'already_paid');
   return (
-    <section className="card col" style={{ gap: 10 }} aria-live="polite">
+    <section ref={box} className="card col" style={{ gap: 10, scrollMarginTop: 76 }} aria-live="polite">
       <div className="row between wrap">
-        <h2 className="t-h4">{pending ? 'Paying allowances…' : run.paidCount ? `Paid ${ccd(run.totalPaidMicroCcd)} CCD` : 'Nothing was paid'}</h2>
+        <h2 className="t-h4">{pending ? 'Checking who is due…' : run.paidCount ? `Paid ${ccd(run.totalPaidMicroCcd)} CCD` : allPaidAlready ? 'Everyone has already been paid this week' : 'Nothing was paid'}</h2>
         {pending ? <span className="pill pill-pending"><span className="ic i-clock" aria-hidden="true"></span>Waiting for the chain</span> : null}
       </div>
       {run.results.length === 0 ? (
-        <p className="t-sm t-2">{pending ? 'Each allowance is its own transfer and takes 10 to 35 seconds on testnet.' : 'No child has a weekly allowance set.'}</p>
+        <p className="t-sm t-2">{pending ? 'Anyone not yet paid this week gets their own transfer, which takes 10 to 35 seconds on testnet.' : 'No child has a weekly allowance set.'}</p>
       ) : (
         <div className="col" style={{ gap: 8 }}>
           {run.results.map((r) => (
@@ -41,13 +47,14 @@ function PayoutResults({ run }) {
                 <strong>{r.profile.child} · {r.profile.agent}</strong>{' '}
                 {r.outcome === 'paid' ? <span style={{ color: 'var(--pos)', fontWeight: 650 }}>paid {ccd(r.amountMicroCcd)} CCD</span>
                   : r.outcome === 'failed' ? <span style={{ color: 'var(--neg)', fontWeight: 650 }}>not paid — {payoutReason(r)}</span>
-                  : <span className="t-2">skipped — {payoutReason(r)}</span>}
+                  : <span className="t-2">{r.reason === 'already_paid' ? payoutReason(r) : `skipped — ${payoutReason(r)}`}</span>}
               </span>
               {r.explorerUrl ? <ExplorerLink href={r.explorerUrl}>{shortHash(r.transaction)}</ExplorerLink> : null}
             </div>
           ))}
         </div>
       )}
+      {allPaidAlready ? <p className="t-xs t-3">No transfer was sent and the treasury balance is unchanged.</p> : null}
     </section>
   );
 }
@@ -60,6 +67,24 @@ export default function Treasury() {
   const [notice, setNotice] = useState(null); // { kind, text }
   const [run, setRun] = useState(null); // the payout run started from this page
   const [paying, setPaying] = useState(false);
+  const [problem, setProblem] = useState(null); // what is wrong with the amount being typed
+  const wasEditing = useRef(null);
+  // When an editor closes, put the keyboard back on the button that opened it.
+  useEffect(() => {
+    if (!editing && wasEditing.current) document.querySelector(`[data-edit="${wasEditing.current}"]`)?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
+  // Escape closes the open editor wherever the keyboard is.
+  useEffect(() => {
+    if (!editing || saving) return undefined;
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return;
+      setEditing(null);
+      setProblem(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editing, saving]);
 
   if (loading && !data) {
     return (
@@ -91,26 +116,35 @@ export default function Treasury() {
     setEditing(row.tokenId);
     setDraft(BigInt(row.weeklyMicroCcd) > 0n ? ccd(row.weeklyMicroCcd) : '5.00');
     setNotice(null);
+    setProblem(null);
+  };
+  const close = () => {
+    if (saving) return;
+    setEditing(null);
+    setProblem(null);
   };
 
   async function save(row, micro) {
-    if (micro == null) return setNotice({ kind: 'neg', text: 'Enter an amount in CCD, for example 5.00.' });
-    if (BigInt(micro) > MAX_WEEKLY_MICRO) return setNotice({ kind: 'neg', text: 'The most a weekly allowance can be is 100 CCD.' });
+    if (saving) return undefined;
+    if (micro == null) return setProblem('Enter the amount as a number in CCD, for example 5.00.');
+    if (BigInt(micro) > MAX_WEEKLY_MICRO) return setProblem('The most a weekly allowance can be is 100 CCD.');
     setSaving(true);
     setNotice(null);
+    setProblem(null);
     try {
       await putApi(`/agents/${row.tokenId}/allowance`, { weeklyMicroCcd: micro });
       setNotice({ kind: 'pos', text: micro === '0' ? `${row.profile.child}’s weekly allowance is off.` : `${row.profile.child}’s weekly allowance is now ${ccd(micro)} CCD.` });
       setEditing(null);
       reload();
     } catch (err) {
-      setNotice({ kind: 'neg', text: `The allowance was not saved: ${errorText(err)}.` });
+      setProblem(`The allowance was not saved: ${errorText(err)}.`);
     } finally {
       setSaving(false);
     }
   }
 
   async function payNow() {
+    if (paying) return;
     setPaying(true);
     setNotice(null);
     setRun({ status: 'pending', results: [] });
@@ -178,19 +212,20 @@ export default function Treasury() {
             ) : null}
             {data.agents.map((row) =>
               editing === row.tokenId ? (
-                <form key={row.tokenId} className="rule editing" onSubmit={(e) => { e.preventDefault(); save(row, toMicro(draft)); }}>
+                <form key={row.tokenId} className="rule editing" noValidate onSubmit={(e) => { e.preventDefault(); save(row, toMicro(draft)); }}>
                   <div className="name">{row.profile.child} · {row.profile.agent}</div>
                   <div className="row wrap" style={{ gap: 10 }}>
                     <div className="input-group" style={{ maxWidth: 200 }}>
-                      <input aria-label={`Weekly allowance for ${row.profile.child}`} inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
+                      <input aria-label={`Weekly allowance for ${row.profile.child}`} inputMode="decimal" autoComplete="off" value={draft} onChange={(e) => { setDraft(e.target.value); setProblem(null); }} disabled={saving} aria-invalid={Boolean(problem)} autoFocus />
                       <span className="unit">CCD</span>
                     </div>
                     <span className="t-sm t-3">per week · up to 100 CCD</span>
                   </div>
+                  {problem ? <span className="t-sm" role="alert" style={{ color: 'var(--neg)', fontWeight: 600 }}>{problem}</span> : null}
                   <div className="row wrap" style={{ gap: 8 }}>
-                    <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+                    <button type="submit" className="btn btn-primary btn-sm" disabled={saving || (BigInt(row.weeklyMicroCcd) > 0n && toMicro(draft) === row.weeklyMicroCcd)}>{saving ? 'Saving…' : 'Save'}</button>
                     {BigInt(row.weeklyMicroCcd) > 0n ? <button type="button" className="btn btn-secondary btn-sm" disabled={saving} onClick={() => save(row, '0')}>Turn off</button> : null}
-                    <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={() => setEditing(null)}>Cancel</button>
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={close}>Cancel</button>
                   </div>
                 </form>
               ) : (
@@ -204,7 +239,7 @@ export default function Treasury() {
                   </div>
                   <span className="val">{row.status === 'revoked' ? '—' : BigInt(row.weeklyMicroCcd) > 0n ? `${ccd(row.weeklyMicroCcd)} CCD` : 'Off'}</span>
                   {row.status === 'revoked' ? <span></span> : (
-                    <button className="btn btn-ghost btn-sm" disabled={locked || saving} onClick={() => open(row)}><span className="ic i-pencil sm" aria-hidden="true"></span>{BigInt(row.weeklyMicroCcd) > 0n ? 'Edit' : 'Set'}</button>
+                    <button className="btn btn-ghost btn-sm" data-edit={row.tokenId} aria-label={`${BigInt(row.weeklyMicroCcd) > 0n ? 'Edit' : 'Set'} ${row.profile.child}’s weekly allowance`} disabled={locked || saving} onClick={() => open(row)}><span className="ic i-pencil sm" aria-hidden="true"></span>{BigInt(row.weeklyMicroCcd) > 0n ? 'Edit' : 'Set'}</button>
                   )}
                 </div>
               ),

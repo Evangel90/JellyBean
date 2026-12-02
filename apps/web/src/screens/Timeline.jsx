@@ -1,7 +1,7 @@
 'use client';
 // Parent timeline: every payment and refusal for the family's agents, read from chain through the API.
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Amount, Banner, ExplorerLink } from '@/components/Bits';
 import { ParentShell } from '@/components/ParentShell';
 import { toRow, useApi } from '@/lib/live';
@@ -15,16 +15,26 @@ const TYPES = [
   ['refused', 'Refused'],
 ];
 
-const csvCell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+// Text that a spreadsheet would run as a formula gets a leading apostrophe; numbers are left alone.
+const csvCell = (value) => {
+  const text = String(value ?? '');
+  const safe = /^[=+\-@]/.test(text) && Number.isNaN(Number(text)) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+};
 
 /** Saves the rows on screen as a CSV file. Everything in it is already public on chain. */
 function downloadCsv(rows) {
-  const head = ['When', 'Child and agent', 'What', 'Where', 'Amount', 'Outcome', 'Rule checked', 'Transaction'];
-  const lines = rows.map((r) => [r.full, r.who, r.what, r.where, r.amtText, r.isRefused ? `Refused ${r.reason}` : 'Confirmed', r.rule, r.txUrl].map(csvCell).join(','));
-  const url = URL.createObjectURL(new Blob([[head.map(csvCell).join(','), ...lines].join('\n')], { type: 'text/csv' }));
-  const link = Object.assign(document.createElement('a'), { href: url, download: 'jellybean-timeline.csv' });
+  const head = ['When (UTC)', 'Child and agent', 'What', 'Where', 'Amount (CCD)', 'Outcome', 'Rule checked', 'Transaction'];
+  // Plain numbers and ISO times so a spreadsheet can sort and add them up.
+  const amount = (r) => (r.hasAmt ? r.amt.replace('−', '-').replace(/,/g, '') : '');
+  const lines = rows.map((r) => [r.iso, r.who, r.what, r.where, amount(r), r.isRefused ? `Refused: ${r.reason.replace('— ', '')}` : 'Confirmed', r.rule, r.txUrl].map(csvCell).join(','));
+  // The leading mark tells spreadsheet programs the file is UTF-8.
+  const url = URL.createObjectURL(new Blob(['\uFEFF', [head.map(csvCell).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: `jellybean-timeline-${new Date().toISOString().slice(0, 10)}.csv` });
+  document.body.append(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function Detail({ row, className = '', style }) {
@@ -72,10 +82,24 @@ export default function Timeline() {
   const [kid, setKid] = useState('all');
   const [type, setType] = useState('all');
   const [picked, setPicked] = useState(null);
+  // Links such as the family page's "Review" open the list already filtered: /parent/timeline?type=refused
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('type');
+    if (TYPES.some(([id]) => id === wanted)) setType(wanted);
+  }, []);
 
   const agents = data?.agents ?? [];
   const byId = Object.fromEntries(agents.map((a) => [a.tokenId, a]));
-  const all = (data?.recent ?? []).map((e) => toRow(e, byId[e.tokenId]));
+  const all = (data?.recent ?? []).map((e) => {
+    const row = toRow(e, byId[e.tokenId]);
+    return {
+      ...row,
+      iso: new Date(e.time).toISOString().replace(/\.\d{3}Z$/, 'Z'),
+      // A refusal moves no money, and money for a goal goes to the goal's own account.
+      amtText: row.isRefused ? 'Nothing was charged' : row.amtText,
+      where: row.where === 'Not recorded' && row.t === 'goal' ? 'Shared goal' : row.where,
+    };
+  });
   const rows = all.filter((r) => (kid === 'all' || r.k === kid) && (type === 'all' || r.t === type));
   // Two columns: a row is always shown in the side panel. Stacked: a row opens in place when tapped.
   const open = rows.find((r) => r.id === picked) ?? null;
@@ -139,7 +163,7 @@ export default function Timeline() {
                     data-shown={r.id === shown?.id ? '' : undefined}
                     data-open={r.id === open?.id ? '' : undefined}
                     onClick={() => setPicked(r.id === picked ? null : r.id)}
-                                        aria-expanded={r.id === open?.id}
+                    aria-expanded={r.id === open?.id}
                     style={{ width: '100%', textAlign: 'left', border: 0, font: 'inherit', color: 'inherit', cursor: 'pointer', margin: '4px 0', paddingInline: 8 }}
                   >
                     <span className={`tl-ico ${r.ico}`}><span className={`ic ${r.icon}`} aria-hidden="true"></span></span>

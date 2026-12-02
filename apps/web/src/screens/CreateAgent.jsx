@@ -3,7 +3,7 @@
 // signs, then the API creates the agent's account, registers it on Concordium and links its wallet.
 // That takes about a minute, so the screen polls a job and shows each on-chain step as it lands.
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BadgeQr } from '@/components/BadgeQr';
 import { BeanFace } from '@/components/BeanFace';
 import { Banner, CopyButton, ExplorerLink } from '@/components/Bits';
@@ -24,7 +24,7 @@ const BANDS = [
 const MAX_TOPUP_MICRO = 100_000_000n;
 
 const toMicro = (text) => {
-  const match = text.trim().match(/^(\d{1,7})(?:\.(\d{1,6}))?$/);
+  const match = text.trim().match(/^(\d{1,7})(?:[.,](\d{1,6}))?$/);
   return match ? (BigInt(match[1]) * 1_000_000n + BigInt((match[2] ?? '').padEnd(6, '0') || '0')).toString() : null;
 };
 
@@ -43,7 +43,30 @@ const PROBLEMS = {
   already_done: 'This agent has already been created.',
   'HTTP 404': 'The JellyBean API does not offer agent creation yet. Restart the API and try again.',
 };
-const explain = (message) => PROBLEMS[message] ?? message;
+const explain = (message) => PROBLEMS[message] ?? (/failed to fetch|load failed|networkerror/i.test(message) ? 'The JellyBean server could not be reached. Nothing was sent. Check your connection and try again.' : message);
+
+// What has been typed so far is kept for this browser tab, so a reload or the back button does not lose it.
+const DRAFT_KEY = 'jb-new-agent';
+const BLANK = { child: '', agent: 'Bean', avatar: 'tangerine', ageBand: '8-12', limit: '2.00', topUp: '' };
+function readDraft() {
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(DRAFT_KEY) ?? 'null');
+    if (!saved || typeof saved.form !== 'object' || !ORDER.slice(0, 4).includes(saved.step)) return null;
+    const form = { ...BLANK };
+    for (const key of Object.keys(BLANK)) if (typeof saved.form[key] === 'string') form[key] = saved.form[key].slice(0, 40);
+    return { form, step: saved.step };
+  } catch {
+    return null;
+  }
+}
+function writeDraft(draft) {
+  try {
+    if (draft) window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    else window.sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Storage can be blocked; the wizard still works, it just forgets on reload.
+  }
+}
 
 async function call(path, method = 'GET', body) {
   const res = await fetch(`/api${path}`, {
@@ -52,7 +75,7 @@ async function call(path, method = 'GET', body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw Object.assign(new Error(json?.error ?? `HTTP ${res.status}`), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(json?.error ?? `HTTP ${res.status}`), { status: res.status, jobId: json?.jobId });
   return json;
 }
 
@@ -60,12 +83,15 @@ export default function CreateAgent() {
   const theme = useTheme();
   const family = useApi('/family');
   const [step, setStep] = useState('child');
-  const [form, setForm] = useState({ child: '', agent: 'Bean', avatar: 'tangerine', ageBand: '8-12', limit: '2.00', topUp: '' });
+  const [form, setForm] = useState(BLANK);
   const [problem, setProblem] = useState(null);
   const [jobId, setJobId] = useState(null);
   const [job, setJob] = useState(null);
   const [pollError, setPollError] = useState(null);
   const [sending, setSending] = useState(false);
+  const [other, setOther] = useState(null); // id of a creation that is already running
+  const [ready, setReady] = useState(false); // the saved draft has been read
+  const heading = useRef(null);
 
   const set = (key) => (value) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -78,8 +104,26 @@ export default function CreateAgent() {
     if (saved && /^[0-9a-f]{8,32}$/.test(saved)) {
       setJobId(saved);
       setStep('progress');
+    } else {
+      const draft = readDraft();
+      if (draft) {
+        setForm(draft.form);
+        setStep(draft.step);
+      }
     }
+    setReady(true);
   }, []);
+  useEffect(() => {
+    if (ready && ORDER.indexOf(step) < 4) writeDraft({ form, step });
+  }, [ready, form, step]);
+  // Each step is a new screen: move the keyboard and screen readers to its heading.
+  const shownStep = useRef(step);
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, [step]);
 
   useEffect(() => {
     if (!jobId) return undefined;
@@ -127,7 +171,9 @@ export default function CreateAgent() {
       if (!/^[\p{L}\p{N}](?:[\p{L}\p{N} '-]{0,18}[\p{L}\p{N}])?$/u.test(form.agent.trim())) return 'Give the agent a name of 1 to 20 letters or numbers.';
     }
     if (which === 'limit') {
-      if (!limitMicro || limitMicro === '0') return 'Enter a limit above zero, for example 2.00.';
+      if (/^\d{8,}([.,]\d*)?$/.test(form.limit.trim())) return 'That limit is too large. The most it can be is 9,999,999 CCD.';
+      if (!limitMicro) return 'Enter the limit as a number in CCD, for example 2.00.';
+      if (limitMicro === '0') return 'The limit must be above zero.';
       if (topUpMicro == null) return 'Enter the first top-up as an amount, for example 5.00, or leave it empty.';
       if (BigInt(topUpMicro) > MAX_TOPUP_MICRO) return 'The first top-up can be at most 100 CCD.';
     }
@@ -139,7 +185,10 @@ export default function CreateAgent() {
     setStep(to);
   };
 
-  function next() {
+  function next(event) {
+    event?.preventDefault();
+    if (step === 'review') return sign();
+    if (i > 2) return undefined;
     const issue = check(step);
     if (issue) return setProblem(issue);
     return go(ORDER[i + 1]);
@@ -148,22 +197,28 @@ export default function CreateAgent() {
   const follow = (id) => {
     setJob(null);
     setPollError(null);
+    setOther(null);
+    setProblem(null);
+    writeDraft(null);
     setJobId(id);
     setStep('progress');
     window.history.replaceState(null, '', `${window.location.pathname}?job=${id}`);
   };
 
   async function sign() {
+    if (sending || devSigner === false) return undefined;
     const issue = check('child') ?? check('limit');
     if (issue) return setProblem(issue);
     setSending(true);
     setProblem(null);
+    setOther(null);
     try {
       const body = { child, agent: agentName, avatar, ageBand, maxPerPurchaseMicroCcd: limitMicro };
       if (topUpMicro !== '0') body.initialTopUpMicroCcd = topUpMicro;
       const { jobId: id } = await call('/agents', 'POST', body);
       follow(id);
     } catch (err) {
+      if (err.message === 'creation_in_progress' && err.jobId) setOther(err.jobId);
       setProblem(explain(err.message));
     } finally {
       setSending(false);
@@ -171,6 +226,7 @@ export default function CreateAgent() {
   }
 
   async function retry() {
+    if (sending) return;
     setSending(true);
     setProblem(null);
     try {
@@ -189,7 +245,8 @@ export default function CreateAgent() {
     setJobId(null);
     setJob(null);
     setPollError(null);
-    go('review');
+    // After a reload there is nothing typed to review, so begin at the first step.
+    go(form.child.trim() ? 'review' : 'child');
   };
 
   return (
@@ -209,15 +266,15 @@ export default function CreateAgent() {
       </header>
 
       <main style={{ maxWidth: 1120, margin: '0 auto', padding: 'clamp(24px, 4vw, 56px) clamp(16px, 4vw, 40px)', display: 'flex', flexWrap: 'wrap', gap: 32, alignItems: 'flex-start' }}>
-        <section className="card pad-lg col" style={{ flex: '999 1 520px', minWidth: 0, gap: 24 }}>
+        <form className="card pad-lg col" style={{ flex: '999 1 520px', minWidth: 0, gap: 24 }} onSubmit={next} noValidate aria-label="New agent">
           <span className="t-label">Step {i + 1} of 6</span>
 
           {step === 'child' ? (
             <div className="col" style={{ gap: 20 }}>
-              <h1 className="t-h2">Who is this agent for?</h1>
+              <h1 className="t-h2" ref={heading} tabIndex={-1} style={{ outline: 'none' }}>Who is this agent for?</h1>
               <div className="field">
                 <label htmlFor="w-name">Child’s first name</label>
-                <input id="w-name" className="input" value={form.child} maxLength={20} autoComplete="off" onChange={(e) => set('child')(e.target.value)} />
+                <input id="w-name" className="input" value={form.child} maxLength={20} autoComplete="off" autoFocus onChange={(e) => set('child')(e.target.value)} />
                 <span className="hint">First name only. No surname, photo or birthdate is ever stored.</span>
               </div>
               <div className="field">
@@ -240,7 +297,7 @@ export default function CreateAgent() {
 
           {step === 'age' ? (
             <div className="col" style={{ gap: 20 }}>
-              <h1 className="t-h2">Which age band?</h1>
+              <h1 className="t-h2" ref={heading} tabIndex={-1} style={{ outline: 'none' }}>Which age band?</h1>
               <p className="t-2">Shops see only the band, never an age or birthdate. It decides which age-marked items {agentName} may buy.</p>
               <div className="col" style={{ gap: 10 }} role="radiogroup" aria-label="Age band">
                 {BANDS.map(([value, note]) => {
@@ -268,7 +325,7 @@ export default function CreateAgent() {
 
           {step === 'limit' ? (
             <div className="col" style={{ gap: 20 }}>
-              <h1 className="t-h2">Money rules</h1>
+              <h1 className="t-h2" ref={heading} tabIndex={-1} style={{ outline: 'none' }}>Money rules</h1>
               <div className="field">
                 <label htmlFor="w-limit">Limit per purchase</label>
                 <div className="input-group"><input id="w-limit" inputMode="decimal" value={form.limit} onChange={(e) => set('limit')(e.target.value)} /><span className="unit">CCD</span></div>
@@ -283,36 +340,35 @@ export default function CreateAgent() {
               </div>
               <div className="field">
                 <span className="lbl">Weekly allowance</span>
-                <span className="pill pill-pending" style={{ alignSelf: 'flex-start' }}><span className="ic i-clock" aria-hidden="true"></span>Coming later</span>
-                <span className="hint">Automatic weekly payments are not built yet, so nothing is saved for this. Top up by hand from the agent’s page.</span>
+                <span className="hint">Not part of this setup. Once {agentName || 'the agent'} exists you can set a weekly allowance on its page or under Treasury; it is paid from the treasury every Monday.</span>
               </div>
             </div>
           ) : null}
 
           {step === 'review' ? (
             <div className="col" style={{ gap: 18 }}>
-              <h1 className="t-h2">Check and sign</h1>
+              <h1 className="t-h2" ref={heading} tabIndex={-1} style={{ outline: 'none' }}>Check and sign</h1>
               <p className="t-2">These rules go on a public chain. Only the band, the limit and the status are public, not {child}’s name.</p>
               <div className="card flat" style={{ padding: '4px 18px' }}>
                 <div className="rule">
                   <div><div className="name">Child</div><div className="desc">Private · stays in JellyBean</div></div>
                   <span className="val row" style={{ gap: 8 }}><BeanFace className={`sm av-${avatar}`} />{child} · {agentName}</span>
-                  <button className="btn btn-ghost btn-sm" onClick={() => go('child')}>Edit</button>
+                  <button type="button" className="btn btn-ghost btn-sm" aria-label="Edit the child and agent name" onClick={() => go('child')} disabled={sending}>Edit</button>
                 </div>
                 <div className="rule">
                   <div><div className="name">Age band</div><div className="desc">Public</div></div>
                   <span className="val">{band(ageBand)}</span>
-                  <button className="btn btn-ghost btn-sm" onClick={() => go('age')}>Edit</button>
+                  <button type="button" className="btn btn-ghost btn-sm" aria-label="Edit the age band" onClick={() => go('age')} disabled={sending}>Edit</button>
                 </div>
                 <div className="rule">
                   <div><div className="name">Limit per purchase</div><div className="desc">Public</div></div>
                   <span className="val">{limitText}</span>
-                  <button className="btn btn-ghost btn-sm" onClick={() => go('limit')}>Edit</button>
+                  <button type="button" className="btn btn-ghost btn-sm" aria-label="Edit the limit per purchase" onClick={() => go('limit')} disabled={sending}>Edit</button>
                 </div>
                 <div className="rule">
                   <div><div className="name">First top-up</div><div className="desc">From the family treasury</div></div>
                   <span className="val">{topUpMicro && topUpMicro !== '0' ? `${ccd(topUpMicro)} CCD` : 'None'}</span>
-                  <button className="btn btn-ghost btn-sm" onClick={() => go('limit')}>Edit</button>
+                  <button type="button" className="btn btn-ghost btn-sm" aria-label="Edit the first top-up" onClick={() => go('limit')} disabled={sending}>Edit</button>
                 </div>
                 <div className="rule">
                   <div><div className="name">Status</div><div className="desc">Public · you can pause any time</div></div>
@@ -323,7 +379,7 @@ export default function CreateAgent() {
               <dl className="sig-preview" style={{ margin: 0 }}>
                 <dt>You’ll sign</dt><dd>Register agent with rules, then link its wallet</dd>
                 <dt>From</dt><dd className="t-mono">{family.data ? shortHash(family.data.parent.address) : '…'}</dd>
-                <dt>Network fee</dt><dd>Two small fees in test CCD</dd>
+                <dt>Network fee</dt><dd>Paid in test CCD by your parent account{topUpMicro && topUpMicro !== '0' ? ', and by the treasury for the top-up' : ''}</dd>
               </dl>
               {devSigner === true ? (
                 <Banner kind="info" icon="i-info"><strong>Development signer.</strong> The server signs with the test parent’s key. In the live product you approve this in your own wallet.</Banner>
@@ -339,7 +395,7 @@ export default function CreateAgent() {
 
           {step === 'progress' ? (
             <div className="col" style={{ gap: 20 }}>
-              <h1 className="t-h2">{failed || lost ? `Setting up ${agentName || 'the agent'} stopped` : `Setting up ${agentName || 'the agent'}`}</h1>
+              <h1 className="t-h2" ref={heading} tabIndex={-1} style={{ outline: 'none' }}>{lost ? 'This setup could not be found' : failed ? `Setting up ${agentName || 'the agent'} stopped` : job ? `Setting up ${agentName || 'the agent'}` : 'Setting up the agent'}</h1>
               {failed || lost ? null : <p className="t-2" role="status">This takes about a minute on testnet. It carries on if you leave; come back to this page to see it.</p>}
               {job ? (
                 <ol className="steps">
@@ -366,11 +422,13 @@ export default function CreateAgent() {
               )}
               {failed ? (
                 <Banner kind="neg">
-                  <strong>A step did not go through.</strong> {explain(job.error ?? 'Unknown error')}
-                  <div className="t-xs" style={{ marginTop: 6 }}>Finished steps are kept. Trying again continues from the step that stopped, so nothing is created twice.</div>
+                  <strong>A step did not go through.</strong>{' '}
+                  {/ENOTFOUND|ECONNRE|ETIMEDOUT|EAI_AGAIN|fetch failed|timed? ?out|socket/i.test(job.error ?? '') ? 'A Concordium service could not be reached. That is usually over in a moment.' : PROBLEMS[job.error] ?? 'Concordium did not accept it.'}{' '}
+                  Finished steps are kept. Trying again continues from the step that stopped, so nothing is created twice.
+                  {job.error && !PROBLEMS[job.error] ? <div className="t-xs" style={{ marginTop: 6, overflowWrap: 'anywhere' }}>What the server reported: {job.error}</div> : null}
                 </Banner>
               ) : null}
-              {lost ? <Banner kind="neg"><strong>This setup could not be found.</strong> It may have been started on a different server. Check your family page before starting again, in case the agent was created.</Banner> : null}
+              {lost ? <Banner kind="neg">It may have been started on a different server, or the link is old. Check your family page before starting again, in case the agent was created.</Banner> : null}
               {pollError && !lost ? <Banner kind="warn"><strong>Progress could not be read just now.</strong> {pollError.message}. Still trying.</Banner> : null}
               {!failed && !lost ? (
                 <Banner kind="info" icon="i-info"><strong>If a step fails</strong> we stop there and you can try again from that step. Finished steps are not repeated.</Banner>
@@ -381,7 +439,7 @@ export default function CreateAgent() {
           {step === 'done' && job ? (
             <div className="col" style={{ gap: 18, alignItems: 'center', textAlign: 'center' }}>
               <span className="pill pill-active"><span className="ic i-check" aria-hidden="true"></span>{agentName} is live</span>
-              <h1 className="t-h2">Meet {agentName}, {child}’s money agent</h1>
+              <h1 className="t-h2" ref={heading} tabIndex={-1} style={{ outline: 'none' }}>Meet {agentName}, {child}’s money agent</h1>
               <div className="badge-big" style={{ width: '100%', maxWidth: 360 }}>
                 <div className="row" style={{ gap: 10 }}>
                   <BeanFace className={`av-${avatar}`} />
@@ -415,25 +473,30 @@ export default function CreateAgent() {
             </div>
           ) : null}
 
-          {problem ? <Banner kind="neg">{problem}</Banner> : null}
+          {problem ? (
+            <Banner kind="neg">
+              {problem}{' '}
+              {other ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => follow(other)}>See its progress</button> : null}
+            </Banner>
+          ) : null}
 
           <div className="row between" style={{ borderTop: '1px solid var(--border)', paddingTop: 20 }}>
-            {i > 0 && i < 4 ? <button className="btn btn-ghost" onClick={() => go(ORDER[i - 1])} disabled={sending}>Back</button> : null}
-            {step === 'progress' && lost ? <button className="btn btn-ghost" onClick={startOver}>Back to review</button> : null}
+            {i > 0 && i < 4 ? <button type="button" className="btn btn-ghost" onClick={() => go(ORDER[i - 1])} disabled={sending}>Back</button> : null}
+            {step === 'progress' && lost ? <button type="button" className="btn btn-ghost" onClick={startOver}>{form.child.trim() ? 'Back to review' : 'Start again'}</button> : null}
             {step === 'progress' && (failed || lost) ? <Link className="btn btn-ghost" href="/parent">Back to family</Link> : <span></span>}
-            {i < 3 ? <button className="btn btn-primary" onClick={next}>{step === 'limit' ? 'Review' : 'Continue'}</button> : null}
+            {i < 3 ? <button type="submit" className="btn btn-primary">{step === 'limit' ? 'Review' : 'Continue'}</button> : null}
             {step === 'review' ? (
-              <button className="btn btn-primary" onClick={sign} disabled={sending || devSigner === false}>
+              <button type="submit" className="btn btn-primary" disabled={sending || devSigner === false}>
                 <span className="ic i-wallet" aria-hidden="true"></span>{sending ? 'Sending…' : 'Sign and create'}
               </button>
             ) : null}
             {step === 'progress' && failed ? (
-              <button className="btn btn-primary" onClick={retry} disabled={sending}>{sending ? 'Starting…' : 'Try again'}</button>
+              <button type="button" className="btn btn-primary" onClick={retry} disabled={sending}>{sending ? 'Starting…' : 'Try again'}</button>
             ) : null}
-            {step === 'progress' && !failed && !lost ? <button className="btn btn-primary" disabled>Waiting…</button> : null}
+            {step === 'progress' && !failed && !lost ? <button type="button" className="btn btn-primary" disabled>Waiting…</button> : null}
             {step === 'done' && job ? <Link className="btn btn-primary" href={`/parent/agents/${job.tokenId}`}>Go to {agentName}</Link> : null}
           </div>
-        </section>
+        </form>
 
         <aside className="card col hide-narrow" style={{ flex: '1 1 300px', gap: 14, background: 'var(--surface-2)', borderColor: 'transparent', boxShadow: 'none' }}>
           <span className="t-label">What shops will see</span>

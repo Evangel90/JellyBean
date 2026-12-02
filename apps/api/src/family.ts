@@ -64,6 +64,15 @@ export const balanceOf = async (address: string) => (await chainBalance(address)
 const FRESH_MS = 15_000;
 /** Drops every cached read. Call it after anything this service writes to chain. */
 export const clearCache = () => cache.clear();
+/**
+ * For this service's own rule changes and top-ups. The registry and balance reads can trail a confirmed
+ * transaction by a few seconds, and a read in that window would be cached as if it were current, so the
+ * cache is dropped again shortly after.
+ */
+function clearCacheNowAndSoon(): void {
+  cache.clear();
+  for (const ms of [4000, 10000]) setTimeout(() => cache.clear(), ms).unref();
+}
 
 const cache = new Map<string, { at: number; value: Promise<unknown>; refreshing?: boolean }>();
 export function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
@@ -247,7 +256,7 @@ export function familyRoutes(deps: { sponsor: Account; shopNames: Record<string,
       if (record.owner_account !== parent.address) return void res.status(403).json({ error: 'not_your_agent' });
       const transactions: string[] = [];
       for (const [key, value] of changes) transactions.push(await asParent(() => setRule(parent, req.params.tokenId, key, value)));
-      cache.clear();
+      clearCacheNowAndSoon();
       res.json({ transactions, explorerUrls: transactions.map(explorerTx) });
     } catch (err) {
       fail(res, err);
@@ -269,7 +278,7 @@ export function familyRoutes(deps: { sponsor: Account; shopNames: Record<string,
       if (record.owner_account !== parent.address) return void res.status(403).json({ error: 'not_your_agent' });
       if (!record.agent_wallet) return void res.status(409).json({ error: 'agent_has_no_wallet' });
       const transaction = await asTreasury(() => transferWithMemo(treasury, record.agent_wallet!, amount, { v: 1, t: 'allowance', a: req.params.tokenId }));
-      cache.clear();
+      clearCacheNowAndSoon();
       res.json({ transaction, explorerUrl: explorerTx(transaction) });
     } catch (err) {
       fail(res, err);

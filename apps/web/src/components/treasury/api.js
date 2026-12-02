@@ -40,9 +40,9 @@ export async function runJob(startPath, statusPath, onUpdate) {
   throw new Error('It is taking longer than five minutes. Reload the page to see where it got to');
 }
 
-/** "5" or "5.25" -> microCCD as a string, or null if it is not an amount. */
+/** "5", "5.25" or "5,25" -> microCCD as a string, or null if it is not an amount. */
 export function toMicro(text) {
-  const match = String(text).trim().match(/^(\d{1,7})(?:\.(\d{1,6}))?$/);
+  const match = String(text).trim().match(/^(\d{1,7})(?:[.,](\d{1,6}))?$/);
   return match ? (BigInt(match[1]) * 1_000_000n + BigInt((match[2] ?? '').padEnd(6, '0') || '0')).toString() : null;
 }
 

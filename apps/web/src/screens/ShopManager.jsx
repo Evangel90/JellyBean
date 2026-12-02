@@ -2,7 +2,7 @@
 // The parent's side of the family shop: what is on the shelf, and what the children's agents have
 // bought and are waiting to be given. The shop itself checks each agent's badge and rules like any
 // other shop; nothing on this page can wave a purchase through.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Banner, ExplorerLink } from '@/components/Bits';
 import { ParentShell } from '@/components/ParentShell';
 import { ageLabel, lowestAge } from '@/components/shop/catalogue';
@@ -31,7 +31,7 @@ async function send(method, path, body) {
 
 /** "1.5" -> "1500000". Null when it is not an amount with at most six decimals. */
 function toMicro(text) {
-  const match = /^(\d{1,3})(?:[.,](\d{1,6}))?$/.exec(text.trim());
+  const match = /^(\d{1,9})(?:[.,](\d{1,6}))?$/.exec(text.trim());
   if (!match) return null;
   return (BigInt(match[1]) * 1_000_000n + BigInt((match[2] ?? '').padEnd(6, '0') || '0')).toString();
 }
@@ -91,13 +91,39 @@ export default function ShopManager() {
   const agents = familyApi.data?.agents ?? [];
   const pictures = PICTURE_CHOICES.filter(([key]) => !data?.pictures || data.pictures.includes(key));
 
+  const opener = useRef(null); // the button that opened the editor, to hand the keyboard back
   const open = (next) => {
+    opener.current = document.activeElement;
     setForm(next);
     setErrors({});
     setProblem(null);
-    // On a phone the editor sits under the list, so bring it into view.
-    setTimeout(() => editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
   };
+  const close = () => {
+    setForm(null);
+    setErrors({});
+    setProblem(null);
+  };
+  // Opening the editor: bring it into view (on a phone it sits under the list) and start in the name box.
+  // Closing it: back to the button that opened it, or "Add item" if that row has gone.
+  const formKey = form ? form.id ?? 'new' : null;
+  const lastFormKey = useRef(null);
+  useEffect(() => {
+    if (formKey && formKey !== lastFormKey.current) {
+      editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById('si-name')?.focus({ preventScroll: true });
+    }
+    if (!formKey && lastFormKey.current) {
+      const back = opener.current?.isConnected ? opener.current : document.getElementById('fs-add');
+      back?.focus();
+    }
+    lastFormKey.current = formKey;
+  }, [formKey]);
+  useEffect(() => {
+    if (!formKey || busy === 'form') return undefined;
+    const onKey = (event) => event.key === 'Escape' && close();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [formKey, busy]);
   const edit = (item) =>
     open({ id: item.id, name: item.name, price: fromMicro(item.priceMicroCcd), minAge: item.minAge ? String(item.minAge) : '', kind: item.kind, picture: item.picture, active: item.active });
   const set = (field) => (event) => setForm((f) => ({ ...f, [field]: event.target.value }));
@@ -122,7 +148,12 @@ export default function ShopManager() {
     event.preventDefault();
     const checked = check(form);
     setErrors(checked.errors ?? {});
-    if (checked.errors) return;
+    if (checked.errors) {
+      // Start the person at the first box that needs fixing.
+      const first = ['name', 'price', 'minAge'].find((key) => checked.errors[key]);
+      document.getElementById({ name: 'si-name', price: 'si-price', minAge: 'si-age' }[first])?.focus();
+      return;
+    }
     const ok = await run('form', () => (form.id ? send('PUT', `/familyshop/items/${encodeURIComponent(form.id)}`, checked.body) : send('POST', '/familyshop/items', checked.body)));
     if (ok) setForm(null);
   };
@@ -145,7 +176,7 @@ export default function ShopManager() {
           <p className="t-2">Things and treats your children’s agents can buy from you. Each purchase gets the same badge and rule checks as any other shop.</p>
         </div>
         {data ? (
-          <button type="button" className="btn btn-primary" onClick={() => open({ ...BLANK })}>
+          <button type="button" id="fs-add" className="btn btn-primary" onClick={() => open({ ...BLANK })}>
             <span className="ic i-plus" aria-hidden="true"></span>
             Add item
           </button>
@@ -159,7 +190,7 @@ export default function ShopManager() {
           <button type="button" className="btn btn-secondary btn-sm" style={{ marginLeft: 6 }} onClick={shopApi.reload}>Try again</button>
         </Banner>
       ) : null}
-      {problem ? (
+      {problem && !form ? (
         <Banner kind="neg">
           <strong>That was not saved.</strong> {problem}
         </Banner>
@@ -277,7 +308,7 @@ export default function ShopManager() {
               <form className="col" style={{ gap: 16 }} onSubmit={save} noValidate>
                 <div className="row between">
                   <h2 className="t-h4">{form.id ? 'Edit item' : 'Add item'}</h2>
-                  <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label="Close" onClick={() => setForm(null)}>
+                  <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label="Close" onClick={close}>
                     <span className="ic i-x" aria-hidden="true"></span>
                   </button>
                 </div>
@@ -328,9 +359,14 @@ export default function ShopManager() {
                     {preview.map((line) => <div key={line}>{line}</div>)}
                   </Banner>
                 ) : null}
+                {problem ? (
+                  <Banner kind="neg">
+                    <strong>That was not saved.</strong> {problem}
+                  </Banner>
+                ) : null}
                 <div className="row wrap" style={{ gap: 8 }}>
                   <button type="submit" className="btn btn-primary" disabled={busy === 'form'}>{busy === 'form' ? 'Saving…' : form.id ? 'Save changes' : 'Add to shop'}</button>
-                  <button type="button" className="btn btn-ghost" onClick={() => setForm(null)}>Cancel</button>
+                  <button type="button" className="btn btn-ghost" disabled={busy === 'form'} onClick={close}>Cancel</button>
                 </div>
               </form>
             ) : (
