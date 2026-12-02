@@ -13,7 +13,7 @@
 //                                                                audit anchor and the attestation (two transactions)
 // API_URL defaults to http://localhost:4020.
 import fs from 'node:fs';
-import { CredentialRegistrationId, VerifiablePresentationV1, VerificationRequestV1, createAccountCommitmentInputWithHdWallet } from '@concordium/web-sdk';
+import { CredentialRegistrationId, TransactionHash, VerifiablePresentationV1, VerificationRequestV1, createAccountCommitmentInputWithHdWallet } from '@concordium/web-sdk';
 import { CODE_URI_FILE, account, client, getJson, hdWallet, loadState } from '@jellybean/concordium';
 
 const args = process.argv.slice(2);
@@ -44,6 +44,8 @@ if (requestFile) {
 if (asked.account !== parent.address) throw new Error(`The request is for ${asked.account}, not the "${name}" account.`);
 const request = VerificationRequestV1.fromJSON(asked.verificationRequest);
 console.log(`Request ${asked.id}, anchored in ${asked.verificationRequest.transactionRef}`);
+// A wallet takes long enough that the anchor is final by the time it proves; a script has to wait for it.
+await client.waitForTransactionFinalization(TransactionHash.fromHexString(String(asked.verificationRequest.transactionRef)));
 
 // 2. The proof, from the parent account's own credential.
 const info = await client.getAccountInfo(parent.accountAddress);

@@ -270,7 +270,8 @@ export function proofRoutes() {
           problem: a.proof.ok ? null : a.proof.problem,
           detail: a.proof.ok ? null : a.proof.detail,
         })),
-        needsApply: attestation.ok ? agents.filter((a) => !a.revoked && !a.proof.ok).map((a) => a.tokenId) : [],
+        // An agent still pointing at a simulated record needs moving once a real proof exists.
+        needsApply: attestation.ok ? agents.filter((a) => !a.revoked && (!a.proof.ok || (a.proof.simulated && !attestation.simulated))).map((a) => a.tokenId) : [],
         allowSimulatedProof: allowSimulated,
         devSigner,
         /** The wallet step (request + verify below) is written but no wallet is wired to it in this build. */
@@ -349,7 +350,8 @@ export function proofRoutes() {
         if (!attestation.ok) return { status: attestation.unreadable ? 502 : 409, body: { error: attestation.unreadable ? 'chain_unreachable' : 'no_attestation' } };
         const applied: { tokenId: string; transaction: string; explorerUrl: string }[] = [];
         const failed: { tokenId: string; error: string }[] = [];
-        for (const agent of agents.filter((a) => !a.revoked && !a.proof.ok)) {
+        const outOfDate = (a: (typeof agents)[number]) => !a.proof.ok || (a.proof.simulated && !attestation.simulated);
+        for (const agent of agents.filter((a) => !a.revoked && outOfDate(a))) {
           const send = () => inOrder(parent.address, () => setRule(parent, agent.tokenId, RULE_KEYS.adultProof, attestation.transaction));
           try {
             let transaction: string;
@@ -372,7 +374,7 @@ export function proofRoutes() {
             attestation: describe(attestation),
             applied,
             failed,
-            alreadyValid: agents.filter((a) => a.proof.ok).map((a) => a.tokenId),
+            alreadyValid: agents.filter((a) => !outOfDate(a)).map((a) => a.tokenId),
             skippedRevoked: agents.filter((a) => a.revoked && !a.proof.ok).map((a) => a.tokenId),
             ...(attestation.simulated ? { simulated: true, notice: SIMULATED_NOTICE } : {}),
           },
