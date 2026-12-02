@@ -61,8 +61,13 @@ function ChildCard({ agent, last }) {
 
 export default function FamilyHome() {
   const { data, error, loading, reload } = useApi('/family');
-  const agents = data?.agents ?? [];
-  const byId = Object.fromEntries(agents.map((a) => [a.tokenId, a]));
+  const everyAgent = data?.agents ?? [];
+  // Revoked agents can never pay again, so they are kept out of the family view; their history stays in the timeline.
+  const agents = everyAgent.filter((a) => a.status !== 'revoked');
+  const revokedCount = everyAgent.length - agents.length;
+  const goals = useApi('/goals');
+  const openGoals = (goals.data?.goals ?? []).filter((g) => g.status === 'open' || g.status === 'reached');
+  const byId = Object.fromEntries(everyAgent.map((a) => [a.tokenId, a]));
   const recent = data?.recent ?? [];
   const rows = recent.map((e) => toRow(e, byId[e.tokenId]));
 
@@ -108,6 +113,11 @@ export default function FamilyHome() {
               </>
             ) : null}
             {agents.map((agent) => <ChildCard key={agent.tokenId} agent={agent} last={rows.find((r) => r.k === agent.tokenId)} />)}
+            {revokedCount ? (
+              <p className="t-xs t-3" style={{ gridColumn: '1 / -1', margin: 0 }}>
+                {revokedCount === 1 ? 'One revoked agent is hidden.' : `${revokedCount} revoked agents are hidden.`} Its history is still in the <Link href="/parent/timeline">timeline</Link>.
+              </p>
+            ) : null}
             {data && !agents.length ? (
               <article className="card col" style={{ gap: 10, alignItems: 'flex-start' }}>
                 <h2 className="t-h4">No children yet</h2>
@@ -139,7 +149,18 @@ export default function FamilyHome() {
           </section>
           <section className="card col" style={{ gap: 14 }}>
             <div className="row between"><h2 className="t-label">Shared goals</h2><Link href="/parent/goals" className="t-sm" style={{ fontWeight: 600 }}>Manage</Link></div>
-            <span className="t-sm t-2">No shared goals yet.</span>
+            {openGoals.length ? openGoals.slice(0, 3).map((goal) => {
+              const percent = Math.min(100, Math.round((Number(goal.savedMicroCcd) / Math.max(1, Number(goal.targetMicroCcd))) * 100));
+              return (
+                <div key={goal.id} className="col" style={{ gap: 8 }}>
+                  <div className="row between"><strong className="t-sm">{goal.name}</strong><span className="t-sm t-num">{ccd(goal.savedMicroCcd)} / {ccd(goal.targetMicroCcd)}</span></div>
+                  <div className="progress" role="progressbar" aria-label={goal.name} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percent}%` }}></span></div>
+                  <span className="t-xs t-3">{goal.status === 'reached' ? 'Target reached. Ready to pay out.' : `${percent}% of the way there`}</span>
+                </div>
+              );
+            }) : (
+              <span className="t-sm t-2">{goals.loading ? 'Loading…' : goals.error ? 'Goals could not be loaded.' : 'No goals open right now.'}</span>
+            )}
           </section>
           <section className="card col" style={{ gap: 10 }}>
             <h2 className="t-label">Last 7 days</h2>

@@ -130,7 +130,7 @@ export default function ChildChat({ tokenId = '1628' }) {
         ) : null}
 
         <div className="row" style={{ gap: 12, alignItems: 'flex-end' }}>
-          <Bean color="grape" face size={64} title={bean} />
+          <Bean color={agent?.profile?.avatar ?? "grape"} face size={64} title={bean} />
           <div className="bubble agent">
             {child ? `Hi ${child}! ` : 'Hi! '}I’m {bean}, your money helper. Ask me about your jar, the shop, your lessons or your goals.
           </div>

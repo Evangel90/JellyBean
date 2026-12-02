@@ -381,6 +381,7 @@ function Player({ tokenId, lessonId }) {
   );
 }
 
+/** @param {{ tokenId?: string, lessonId?: string | null }} props */
 export default function LessonPlayer({ tokenId = '1628', lessonId = null }) {
   return lessonId ? <Player key={`${tokenId}:${lessonId}`} tokenId={tokenId} lessonId={lessonId} /> : <LessonList tokenId={tokenId} />;
 }

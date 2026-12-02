@@ -50,7 +50,7 @@ export default function ChildHome({ tokenId = '1628' }) {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
         <section className="card col" style={{ flex: '1 1 340px', minWidth: 0, gap: 20, borderWidth: 2, borderRadius: 'var(--r-xl)' }} aria-label="My jar">
           <div className="row" style={{ gap: 12, alignItems: 'flex-end' }}>
-            <Bean color="grape" face size={84} title={agent ? bean : undefined} />
+            <Bean color={agent?.profile?.avatar ?? "grape"} face size={84} title={agent ? bean : undefined} />
             {agent ? (
               <div className="bubble agent" style={{ maxWidth: 'none', background: 'var(--surface-2)', boxShadow: 'none' }}>{hello(child, bean, events[0], names)}</div>
             ) : (
