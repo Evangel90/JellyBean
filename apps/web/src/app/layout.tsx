@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import '@/styles/jellybean.css';
 import '@/styles/app.css';
+import '@/styles/child.css';
 
 export const metadata: Metadata = {
   title: { default: 'JellyBean', template: '%s · JellyBean' },

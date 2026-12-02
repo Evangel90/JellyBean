@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Router } from 'express';
+import { devSigner, fail, inOrder } from './shared.ts';
 import {
   RULE_KEYS,
   SECRETS_DIR,
@@ -54,15 +55,18 @@ export function saveProfile(tokenId: string, profile: Profile): void {
   cache.clear();
 }
 
-const profileOf = (tokenId: string): Profile => profiles()[tokenId] ?? { child: 'Child', agent: `Agent #${tokenId}`, avatar: 'grape' };
+export const profileOf = (tokenId: string): Profile => profiles()[tokenId] ?? { child: 'Child', agent: `Agent #${tokenId}`, avatar: 'grape' };
 
-const balanceOf = async (address: string) => (await chainBalance(address)).toString();
+export const balanceOf = async (address: string) => (await chainBalance(address)).toString();
 
 // Chain and registry reads take seconds, so results are held briefly and shared between requests.
 // Anything this service writes clears the cache, so a parent's own change shows at once.
 const FRESH_MS = 15_000;
+/** Drops every cached read. Call it after anything this service writes to chain. */
+export const clearCache = () => cache.clear();
+
 const cache = new Map<string, { at: number; value: Promise<unknown>; refreshing?: boolean }>();
-function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+export function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
   if (!hit) {
     const value = load();
@@ -117,9 +121,9 @@ async function parentView(record: RegistryRecord) {
   };
 }
 
-const viewOf = (record: RegistryRecord) => cached(`view:${record.token_id}`, () => parentView(record));
+export const viewOf = (record: RegistryRecord) => cached(`view:${record.token_id}`, () => parentView(record));
 
-async function findAgent(id: string): Promise<RegistryRecord | null> {
+export async function findAgent(id: string): Promise<RegistryRecord | null> {
   return cached(`find:${id}`, () => lookUp(id));
 }
 
@@ -138,26 +142,10 @@ export function familyRoutes(deps: { sponsor: Account; shopNames: Record<string,
   const router = Router();
   const parent = account('parent');
   const treasury = account('treasury');
-  // In development the API holds the parent's key and signs rule changes for them.
-  // With a browser wallet connected, the parent signs these themselves and this route goes away.
-  const devSigner = process.env.NODE_ENV !== 'production' && process.env.JB_DEV_SIGNER !== '0';
 
-  // One transaction at a time per sending account keeps its nonce in order.
-  const queue = () => {
-    let tail: Promise<unknown> = Promise.resolve();
-    return <T>(job: () => Promise<T>): Promise<T> => {
-      const next = tail.then(job, job);
-      tail = next.catch(() => undefined);
-      return next;
-    };
-  };
-  const asParent = queue();
-  const asTreasury = queue();
+  const asParent = <T>(job: () => Promise<T>) => inOrder(parent.address, job);
+  const asTreasury = <T>(job: () => Promise<T>) => inOrder(treasury.address, job);
 
-  const fail = (res: import('express').Response, err: unknown) => {
-    console.error('upstream failure:', err);
-    res.status(502).json({ error: String((err as Error).message ?? err) });
-  };
 
   // The timeline comes from a public history service that is sometimes unreachable. The rest of the
   // page is still useful without it, so a failure here returns null instead of failing the request.
