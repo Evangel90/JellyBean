@@ -23,9 +23,9 @@ import { createAgentRoutes } from './create.ts';
 import { familyRoutes } from './family.ts';
 import { shopRoutes } from './shop.ts';
 import { allowanceRoutes } from './allowance.ts';
-import { lessonRoutes } from './lessons.ts';
+import { lessonNames, lessonRoutes } from './lessons.ts';
 import { goalRoutes } from './goals.ts';
-import { familyShopRoutes } from './familyshop.ts';
+import { familyItemNames, familyShopRoutes } from './familyshop.ts';
 import { chatRoutes } from './chat.ts';
 
 // Refusal reports cost the sponsor a transaction each, so one merchant may only record this many per agent per window.
@@ -141,9 +141,13 @@ export function createApi() {
   let itemCache: { at: number; names: Record<string, string> } | undefined;
   const itemNames = async () => {
     if (itemCache && Date.now() - itemCache.at < 60_000) return itemCache.names;
-    const items = (await (await fetch(`${merchantUrl}/items`)).json()) as { id: string; name: string }[];
-    itemCache = { at: Date.now(), names: Object.fromEntries(items.map((i) => [i.id, i.name])) };
-    return itemCache.names;
+    // Lesson titles and family shop items are local; the outside shop's catalogue is fetched and may be down.
+    const outside = await fetch(`${merchantUrl}/items`, { signal: AbortSignal.timeout(5_000) })
+      .then(async (res) => (await res.json()) as { id: string; name: string }[])
+      .catch(() => []);
+    const names = { ...Object.fromEntries(outside.map((i) => [i.id, i.name])), ...familyItemNames(), ...lessonNames() };
+    itemCache = { at: Date.now(), names };
+    return names;
   };
   const shopNames = {
     [account('merchantOutside').address]: 'Kite & Pebble',
