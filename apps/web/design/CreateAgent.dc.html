@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Create an agent — JellyBean</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/27b145265f1199c8d917b1c570088097">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Figtree:wght@400..700&amp;family=Lexend:wght@400..600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="jb" data-theme="{{theme}}" style="width: 100%">
+  <header style="display: flex; align-items: center; gap: 16px; padding: 14px clamp(16px, 4vw, 40px); border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap">
+    <a class="btn btn-ghost btn-icon" href="FamilyHome.dc.html" aria-label="Close and go back to Family"><span class="ic i-x" aria-hidden="true"></span></a>
+    <strong>New agent</strong>
+    <ol class="hsteps hide-narrow" style="margin-left: auto">
+      <sc-for list="{{rail}}" as="s" hint-placeholder-count="6"><li class="{{s.cls}}"><span class="n">{{s.n}}</span>{{s.label}}</li></sc-for>
+    </ol>
+    <span class="testnet" style="margin-left: auto">Testnet</span>
+  </header>
+
+  <main style="max-width: 1120px; margin: 0 auto; padding: clamp(24px, 4vw, 56px) clamp(16px, 4vw, 40px); display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start">
+    <section class="card pad-lg col" style="flex: 999 1 520px; min-width: 0; gap: 24px">
+      <span class="t-label">Step {{stepNo}} of 6</span>
+
+      <sc-if value="{{is.child}}" hint-placeholder-val="{{ true }}">
+        <div class="col" style="gap: 20px">
+          <h1 class="t-h2">Who is this agent for?</h1>
+          <div class="field"><label for="w-name">Child’s first name</label><input id="w-name" class="input" value="Maya"><span class="hint">First name only — no surname, photo or birthdate is ever stored.</span></div>
+          <div class="field"><span class="lbl">Pick a bean</span>
+            <div class="avatar-pick" role="group" aria-label="Pick a bean">
+              <sc-for list="{{avs}}" as="a" hint-placeholder-count="6"><button type="button" aria-pressed="{{a.on}}" aria-label="{{a.label}}" onClick="{{a.pick}}"><span class="avatar lg {{a.cls}}"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path><circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle><circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle><path d="M28 41q5 4 10 0" stroke="#1C1A2B" stroke-width="2.6" fill="none" stroke-linecap="round"></path></svg></span></button></sc-for>
+            </div>
+          </div>
+          <div class="field"><label for="w-agent">Agent’s name</label><input id="w-agent" class="input" value="Bean"><span class="hint">Maya can rename it later.</span></div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{is.age}}" hint-placeholder-val="{{ false }}">
+        <div class="col" style="gap: 20px">
+          <h1 class="t-h2">Which age band?</h1>
+          <p class="t-2">Shops see only the band, never an age or birthdate. It decides which items Bean may buy and how lessons are pitched.</p>
+          <div class="col" style="gap: 10px" role="radiogroup" aria-label="Age band">
+            <label class="card flat row" style="gap: 14px; cursor: pointer"><span class="checkbox"><span class="box" style="border-radius: 50%"></span></span><div class="grow"><strong>6–7</strong><div class="t-sm t-3">Picture-first lessons, family shop only by default</div></div></label>
+            <label class="card flat row" style="gap: 14px; cursor: pointer; border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand)"><span class="checkbox on"><span class="box" style="border-radius: 50%"><span class="ic i-check sm" aria-hidden="true"></span></span></span><div class="grow"><strong>8–12</strong><div class="t-sm t-3">Short reading, partner shops allowed for 6+ and 8+ items</div></div></label>
+            <label class="card flat row" style="gap: 14px; cursor: pointer"><span class="checkbox"><span class="box" style="border-radius: 50%"></span></span><div class="grow"><strong>13–15</strong><div class="t-sm t-3">Adds 13+ items, budgeting and comparison lessons</div></div></label>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{is.limit}}" hint-placeholder-val="{{ false }}">
+        <div class="col" style="gap: 20px">
+          <h1 class="t-h2">Money rules</h1>
+          <div class="field"><label for="w-limit">Limit per purchase</label><div class="input-group"><input id="w-limit" value="2.00"><span class="unit">CCD</span></div><span class="hint">Anything above this is refused at the shop. Maya can ask you to approve once (coming later).</span></div>
+          <div class="field"><label for="w-allow">Weekly allowance</label><div class="input-group"><input id="w-allow" value="5.00"><span class="unit">CCD</span></div><span class="hint">Paid every Monday at 08:00 from the family treasury.</span></div>
+          <div class="field"><span class="lbl">Start as</span><div class="seg" role="group" aria-label="Start state"><button type="button" aria-pressed="true">Active</button><button type="button" aria-pressed="false">Paused</button></div></div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{is.review}}" hint-placeholder-val="{{ false }}">
+        <div class="col" style="gap: 18px">
+          <h1 class="t-h2">Check and sign</h1>
+          <p class="t-2">These rules go on a public chain. Only the band and limits are public — not Maya’s name.</p>
+          <div class="card flat" style="padding: 4px 18px">
+            <div class="rule"><div><div class="name">Child</div><div class="desc">Private — stays in JellyBean</div></div><span class="val row" style="gap: 8px"><span class="avatar sm av-tangerine"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path></svg></span>Maya</span><button class="btn btn-ghost btn-sm" onClick="{{go.child}}">Edit</button></div>
+            <div class="rule"><div><div class="name">Age band</div><div class="desc">Public</div></div><span class="val">8–12</span><button class="btn btn-ghost btn-sm" onClick="{{go.age}}">Edit</button></div>
+            <div class="rule"><div><div class="name">Limit per purchase</div><div class="desc">Public</div></div><span class="val">2.00 CCD</span><button class="btn btn-ghost btn-sm" onClick="{{go.limit}}">Edit</button></div>
+            <div class="rule"><div><div class="name">Weekly allowance</div><div class="desc">Private</div></div><span class="val">5.00 CCD</span><button class="btn btn-ghost btn-sm" onClick="{{go.limit}}">Edit</button></div>
+            <div class="rule"><div><div class="name">Status</div><div class="desc">Public</div></div><span class="pill pill-active"><span class="ic i-check" aria-hidden="true"></span>Active</span><span></span></div>
+          </div>
+          <dl class="sig-preview" style="margin: 0"><dt>You’ll sign</dt><dd>Create agent + set rules</dd><dt>From</dt><dd class="t-mono">4Gm2…x8Rt</dd><dt>Network fee</dt><dd>≈ 0.006 CCD</dd></dl>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{is.progress}}" hint-placeholder-val="{{ false }}">
+        <div class="col" style="gap: 20px">
+          <h1 class="t-h2">Setting up Bean</h1>
+          <p class="t-2">You can leave this page — we’ll notify you when it’s done.</p>
+          <ol class="steps">
+            <li class="done"><span class="dot"><span class="ic i-check sm" aria-hidden="true"></span></span><div><div class="t">Signed in your wallet</div><div class="s">16:21:40</div></div></li>
+            <li class="done"><span class="dot"><span class="ic i-check sm" aria-hidden="true"></span></span><div><div class="t">Agent wallet created</div><div class="s"><a class="xlink" href="#">3Fy7…uP2k <span class="ic i-external" aria-hidden="true"></span></a></div></div></li>
+            <li class="current"><span class="dot">3</span><div><div class="t">Writing rules on Concordium</div><div class="s">Pending · usually under 10 seconds</div></div></li>
+            <li><span class="dot">4</span><div><div class="t">Issuing badge</div></div></li>
+            <li><span class="dot">5</span><div><div class="t">Linking Ethereum address</div><div class="s">Same identity, same rules</div></div></li>
+          </ol>
+          <div class="banner neg"><span class="ic i-alert" aria-hidden="true"></span><div class="grow"><strong>If a step fails:</strong> we stop, nothing is half-created, and you can retry from that step.</div></div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{is.done}}" hint-placeholder-val="{{ false }}">
+        <div class="col" style="gap: 18px; align-items: center; text-align: center">
+          <span class="pill pill-active"><span class="ic i-check" aria-hidden="true"></span>Bean is live</span>
+          <h1 class="t-h2">Meet Bean, Maya’s money agent</h1>
+          <div class="badge-big" style="width: 100%; max-width: 360px">
+            <div class="row" style="gap: 10px"><span class="avatar av-grape"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path><circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle><circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle><path d="M28 41q5 4 10 0" stroke="#1C1A2B" stroke-width="2.6" fill="none" stroke-linecap="round"></path></svg></span><div class="col" style="gap: 2px; text-align: left"><strong>Agent #1628</strong><span class="t-xs t-3">8–12 · 2.00 CCD limit · verified adult</span></div></div>
+            <img src="/_blob/40f473619029ee592ccafa77920fd86c" alt="QR code for badge JyP9Vd7z2nNJMgAatVwM3" style="width: 160px; height: 160px; border-radius: 10px">
+            <span class="hash">JyP9Vd7z2nNJMgAatVwM3 <span class="ic i-copy" aria-hidden="true"></span></span>
+            <div class="row" style="gap: 6px"><span class="chain chain-ccd"><span class="glyph" aria-hidden="true"></span>Concordium</span><span class="chain chain-eth"><span class="glyph" aria-hidden="true"></span>Ethereum</span></div>
+          </div>
+          <p class="t-sm t-2">Next: open JellyBean on Maya’s tablet and sign her in with this code.</p>
+        </div>
+      </sc-if>
+
+      <div class="row between" style="border-top: 1px solid var(--border); padding-top: 20px">
+        <sc-if value="{{showBack}}" hint-placeholder-val="{{ false }}"><button class="btn btn-ghost" onClick="{{back}}">Back</button></sc-if>
+        <span></span>
+        <button class="btn btn-primary" onClick="{{next}}"><sc-if value="{{is.review}}" hint-placeholder-val="{{ false }}"><span class="ic i-wallet" aria-hidden="true"></span></sc-if>{{nextLabel}}</button>
+      </div>
+    </section>
+
+    <aside class="card col hide-narrow" style="flex: 1 1 300px; gap: 14px; background: var(--surface-2); border-color: transparent; box-shadow: none">
+      <span class="t-label">What shops will see</span>
+      <div class="card col" style="gap: 10px">
+        <div class="row between"><span class="badge-chip"><span class="ic i-shield sm" aria-hidden="true"></span>Agent #1628</span><span class="pill pill-active"><span class="ic i-check" aria-hidden="true"></span>Active</span></div>
+        <div class="row between t-sm"><span class="t-2">Verified adult</span><strong>Yes</strong></div>
+        <div class="row between t-sm"><span class="t-2">Age band</span><strong>8–12</strong></div>
+        <div class="row between t-sm"><span class="t-2">Limit</span><strong>2.00 CCD</strong></div>
+      </div>
+      <p class="t-xs t-3">Not shown anywhere public: Maya’s name, bean, balance, allowance or activity.</p>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"step":{"editor":"enum","options":["child","age","limit","review","progress","done"],"default":"child"},"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const order = ['child','age','limit','review','progress','done'];
+    const labels = ['Child','Age band','Money rules','Review','Sign','Badge'];
+    const step = (this.state && this.state.step) || this.props.step || 'child';
+    const i = order.indexOf(step);
+    const set = (s) => () => this.setState({ step: s });
+    const is = {}; order.forEach((s) => { is[s] = s === step; });
+    const go = {}; order.forEach((s) => { go[s] = set(s); });
+    const picked = (this.state && this.state.av) ?? 1;
+    const avs = ['grape','tangerine','mint','cherry','honey','sky'].map((c, k) => ({ cls: 'av-' + c, label: c + ' bean', on: k === picked ? 'true' : 'false', pick: () => this.setState({ av: k }) }));
+    const nextLabels = { child: 'Continue', age: 'Continue', limit: 'Review', review: 'Sign in wallet', progress: 'Waiting…', done: 'Go to Bean' };
+    return {
+      theme: this.props.theme ?? 'light', is, go, avs,
+      stepNo: Math.min(i + 1, 6),
+      rail: labels.map((label, k) => ({ label, n: k < i ? '✓' : String(k + 1), cls: k < i ? 'done' : (k === i ? 'on' : '') })),
+      showBack: i > 0 && i < 4,
+      back: set(order[Math.max(0, i - 1)]),
+      next: set(order[Math.min(order.length - 1, i + 1)]),
+      nextLabel: nextLabels[step]
+    };
+  }
+}
+</script>
+</body>
+</html>

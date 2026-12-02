@@ -13,6 +13,7 @@
   "include": [
     "scripts",
     "packages/*/src",
-    "apps/*/src"
+    "apps/api/src",
+    "apps/merchant-outside/src"
   ]
 }

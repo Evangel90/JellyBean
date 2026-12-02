@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>JellyBean shared states</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/27b145265f1199c8d917b1c570088097">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Figtree:wght@400..700&amp;family=Lexend:wght@400..600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="jb" data-theme="{{theme}}" style="width: 1440px; min-height: 2400px; padding: 64px 72px; display: flex; flex-direction: column; gap: 40px">
+  <header class="col" style="gap: 8px"><span class="t-label">Used on every screen</span><h1 class="t-h1">States</h1><p class="t-2" style="max-width: 720px">Signing, chain progress, empty, agent and account states, loading and errors. Each state names what happened, what it means for money, and one next step.</p></header>
+
+  <section class="col" style="gap: 16px">
+    <h2 class="t-h3">Wallet signature &amp; transactions</h2>
+    <div style="display: grid; grid-template-columns: 1.15fr 1fr 1fr 1fr; gap: 20px; align-items: start">
+      <div class="dialog-scrim" style="border-radius: var(--r-xl); padding: 28px">
+        <div class="dialog" role="dialog" aria-label="Waiting for wallet signature">
+          <div class="col" style="gap: 14px">
+            <div class="row between"><span class="avatar" style="--av-bg: var(--brand-soft); color: var(--brand)"><span class="ic i-wallet lg" aria-hidden="true"></span></span><button class="btn btn-ghost btn-icon btn-sm" aria-label="Close"><span class="ic i-x" aria-hidden="true"></span></button></div>
+            <h3 class="t-h4">Approve in your wallet</h3>
+            <dl class="sig-preview" style="margin: 0"><dt>Action</dt><dd>Pause agent</dd><dt>Agent</dt><dd>Pip · #1641</dd><dt>Fee</dt><dd>≈ 0.002 CCD</dd></dl>
+            <div class="row" style="gap: 8px"><span class="sk" style="width: 16px; height: 16px; border-radius: 50%"></span><span class="t-sm t-2">Waiting for your signature…</span></div>
+            <button class="btn btn-secondary btn-block">Cancel</button>
+          </div>
+        </div>
+      </div>
+      <div class="card col" style="gap: 12px"><span class="pill pill-pending" style="align-self: flex-start"><span class="ic i-clock" aria-hidden="true"></span>Pending</span><strong>Sent to Concordium</strong><p class="t-sm t-2">Usually confirms in under 10 seconds. You can leave this page.</p><div class="progress brand" style="height: 6px"><span style="width: 60%"></span></div><a class="xlink" href="#">tx 8f3a…c21e <span class="ic i-external" aria-hidden="true"></span></a></div>
+      <div class="card col" style="gap: 12px"><span class="pill pill-active" style="align-self: flex-start"><span class="ic i-check" aria-hidden="true"></span>Confirmed</span><strong>Pip is paused</strong><p class="t-sm t-2">Shops will refuse from now on. Block 12,984,201.</p><a class="xlink" href="#">tx 8f3a…c21e <span class="ic i-external" aria-hidden="true"></span></a></div>
+      <div class="card col" style="gap: 12px"><span class="pill pill-failed" style="align-self: flex-start"><span class="ic i-alert" aria-hidden="true"></span>Failed</span><strong>Not confirmed</strong><p class="t-sm t-2">Your wallet couldn’t pay the fee. Nothing changed — Pip is still active.</p><div class="row" style="gap: 8px"><button class="btn btn-primary btn-sm">Try again</button><button class="btn btn-ghost btn-sm">Details</button></div></div>
+    </div>
+  </section>
+
+  <section class="col" style="gap: 16px">
+    <h2 class="t-h3">Agent &amp; account</h2>
+    <div class="g2">
+      <div class="col" style="gap: 12px">
+        <div class="banner warn"><span class="ic i-pause" aria-hidden="true"></span><div class="grow"><strong>Agent paused.</strong> Shops refuse with “paused”. Allowance is held.</div><button class="btn btn-secondary btn-sm">Resume</button></div>
+        <div class="banner neg"><span class="ic i-x" aria-hidden="true"></span><div class="grow"><strong>Agent revoked on 2 Dec.</strong> It can never pay again. Balance returned to the treasury.</div><a class="xlink" href="#">c7f0…2a19 <span class="ic i-external" aria-hidden="true"></span></a></div>
+        <div class="banner info"><span class="ic i-shield" aria-hidden="true"></span><div class="grow"><strong>You’re not verified yet.</strong> Prove you’re over 18 to create agents.</div><a class="btn btn-primary btn-sm" href="Onboarding.dc.html">Verify</a></div>
+        <div class="banner warn"><span class="ic i-wallet" aria-hidden="true"></span><div class="grow"><strong>Wallet disconnected.</strong> You can look around, but changes need your wallet.</div><button class="btn btn-secondary btn-sm">Reconnect</button></div>
+      </div>
+      <div class="g2">
+        <div class="card col" style="gap: 10px; opacity: 1"><div class="row between"><span class="row"><span class="avatar av-sky"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path></svg></span><strong>Leo</strong></span><span class="pill pill-paused"><span class="ic i-pause" aria-hidden="true"></span>Paused</span></div><span class="amt lg">7.20<span class="cur">CCD</span></span></div>
+        <div class="card col" style="gap: 10px; background: var(--surface-2)"><div class="row between"><span class="row"><span class="avatar" style="--av-bg: var(--surface-3); color: var(--text-3)"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path></svg></span><strong class="t-2">Old agent</strong></span><span class="pill pill-revoked"><span class="ic i-x" aria-hidden="true"></span>Revoked</span></div><span class="amt lg void">0.00<span class="cur">CCD</span></span></div>
+        <div class="card col" style="gap: 10px"><div class="row between"><strong>Robin</strong><span class="pill pill-unverified"><span class="ic i-alert" aria-hidden="true"></span>Unverified</span></div><span class="t-sm t-3">Proof expired · re-verify</span></div>
+        <div class="card col" style="gap: 10px"><div class="row between"><strong>Wallet</strong><span class="pill pill-unverified"><span class="ic i-wallet" aria-hidden="true"></span>Disconnected</span></div><span class="t-sm t-3">Last seen 4Gm2…x8Rt</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="col" style="gap: 16px">
+    <h2 class="t-h3">Empty states</h2>
+    <div class="g4">
+      <div class="card col" style="align-items: center; text-align: center; gap: 8px; padding: 28px 18px"><span class="ic i-users xl" aria-hidden="true" style="color: var(--text-3)"></span><strong>No children yet</strong><p class="t-sm t-2">Add a child to give them an agent.</p><button class="btn btn-primary btn-sm">Add a child</button></div>
+      <div class="card col" style="align-items: center; text-align: center; gap: 8px; padding: 28px 18px"><span class="ic i-clock xl" aria-hidden="true" style="color: var(--text-3)"></span><strong>No activity yet</strong><p class="t-sm t-2">Payments and refusals will show here.</p></div>
+      <div class="card col" style="align-items: center; text-align: center; gap: 8px; padding: 28px 18px"><span class="ic i-store xl" aria-hidden="true" style="color: var(--text-3)"></span><strong>Empty shop</strong><p class="t-sm t-2">Add a treat or a book.</p><button class="btn btn-secondary btn-sm">Add item</button></div>
+      <div class="card col" style="align-items: center; text-align: center; gap: 8px; padding: 28px 18px"><span class="ic i-target xl" aria-hidden="true" style="color: var(--text-3)"></span><strong>No goals</strong><p class="t-sm t-2">Save for something together.</p><button class="btn btn-secondary btn-sm">New goal</button></div>
+    </div>
+  </section>
+
+  <section class="g2">
+    <div class="col" style="gap: 16px">
+      <h2 class="t-h3">Loading</h2>
+      <div class="card col" style="gap: 16px" aria-busy="true" aria-label="Loading family">
+        <div class="row"><span class="sk" style="width: 64px; height: 64px; border-radius: 50%"></span><div class="col grow" style="gap: 8px"><span class="sk" style="height: 14px; width: 40%"></span><span class="sk" style="height: 10px; width: 25%"></span></div><span class="sk" style="width: 72px; height: 26px; border-radius: 999px"></span></div>
+        <span class="sk" style="height: 36px; width: 50%"></span>
+        <div class="row"><span class="sk" style="width: 40px; height: 40px; border-radius: 12px"></span><div class="col grow" style="gap: 8px"><span class="sk" style="height: 12px; width: 60%"></span><span class="sk" style="height: 10px; width: 35%"></span></div><span class="sk" style="width: 60px; height: 14px"></span></div>
+        <div class="row"><span class="sk" style="width: 40px; height: 40px; border-radius: 12px"></span><div class="col grow" style="gap: 8px"><span class="sk" style="height: 12px; width: 50%"></span><span class="sk" style="height: 10px; width: 30%"></span></div><span class="sk" style="width: 60px; height: 14px"></span></div>
+      </div>
+    </div>
+    <div class="col" style="gap: 16px">
+      <h2 class="t-h3">Errors &amp; testnet</h2>
+      <div class="banner neg"><span class="ic i-alert" aria-hidden="true"></span><div class="grow"><strong>Can’t reach the network.</strong> Showing balances from 16:40. Nothing you do now will be lost.</div><button class="btn btn-secondary btn-sm">Retry</button></div>
+      <div class="card col" style="align-items: center; text-align: center; gap: 10px; padding: 32px"><span class="ic i-alert xl" aria-hidden="true" style="color: var(--neg)"></span><strong>We couldn’t load the timeline</strong><p class="t-sm t-2">The block explorer isn’t answering. Your money is safe; this is only the view.</p><button class="btn btn-primary btn-sm">Try again</button></div>
+      <div class="card row wrap" style="gap: 16px"><span class="amt lg">38.00<span class="cur">CCD</span></span><span class="testnet">Testnet</span><p class="t-xs t-3 grow">The Testnet tag sits next to every amount and in every header while JellyBean runs on test networks. It is removed by one flag.</p></div>
+    </div>
+  </section>
+
+  <section class="jb child" data-theme="{{theme}}" style="border-radius: 32px; padding: 32px; display: flex; flex-direction: column; gap: 16px">
+    <h2 class="t-h3">Child versions</h2>
+    <div class="g3">
+      <div class="card col" style="gap: 10px; border-width: 2px"><span class="ic i-pause lg" aria-hidden="true" style="color: var(--warn)"></span><strong>Bean is resting</strong><p class="t-sm t-2">Robin paused Bean for now. You can still do lessons!</p></div>
+      <div class="card col" style="gap: 10px; border-width: 2px"><span class="ic i-wallet lg" aria-hidden="true" style="color: var(--text-3)"></span><strong>Can’t reach the bank right now</strong><p class="t-sm t-2">Your beans are safe. Try again in a bit.</p><button class="btn btn-secondary btn-sm" style="align-self: flex-start">Try again</button></div>
+      <div class="card col" style="gap: 10px; border-width: 2px"><span class="sk" style="height: 18px; width: 60%"></span><span class="sk" style="height: 120px; border-radius: 24px"></span><span class="t-sm t-3">Loading your jar…</span></div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":2400}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>

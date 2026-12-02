@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kite &amp; Pebble product states at phone width</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/27b145265f1199c8d917b1c570088097">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&amp;family=Work+Sans:wght@400..600&amp;family=Figtree:wght@400..700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1330px; display: flex; gap: 80px; align-items: flex-start; font-family: Figtree, system-ui, sans-serif">
+  <div style="width: 390px; display: flex; flex-direction: column; gap: 12px">
+    <span style="font: 600 14px Figtree, sans-serif; color: #4B485C">Pay with your agent</span>
+    <div style="width: 390px; border-radius: 28px; overflow: hidden; border: 1px solid #D8CFBC"><dc-import name="StoreProduct" view="pay" hint-size="390px,1300px"></dc-import></div>
+  </div>
+  <div style="width: 390px; display: flex; flex-direction: column; gap: 12px">
+    <span style="font: 600 14px Figtree, sans-serif; color: #4B485C">Sold</span>
+    <div style="width: 390px; border-radius: 28px; overflow: hidden; border: 1px solid #D8CFBC"><dc-import name="StoreProduct" view="sold" hint-size="390px,1400px"></dc-import></div>
+  </div>
+  <div style="width: 390px; display: flex; flex-direction: column; gap: 12px">
+    <span style="font: 600 14px Figtree, sans-serif; color: #4B485C">Refused · with reason</span>
+    <div style="width: 390px; border-radius: 28px; overflow: hidden; border: 1px solid #D8CFBC"><dc-import name="StoreProduct" view="refused" hint-size="390px,1400px"></dc-import></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

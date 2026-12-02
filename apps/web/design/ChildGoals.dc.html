@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Maya’s goals</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/27b145265f1199c8d917b1c570088097">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Figtree:wght@400..700&amp;family=Lexend:wght@400..600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="jb child" data-theme="{{theme}}" style="width: 100%; display: flex; flex-direction: column">
+  <header style="display: flex; align-items: center; gap: 12px; padding: 16px clamp(16px, 3vw, 32px); flex-wrap: wrap">
+    <h1 class="t-h2" style="margin-right: auto">Goals</h1>
+    <span class="row" style="gap: 8px"><span class="t-sm t-3">My jar</span><span class="amt" style="font-size: 22px">4.50<span class="cur">CCD</span></span><span class="testnet">Testnet</span></span>
+  </header>
+
+  <main style="flex: 1; padding: 0 clamp(16px, 3vw, 32px) 32px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+    <sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+      <section class="card col" style="flex: 1 1 100%; align-items: center; text-align: center; gap: 16px; padding: 40px 24px; border-radius: var(--r-xl); background: var(--pos-soft); border-color: transparent; position: relative; overflow: hidden">
+        <svg viewBox="0 0 600 120" style="position: absolute; inset: 0 0 auto 0; width: 100%; height: 120px" aria-hidden="true"><ellipse cx="60" cy="30" rx="10" ry="6" fill="#7B5CF0" transform="rotate(-30 60 30)"></ellipse><ellipse cx="140" cy="70" rx="10" ry="6" fill="#F08A4B" transform="rotate(20 140 70)"></ellipse><ellipse cx="230" cy="24" rx="10" ry="6" fill="#E5566F" transform="rotate(40 230 24)"></ellipse><ellipse cx="380" cy="40" rx="10" ry="6" fill="#F2B84B" transform="rotate(-15 380 40)"></ellipse><ellipse cx="470" cy="80" rx="10" ry="6" fill="#4CA7E8" transform="rotate(30 470 80)"></ellipse><ellipse cx="545" cy="28" rx="10" ry="6" fill="#3DBE8B" transform="rotate(-40 545 28)"></ellipse></svg>
+        <span class="avatar xl av-grape"><svg viewBox="0 -4 64 68" aria-hidden="true"><path d="M33 9q2-7 7-8" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"></path><circle cx="41" cy="1" r="3" fill="currentColor"></circle><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path><circle cx="24" cy="31" r="3.2" fill="#1C1A2B"></circle><circle cx="40" cy="31" r="3.2" fill="#1C1A2B"></circle><path d="M25 39q7 8 14 0" stroke="#1C1A2B" stroke-width="2.6" fill="#1C1A2B" stroke-linecap="round"></path></svg></span>
+        <h2 class="t-h1">You did it, together!</h2>
+        <p style="font-size: 20px; max-width: 520px">The family saved 40 for the zoo trip. Robin will plan the day.</p>
+        <span class="pill pill-active" style="height: 36px; font-size: 16px"><span class="ic i-target" aria-hidden="true"></span>Goal reached · 40 of 40</span>
+        <button class="btn btn-secondary" onClick="{{reset}}">Back to goals</button>
+      </section>
+    </sc-if>
+
+    <section class="card col" style="flex: 999 1 460px; min-width: 0; gap: 18px; border-width: 2px; border-radius: var(--r-xl); padding: 28px">
+      <div class="row" style="gap: 16px">
+        <span style="width: 96px; height: 96px; border-radius: 24px; background: #DCF2E6; display: grid; place-items: center; flex: none"><svg viewBox="0 0 160 120" width="80" aria-hidden="true"><circle cx="122" cy="30" r="14" fill="#F2B84B"></circle><path d="M0 104 Q40 70 80 96 T160 90 V120 H0z" fill="#3DBE8B"></path><ellipse cx="96" cy="82" rx="22" ry="14" fill="#7B5CF0"></ellipse><circle cx="116" cy="72" r="9" fill="#7B5CF0"></circle></svg></span>
+        <div class="col" style="gap: 4px"><span class="t-sm t-3">Family goal</span><h2 class="t-h3">Trip to the zoo</h2></div>
+      </div>
+      <div class="col" style="gap: 8px">
+        <div class="progress" role="progressbar" aria-label="Zoo goal" aria-valuenow="{{pct}}" aria-valuemin="0" aria-valuemax="100"><span style="width: {{pctW}}"></span></div>
+        <div class="row between" style="font-size: 18px"><strong>{{saved}} saved</strong><span class="t-2">{{left}} to go</span></div>
+      </div>
+      <div class="row wrap" style="gap: 10px">
+        <span class="row" style="gap: 6px; font-size: 15px"><span class="avatar sm av-tangerine"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path></svg></span>You 4</span>
+        <span class="row" style="gap: 6px; font-size: 15px"><span class="avatar sm av-sky"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path></svg></span>Leo 2</span>
+        <span class="row" style="gap: 6px; font-size: 15px"><span class="avatar sm" style="--av-bg: var(--surface-3); color: var(--text); font-weight: 700; font-size: 13px">R</span>Robin 8</span>
+      </div>
+      <hr class="divider">
+      <h3 class="t-h4" style="font-size: 20px">Add from my jar</h3>
+      <div class="row wrap" style="gap: 10px" role="group" aria-label="How much to add">
+        <sc-for list="{{amts}}" as="a" hint-placeholder-count="3"><button type="button" class="btn" aria-pressed="{{a.on}}" onClick="{{a.pick}}" style="min-width: 96px; background: {{a.bg}}; color: {{a.fg}}; border: 2px solid {{a.border}}">+ {{a.label}}</button></sc-for>
+      </div>
+      <p class="t-2" style="font-size: 16px">Your jar will have <strong>{{after}}</strong> left. Money in a goal stays there until the family uses it.</p>
+      <button class="btn btn-primary" onClick="{{add}}" style="align-self: flex-start; min-width: 220px"><span class="ic i-target" aria-hidden="true"></span>Add {{pickLabel}} to the zoo</button>
+    </section>
+
+    <section class="card col" style="flex: 1 1 300px; gap: 14px; border-width: 2px; border-radius: var(--r-xl)">
+      <span class="t-sm t-3">My own goal</span>
+      <div class="row" style="gap: 12px"><span style="width: 56px; height: 56px; border-radius: 16px; background: #FFE7D7; display: grid; place-items: center"><span class="ic i-gift lg" aria-hidden="true" style="color: #9E4116"></span></span><h2 class="t-h4" style="font-size: 20px">Game console</h2></div>
+      <div class="progress" role="progressbar" aria-label="Game console goal" aria-valuenow="4" aria-valuemin="0" aria-valuemax="100"><span style="width: 4%"></span></div>
+      <span class="t-2" style="font-size: 16px">2 of 50 · a long one, and that’s okay</span>
+      <button class="btn btn-secondary btn-sm" style="align-self: flex-start">Add</button>
+    </section>
+  </main>
+
+  <nav aria-label="Main" style="position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 10px 16px 14px; background: var(--surface); border-top: 2px solid var(--border)">
+    <sc-for list="{{nav}}" as="t" hint-placeholder-count="5"><a href="{{t.href}}" aria-current="{{t.cur}}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 60px; border-radius: 18px; text-decoration: none; font-weight: 600; font-size: 14px; color: {{t.fg}}; background: {{t.bg}}"><span class="ic {{t.icon}} lg" aria-hidden="true"></span>{{t.label}}</a></sc-for>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"celebrate":{"editor":"boolean","default":false},"$preview":{"width":1180,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const done = s.done != null ? s.done : !!this.props.celebrate;
+    const pick = s.pick ?? 1;
+    const vals = [0.5, 1, 2];
+    const saved = done ? 40 : 14;
+    const amts = vals.map((v, i) => ({ label: v.toFixed(2), on: i === pick ? 'true' : 'false', pick: () => this.setState({ pick: i }), bg: i === pick ? 'var(--brand-soft)' : 'var(--surface)', fg: i === pick ? 'var(--brand-ink)' : 'var(--text)', border: i === pick ? 'var(--brand)' : 'var(--border-strong)' }));
+    const cur = 'goals';
+    const nav = [['home','Home','i-home','ChildHome.dc.html'],['chat','Bean','i-chat','ChildChat.dc.html'],['shop','Shop','i-store','ChildShop.dc.html'],['goals','Goals','i-target','ChildGoals.dc.html'],['me','My jar','i-clock','ChildActivity.dc.html']].map(([id, label, icon, href]) => ({ label, icon, href, cur: id === cur ? 'page' : 'false', fg: id === cur ? 'var(--brand-ink)' : 'var(--text-2)', bg: id === cur ? 'var(--brand-soft)' : 'transparent' }));
+    return {
+      theme: this.props.theme ?? 'light', done, amts, nav,
+      pct: Math.round(saved / 40 * 100), pctW: Math.round(saved / 40 * 100) + '%',
+      saved: saved + ' of 40', left: String(40 - saved),
+      after: (4.5 - vals[pick]).toFixed(2), pickLabel: vals[pick].toFixed(2),
+      add: () => this.setState({ done: true }), reset: () => this.setState({ done: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

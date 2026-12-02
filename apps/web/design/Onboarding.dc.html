@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Onboarding — prove you are over 18</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/27b145265f1199c8d917b1c570088097">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Figtree:wght@400..700&amp;family=Lexend:wght@400..600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="jb" data-theme="{{theme}}" style="width: 100%">
+  <header style="display: flex; align-items: center; gap: 16px; padding: 16px clamp(16px, 4vw, 40px); border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap">
+    <a class="logo" href="Landing.dc.html"><span class="avatar av-grape" style="width: 32px; height: 32px"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path><circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle><circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle><path d="M28 41q5 4 10 0" stroke="#1C1A2B" stroke-width="2.6" fill="none" stroke-linecap="round"></path></svg></span>JellyBean</a>
+    <ol class="hsteps hide-phone" style="margin-left: auto"><li class="done"><span class="n"><span class="ic i-check sm" aria-hidden="true"></span></span>Connect wallet</li><li class="sep" aria-hidden="true"></li><li class="on"><span class="n">2</span>Prove 18+</li><li class="sep" aria-hidden="true"></li><li><span class="n">3</span>Add your family</li></ol>
+    <span class="testnet show-narrow" style="margin-left: auto">Testnet</span>
+  </header>
+
+  <main style="max-width: 1240px; margin: 0 auto; padding: clamp(24px, 4vw, 48px) clamp(16px, 4vw, 40px); display: flex; flex-direction: column; gap: 28px">
+    <div class="col" style="gap: 8px; max-width: 700px">
+      <span class="t-label">Step 2 of 3</span>
+      <h1 class="t-h2">Prove you’re over 18 — without sharing your birthdate</h1>
+      <p class="t-2">Your Concordium wallet makes a zero-knowledge proof from the ID you already verified there. We only learn “over 18: yes”. It’s done once and linked to your wallet.</p>
+    </div>
+
+    <div class="g3" style="align-items: stretch">
+      <section class="card col" style="gap: 14px">
+        <span class="t-label">A · Connect</span>
+        <h2 class="t-h4">Connect your wallet</h2>
+        <button class="btn btn-secondary btn-block" style="justify-content: flex-start"><span class="chain chain-ccd" style="border: 0; background: transparent; padding: 0"><span class="glyph" aria-hidden="true"></span></span>Concordium Browser Wallet<span class="ic i-chevron" aria-hidden="true" style="margin-left: auto"></span></button>
+        <button class="btn btn-secondary btn-block" style="justify-content: flex-start"><span class="ic i-qr" aria-hidden="true"></span>Concordium mobile (scan)<span class="ic i-chevron" aria-hidden="true" style="margin-left: auto"></span></button>
+        <div class="banner warn"><span class="ic i-wallet" aria-hidden="true"></span><div><strong>Wallet disconnected.</strong> Reconnect to keep going — your progress is saved.</div></div>
+        <a class="t-sm" href="#">I don’t have a Concordium wallet yet</a>
+      </section>
+
+      <section class="card col" style="gap: 14px">
+        <span class="t-label">B · Request</span>
+        <h2 class="t-h4">We’ll ask your wallet one question</h2>
+        <div class="well col" style="gap: 10px">
+          <div class="row"><span class="ic i-check" aria-hidden="true" style="color: var(--pos)"></span><span class="t-sm"><strong>Shared:</strong> you are over 18</span></div>
+          <div class="row"><span class="ic i-x" aria-hidden="true" style="color: var(--text-3)"></span><span class="t-sm"><strong>Not shared:</strong> birthdate, name, ID number, country</span></div>
+        </div>
+        <div class="row between t-sm"><span class="t-2">Connected</span><span class="hash">4Gm2…x8Rt <span class="ic i-copy" aria-hidden="true"></span></span></div>
+        <button class="btn btn-primary btn-block" style="margin-top: auto"><span class="ic i-shield" aria-hidden="true"></span>Request proof</button>
+      </section>
+
+      <section class="card col" style="gap: 14px">
+        <span class="t-label">C · Waiting</span>
+        <h2 class="t-h4">Approve in your wallet</h2>
+        <div class="well row" style="gap: 14px"><span class="sk" style="width: 40px; height: 40px; border-radius: 50%"></span><div class="col" style="gap: 2px"><strong class="t-sm">Waiting for approval…</strong><span class="t-xs t-3">Open your Concordium wallet. The request is called “JellyBean — age over 18”.</span></div></div>
+        <ol class="steps">
+          <li class="done"><span class="dot"><span class="ic i-check sm" aria-hidden="true"></span></span><div class="t">Request sent</div></li>
+          <li class="current"><span class="dot">2</span><div><div class="t">You approve in wallet</div><div class="s">No time limit</div></div></li>
+          <li><span class="dot">3</span><div class="t">Proof recorded on chain</div></li>
+        </ol>
+        <button class="btn btn-ghost btn-block" style="margin-top: auto">Cancel request</button>
+      </section>
+
+      <section class="card col" style="gap: 14px">
+        <span class="t-label">D · Declined</span>
+        <span class="pill pill-unverified" style="align-self: flex-start"><span class="ic i-x" aria-hidden="true"></span>Declined in wallet</span>
+        <h2 class="t-h4">No proof was shared</h2>
+        <p class="t-sm t-2">You said no in your wallet, so nothing left it. You can try again whenever you’re ready. Without a proof, agents can’t be created.</p>
+        <div class="row wrap" style="margin-top: auto"><button class="btn btn-primary">Try again</button><button class="btn btn-ghost">Why we ask</button></div>
+      </section>
+
+      <section class="card col" style="gap: 14px">
+        <span class="t-label">E · Failed</span>
+        <span class="pill pill-failed" style="align-self: flex-start"><span class="ic i-alert" aria-hidden="true"></span>Couldn’t verify</span>
+        <h2 class="t-h4">The proof didn’t check out</h2>
+        <p class="t-sm t-2">Your wallet’s identity doesn’t include an age we can prove, or it has expired. Renew the identity in your wallet, then try again.</p>
+        <div class="hash" style="align-self: flex-start">error: IDENTITY_EXPIRED</div>
+        <div class="row wrap" style="margin-top: auto"><button class="btn btn-primary">Try again</button><a class="btn btn-ghost" href="#">Get help</a></div>
+      </section>
+
+      <section class="card col" style="gap: 14px; background: var(--pos-soft); border-color: transparent">
+        <span class="t-label">F · Verified</span>
+        <span class="avatar lg" style="--av-bg: var(--surface); color: var(--pos)"><span class="ic i-shield xl" aria-hidden="true"></span></span>
+        <h2 class="t-h3">You’re a verified adult</h2>
+        <p class="t-sm t-2">Shops will see “verified adult: yes” on every agent you create. Nothing else.</p>
+        <div class="row wrap" style="gap: 10px"><span class="pill pill-verified"><span class="ic i-shield" aria-hidden="true"></span>Verified adult</span><a class="xlink" href="#">proof 3kBx…Qm7P <span class="ic i-external" aria-hidden="true"></span></a></div>
+        <a class="btn btn-primary btn-block" href="CreateAgent.dc.html" style="margin-top: auto">Add your first child <span class="ic i-arrow" aria-hidden="true"></span></a>
+      </section>
+    </div>
+
+    <section class="card col" style="gap: 16px; align-items: center; text-align: center; padding: 48px 24px">
+      <span class="avatar xl av-grape"><svg viewBox="0 -4 64 68" aria-hidden="true"><path d="M33 9q2-7 7-8" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"></path><circle cx="41" cy="1" r="3" fill="currentColor"></circle><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path><circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle><circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle><path d="M28 41q5 4 10 0" stroke="#1C1A2B" stroke-width="2.6" fill="none" stroke-linecap="round"></path></svg></span>
+      <h2 class="t-h3">Empty state · no children yet</h2>
+      <p class="t-2" style="max-width: 460px">Once you’re verified, add a child to give them their own agent. You choose the rules; you can change or pause them any time.</p>
+      <a class="btn btn-primary" href="CreateAgent.dc.html"><span class="ic i-plus" aria-hidden="true"></span>Add a child</a>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>

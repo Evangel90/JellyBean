@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings — JellyBean</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/27b145265f1199c8d917b1c570088097">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Figtree:wght@400..700&amp;family=Lexend:wght@400..600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="jb" data-theme="{{theme}}" style="width: 100%">
+<div class="shell">
+  <aside class="side" aria-label="Main">
+    <a class="logo" href="FamilyHome.dc.html" style="padding: 4px 12px 20px"><span class="avatar av-grape" style="width: 32px; height: 32px"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path><circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle><circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle><path d="M28 41q5 4 10 0" stroke="#1C1A2B" stroke-width="2.6" fill="none" stroke-linecap="round"></path></svg></span>JellyBean</a>
+    <a class="nav" href="FamilyHome.dc.html"><span class="ic i-home" aria-hidden="true"></span>Family</a>
+    <a class="nav" href="Timeline.dc.html"><span class="ic i-clock" aria-hidden="true"></span>Timeline</a>
+    <a class="nav" href="Treasury.dc.html"><span class="ic i-wallet" aria-hidden="true"></span>Treasury</a>
+    <a class="nav" href="Goals.dc.html"><span class="ic i-target" aria-hidden="true"></span>Goals</a>
+    <a class="nav" href="ShopManager.dc.html"><span class="ic i-store" aria-hidden="true"></span>Family shop</a>
+    <a class="nav" href="Lessons.dc.html"><span class="ic i-book" aria-hidden="true"></span>Lessons</a>
+    <a class="nav" href="Settings.dc.html" aria-current="page"><span class="ic i-settings" aria-hidden="true"></span>Settings</a>
+  </aside>
+  <div class="main">
+    <header class="mbar"><strong>Settings</strong><span class="testnet" style="margin-left: auto">Testnet</span></header>
+    <header class="topbar"><span class="t-sm" style="font-weight: 600">Settings</span><span class="testnet" style="margin-left: auto">Testnet</span></header>
+    <main class="page">
+      <h1 class="t-h2">Settings</h1>
+      <div class="g2" style="align-items: start">
+        <div class="col" style="gap: 20px">
+          <section class="card col" style="gap: 14px">
+            <h2 class="t-h4">Profile</h2>
+            <div class="field"><label for="s-name">Name your family sees</label><input id="s-name" class="input" value="Robin"></div>
+            <div class="field"><label for="s-mail">Email for notifications</label><input id="s-mail" class="input" value="robin@example.com"><span class="hint">Optional. Never shared with shops.</span></div>
+            <div class="field"><span class="lbl">Theme</span><div class="seg" role="group" aria-label="Theme"><button type="button" aria-pressed="false">Light</button><button type="button" aria-pressed="false">Dark</button><button type="button" aria-pressed="true">Match device</button></div></div>
+          </section>
+
+          <section class="card col" style="gap: 14px">
+            <h2 class="t-h4">Wallet &amp; verification</h2>
+            <div class="row between wrap"><div class="row"><span class="chain chain-ccd"><span class="glyph" aria-hidden="true"></span>Concordium</span><span class="hash">4Gm2…x8Rt <span class="ic i-copy" aria-hidden="true"></span></span></div><span class="pill pill-active"><span class="ic i-check" aria-hidden="true"></span>Connected</span></div>
+            <div class="row between wrap"><span class="pill pill-verified"><span class="ic i-shield" aria-hidden="true"></span>Verified adult</span><a class="xlink" href="#">proof 3kBx…Qm7P · 14 Nov <span class="ic i-external" aria-hidden="true"></span></a></div>
+            <p class="t-xs t-3">Your proof says “over 18” and nothing else. If you switch wallets you’ll prove again with the new one.</p>
+            <div class="row wrap" style="gap: 8px"><button class="btn btn-secondary btn-sm">Switch wallet</button><button class="btn btn-ghost btn-sm">Disconnect</button></div>
+          </section>
+
+          <section class="card col" style="gap: 12px">
+            <div class="row between"><h2 class="t-h4">Co-guardians</h2><button class="btn btn-secondary btn-sm"><span class="ic i-plus sm" aria-hidden="true"></span>Invite</button></div>
+            <p class="t-sm t-2">A second adult who can pause agents and approve requests. They must prove they’re over 18 with their own wallet.</p>
+            <div class="row between"><div class="row"><span class="avatar" style="--av-bg: var(--surface-3); color: var(--text); font-weight: 700">R</span><div><strong class="t-sm">Robin (you)</strong><div class="t-xs t-3">Owner</div></div></div><span class="pill pill-verified"><span class="ic i-shield" aria-hidden="true"></span>Verified</span></div>
+            <div class="row between"><div class="row"><span class="avatar" style="--av-bg: var(--surface-3); color: var(--text); font-weight: 700">S</span><div><strong class="t-sm">Sam</strong><div class="t-xs t-3">Invited 30 Nov · link expires in 5 days</div></div></div><span class="pill pill-unverified"><span class="ic i-clock" aria-hidden="true"></span>Not yet verified</span></div>
+          </section>
+        </div>
+
+        <div class="col" style="gap: 20px">
+          <section class="card" style="padding: 20px 24px 8px">
+            <div class="section-head"><h2 class="t-h4">Notifications</h2><span class="t-xs t-3">Push · Email</span></div>
+            <sc-for list="{{notes}}" as="n" hint-placeholder-count="5">
+              <div class="rule"><div><div class="name">{{n.name}}</div><div class="desc">{{n.desc}}</div></div><span class="switch {{n.push}}" role="switch" aria-checked="{{n.pushB}}" aria-label="{{n.name}} push"><span class="track" aria-hidden="true"></span></span><span class="switch {{n.mail}}" role="switch" aria-checked="{{n.mailB}}" aria-label="{{n.name}} email"><span class="track" aria-hidden="true"></span></span></div>
+            </sc-for>
+          </section>
+
+          <section class="card col" style="gap: 12px">
+            <h2 class="t-h4">Data &amp; privacy</h2>
+            <div class="well col" style="gap: 8px">
+              <div class="row t-sm"><span class="ic i-check sm" aria-hidden="true" style="color: var(--pos)"></span>We keep: first names, bean choice, age band, rules, activity</div>
+              <div class="row t-sm"><span class="ic i-x sm" aria-hidden="true" style="color: var(--text-3)"></span>We never keep: photos, birthdates, surnames, locations</div>
+              <div class="row t-sm"><span class="ic i-info sm" aria-hidden="true" style="color: var(--info)"></span>On chain (public, permanent): band, limits, status, payments, refusals</div>
+            </div>
+            <div class="row wrap" style="gap: 8px"><button class="btn btn-secondary btn-sm"><span class="ic i-external sm" aria-hidden="true"></span>Export CSV</button><button class="btn btn-secondary btn-sm">Export JSON</button></div>
+            <hr class="divider">
+            <div class="row between wrap" style="gap: 10px"><div><strong class="t-sm">Delete a child’s profile</strong><div class="t-xs t-3">Removes name and bean here. On-chain records stay, with no name attached.</div></div><button class="btn btn-danger-outline btn-sm">Delete…</button></div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <nav class="tabbar" aria-label="Main"><a href="FamilyHome.dc.html"><span class="ic i-home" aria-hidden="true"></span>Family</a><a href="Timeline.dc.html"><span class="ic i-clock" aria-hidden="true"></span>Timeline</a><a href="Treasury.dc.html"><span class="ic i-wallet" aria-hidden="true"></span>Treasury</a><a href="Goals.dc.html"><span class="ic i-target" aria-hidden="true"></span>Goals</a><a href="Settings.dc.html" aria-current="page"><span class="ic i-settings" aria-hidden="true"></span>More</a></nav>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const N = [
+      ['Refusals','When a shop says no to an agent',1,0],
+      ['Requests from kids','“Ask a parent” approvals · later',1,1],
+      ['Low treasury','Below 2 weeks of allowance',1,1],
+      ['Goal reached','Any shared goal hits its target',1,0],
+      ['Weekly summary','Mondays, after allowance · later',0,1]
+    ];
+    const notes = N.map(([name, desc, p, m]) => ({ name, desc, push: p ? 'on' : '', pushB: p ? 'true' : 'false', mail: m ? 'on' : '', mailB: m ? 'true' : 'false' }));
+    return { theme: this.props.theme ?? 'light', notes };
+  }
+}
+</script>
+</body>
+</html>

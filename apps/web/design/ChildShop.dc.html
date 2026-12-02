@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Maya’s shop</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/27b145265f1199c8d917b1c570088097">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Figtree:wght@400..700&amp;family=Lexend:wght@400..600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="jb child" data-theme="{{theme}}" style="width: 100%; display: flex; flex-direction: column">
+  <header style="display: flex; align-items: center; gap: 12px; padding: 16px clamp(16px, 3vw, 32px); flex-wrap: wrap">
+    <h1 class="t-h2" style="margin-right: auto">Shop</h1>
+    <span class="row" style="gap: 8px"><span class="t-sm t-3">My jar</span><span class="amt" style="font-size: 22px">4.50<span class="cur">CCD</span></span><span class="testnet">Testnet</span></span>
+  </header>
+
+  <main style="flex: 1; padding: 0 clamp(16px, 3vw, 32px) 32px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+    <div class="col" style="flex: 999 1 520px; min-width: 0; gap: 18px">
+      <div class="seg" role="group" aria-label="Which shop" style="align-self: flex-start; border-radius: 999px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="border-radius: 999px; min-height: 48px; font-size: 16px; padding: 0 20px">{{t.label}}</button></sc-for></div>
+      <p class="t-2" style="font-size: 16px">You can spend up to <strong>2 at a time</strong>. Things for older kids are marked.</p>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px">
+        <sc-for list="{{items}}" as="it" hint-placeholder-count="6">
+          <article class="shop {{it.lock}}">
+            <div class="pic" style="background: {{it.bg}}"><span class="age {{it.ageCls}}">{{it.age}}</span><span class="ic {{it.icon}}" aria-hidden="true" style="width: 48px; height: 48px; color: {{it.fg}}"></span></div>
+            <div class="body">
+              <strong style="font-size: 18px">{{it.name}}</strong>
+              <span class="amt" style="font-size: 18px">{{it.price}}<span class="cur">CCD</span></span>
+              <span class="why" style="color: {{it.whyColor}}"><span class="ic {{it.whyIcon}} sm" aria-hidden="true"></span>{{it.why}}</span>
+              <sc-if value="{{it.can}}" hint-placeholder-val="{{ true }}"><button class="btn btn-primary btn-sm" style="margin-top: auto"><span class="ic i-chat sm" aria-hidden="true"></span>Ask Bean</button></sc-if>
+              <sc-if value="{{it.goal}}" hint-placeholder-val="{{ false }}"><button class="btn btn-secondary btn-sm" style="margin-top: auto"><span class="ic i-target sm" aria-hidden="true"></span>Save for it</button></sc-if>
+            </div>
+          </article>
+        </sc-for>
+      </div>
+    </div>
+
+    <aside class="card col" style="flex: 1 1 300px; gap: 16px; border-width: 2px; border-radius: var(--r-xl)" aria-label="Buying with Bean">
+      <span class="t-label" style="font-size: 13px">Buying with Bean</span>
+      <div class="row" style="gap: 12px"><span class="avatar av-grape"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path><circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle><circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle><path d="M28 41q5 4 10 0" stroke="#1C1A2B" stroke-width="2.6" fill="none" stroke-linecap="round"></path></svg></span><div class="bubble agent" style="max-width: none; font-size: 16px">Story book is 1.00. You’ll have 3.50 left. Shall I buy it?</div></div>
+      <div class="row" style="gap: 10px"><button class="btn btn-primary" style="flex: 1">Yes, buy it</button><button class="btn btn-secondary" style="flex: 1">Not now</button></div>
+      <hr class="divider">
+      <ol class="steps">
+        <li class="done"><span class="dot"><span class="ic i-check sm" aria-hidden="true"></span></span><div class="t" style="font-size: 16px">Ask Bean</div></li>
+        <li class="current"><span class="dot">2</span><div class="t" style="font-size: 16px">Say yes</div></li>
+        <li><span class="dot">3</span><div class="t" style="font-size: 16px">Get your receipt</div></li>
+      </ol>
+      <div class="well col" style="gap: 6px; border-radius: 18px">
+        <div class="row between"><strong class="row" style="gap: 6px"><span class="ic i-check" aria-hidden="true" style="color: var(--pos)"></span>Receipt</strong><span class="t-sm t-3">16:47</span></div>
+        <div class="row between"><span>Story book</span><span class="amt">−1.00<span class="cur">CCD</span></span></div>
+        <span class="t-sm t-3">Jar now 3.50 · ask Robin for your book</span>
+      </div>
+    </aside>
+  </main>
+
+  <nav aria-label="Main" style="position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 10px 16px 14px; background: var(--surface); border-top: 2px solid var(--border)">
+    <sc-for list="{{nav}}" as="t" hint-placeholder-count="5"><a href="{{t.href}}" aria-current="{{t.cur}}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 60px; border-radius: 18px; text-decoration: none; font-weight: 600; font-size: 14px; color: {{t.fg}}; background: {{t.bg}}"><span class="ic {{t.icon}} lg" aria-hidden="true"></span>{{t.label}}</a></sc-for>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1180,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const shop = (this.state && this.state.shop) || 'family';
+    const ok = { whyIcon: 'i-check', why: 'You can buy this', whyColor: 'var(--pos)', can: true, goal: false, lock: '', ageCls: '' };
+    const F = [
+      { name: 'Story book', price: '1.00', age: '6+', icon: 'i-book', bg: '#E9E3FF', fg: '#5236C8', ...ok },
+      { name: 'Stickers', price: '0.50', age: '6+', icon: 'i-gift', bg: '#FCEFCC', fg: '#8A5300', ...ok },
+      { name: 'Pick Friday’s film', price: '1.00', age: '6+', icon: 'i-target', bg: '#DCF2E6', fg: '#12704F', ...ok },
+      { name: 'Space game', price: '1.50', age: '13+', icon: 'i-play', bg: '#DCEEFC', fg: '#1D5CB4', whyIcon: 'i-lock', why: 'For ages 13 and up', whyColor: 'var(--text-2)', can: false, goal: false, lock: 'locked', ageCls: 'blocked' },
+      { name: 'Game console', price: '50.00', age: '6+', icon: 'i-gift', bg: '#FFE7D7', fg: '#9E4116', whyIcon: 'i-info', why: 'More than 2 at a time', whyColor: 'var(--text-2)', can: false, goal: true, lock: 'locked', ageCls: '' }
+    ];
+    const P = [
+      { name: 'Kite kit', price: '1.80', age: '6+', icon: 'i-play', bg: '#DCEEFC', fg: '#1D5CB4', ...ok },
+      { name: 'Comic pack', price: '2.00', age: '8+', icon: 'i-book', bg: '#FBE3E7', fg: '#AF2440', ...ok },
+      { name: 'Puzzle box', price: '3.00', age: '8+', icon: 'i-gift', bg: '#FCEFCC', fg: '#8A5300', whyIcon: 'i-info', why: 'More than 2 at a time', whyColor: 'var(--text-2)', can: false, goal: true, lock: 'locked', ageCls: '' }
+    ];
+    const tabs = [['family','Family shop'],['partner','Kite & Pebble']].map(([id, label]) => ({ label, on: id === shop ? 'true' : 'false', pick: () => this.setState({ shop: id }) }));
+    const cur = 'shop';
+    const nav = [['home','Home','i-home','ChildHome.dc.html'],['chat','Bean','i-chat','ChildChat.dc.html'],['shop','Shop','i-store','ChildShop.dc.html'],['goals','Goals','i-target','ChildGoals.dc.html'],['me','My jar','i-clock','ChildActivity.dc.html']].map(([id, label, icon, href]) => ({ label, icon, href, cur: id === cur ? 'page' : 'false', fg: id === cur ? 'var(--brand-ink)' : 'var(--text-2)', bg: id === cur ? 'var(--brand-soft)' : 'transparent' }));
+    return { theme: this.props.theme ?? 'light', items: shop === 'family' ? F : P, tabs, nav };
+  }
+}
+</script>
+</body>
+</html>

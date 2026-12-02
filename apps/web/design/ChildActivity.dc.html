@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My activity</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/27b145265f1199c8d917b1c570088097">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Figtree:wght@400..700&amp;family=Lexend:wght@400..600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="jb child" data-theme="{{theme}}" style="width: 100%; display: flex; flex-direction: column">
+  <header style="display: flex; align-items: center; gap: 12px; padding: 16px clamp(16px, 3vw, 32px); flex-wrap: wrap">
+    <h1 class="t-h2" style="margin-right: auto">My jar story</h1>
+    <span class="testnet">Testnet</span>
+  </header>
+
+  <main style="flex: 1; padding: 0 clamp(16px, 3vw, 32px) 32px; display: flex; flex-direction: column; gap: 20px; max-width: 980px; width: 100%; margin: 0 auto">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px">
+      <div class="card col" style="gap: 4px; border-width: 2px; background: var(--pos-soft); border-color: transparent"><span class="row" style="gap: 6px; font-weight: 600"><span class="ic i-gift" aria-hidden="true" style="color: var(--pos)"></span>Earned</span><span class="amt" style="font-size: 28px; color: var(--pos)">+5.50</span></div>
+      <div class="card col" style="gap: 4px; border-width: 2px; background: var(--brand-soft); border-color: transparent"><span class="row" style="gap: 6px; font-weight: 600"><span class="ic i-target" aria-hidden="true" style="color: var(--brand-ink)"></span>Saved</span><span class="amt" style="font-size: 28px">1.00</span></div>
+      <div class="card col" style="gap: 4px; border-width: 2px"><span class="row" style="gap: 6px; font-weight: 600"><span class="ic i-bag" aria-hidden="true" style="color: var(--text-2)"></span>Spent</span><span class="amt" style="font-size: 28px">1.00</span></div>
+      <div class="card col" style="gap: 4px; border-width: 2px"><span class="row" style="gap: 6px; font-weight: 600"><span class="ic i-info" aria-hidden="true" style="color: var(--warn)"></span>Shop said no</span><span class="amt" style="font-size: 28px">3</span></div>
+    </div>
+    <p class="t-3" style="font-size: 15px">This week · amounts in CCD</p>
+
+    <sc-for list="{{days}}" as="d" hint-placeholder-count="2">
+      <section class="col" style="gap: 10px">
+        <h2 class="t-h4" style="font-size: 20px">{{d.day}}</h2>
+        <div class="card" style="padding: 4px 20px; border-width: 2px; border-radius: var(--r-lg)">
+          <sc-for list="{{d.rows}}" as="r" hint-placeholder-count="3">
+            <div class="row" style="gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--border)">
+              <span class="tl-ico {{r.ico}}" style="width: 48px; height: 48px; border-radius: 16px"><span class="ic {{r.icon}} lg" aria-hidden="true"></span></span>
+              <div class="grow col" style="gap: 2px"><strong>{{r.what}}</strong><span class="t-sm t-2">{{r.sub}}</span></div>
+              <span class="amt {{r.cls}}" style="font-size: 20px">{{r.amt}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+
+    <div class="card col" style="align-items: center; text-align: center; gap: 10px; border-style: dashed; border-width: 2px; padding: 28px">
+      <span class="t-label" style="font-size: 12px">Empty state</span>
+      <span class="avatar lg av-grape"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path><circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle><circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle><path d="M28 41q5 4 10 0" stroke="#1C1A2B" stroke-width="2.6" fill="none" stroke-linecap="round"></path></svg></span>
+      <strong style="font-size: 20px">Nothing here yet</strong>
+      <p class="t-2" style="font-size: 16px">Finish a lesson to earn your first beans.</p>
+      <a class="btn btn-primary btn-sm" href="LessonPlayer.dc.html">Start a lesson</a>
+    </div>
+  </main>
+
+  <nav aria-label="Main" style="position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 10px 16px 14px; background: var(--surface); border-top: 2px solid var(--border)">
+    <sc-for list="{{nav}}" as="t" hint-placeholder-count="5"><a href="{{t.href}}" aria-current="{{t.cur}}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 60px; border-radius: 18px; text-decoration: none; font-weight: 600; font-size: 14px; color: {{t.fg}}; background: {{t.bg}}"><span class="ic {{t.icon}} lg" aria-hidden="true"></span>{{t.label}}</a></sc-for>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1180,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = (ico, icon, what, sub, amt, cls) => ({ ico, icon, what, sub, amt, cls });
+    const days = [
+      { day: 'Today', rows: [
+        R('no', 'i-info', 'Shop said no: Game console', 'It costs more than 2 at a time', '—', ''),
+        R('no', 'i-info', 'Shop said no: Space game', 'It is for ages 13 and up', '—', ''),
+        R('out', 'i-bag', 'Bought a story book', 'Family shop', '−1.00', ''),
+        R('in', 'i-gift', 'Lesson reward', 'Needs and wants', '+0.50', 'pos'),
+        R('goal', 'i-target', 'Saved for the zoo', 'Family goal', '1.00', '')
+      ]},
+      { day: 'Monday', rows: [
+        R('in', 'i-calendar', 'Allowance', 'From Robin', '+5.00', 'pos'),
+        R('no', 'i-pause', 'Shop said no: Stickers', 'Bean was resting (paused)', '—', '')
+      ]}
+    ];
+    const cur = 'me';
+    const nav = [['home','Home','i-home','ChildHome.dc.html'],['chat','Bean','i-chat','ChildChat.dc.html'],['shop','Shop','i-store','ChildShop.dc.html'],['goals','Goals','i-target','ChildGoals.dc.html'],['me','My jar','i-clock','ChildActivity.dc.html']].map(([id, label, icon, href]) => ({ label, icon, href, cur: id === cur ? 'page' : 'false', fg: id === cur ? 'var(--brand-ink)' : 'var(--text-2)', bg: id === cur ? 'var(--brand-soft)' : 'transparent' }));
+    return { theme: this.props.theme ?? 'light', days, nav };
+  }
+}
+</script>
+</body>
+</html>

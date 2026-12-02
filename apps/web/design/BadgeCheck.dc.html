@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Check an agent badge — JellyBean</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/27b145265f1199c8d917b1c570088097">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Figtree:wght@400..700&amp;family=Lexend:wght@400..600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="jb" data-theme="{{theme}}" style="width: 100%; display: flex; flex-direction: column">
+  <nav style="display: flex; align-items: center; gap: 16px; padding: 18px clamp(16px, 4vw, 56px); border-bottom: 1px solid var(--border)">
+    <a class="logo" href="Landing.dc.html"><span class="avatar av-grape" style="width: 36px; height: 36px"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path><circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle><circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle><path d="M28 41q5 4 10 0" stroke="#1C1A2B" stroke-width="2.6" fill="none" stroke-linecap="round"></path></svg></span>JellyBean</a>
+    <span class="t-sm t-3 hide-phone">Badge check</span>
+    <span class="testnet" style="margin-left: auto">Testnet</span>
+  </nav>
+
+  <main style="max-width: 1080px; width: 100%; margin: 0 auto; padding: clamp(28px, 6vw, 72px) clamp(16px, 4vw, 40px); display: flex; flex-direction: column; gap: 32px">
+    <div class="col" style="gap: 12px; max-width: 680px">
+      <h1 class="t-h1">Check an agent badge</h1>
+      <p class="t-lead">See whether an agent is allowed to pay, and whether a verified adult stands behind it. This page never shows who the child or parent is.</p>
+    </div>
+
+    <form class="card row wrap stack-phone" style="gap: 12px; padding: 16px" onSubmit="{{submit}}">
+      <label for="badge-id" class="t-sm" style="font-weight: 600; width: 100%">Badge ID or agent number</label>
+      <div class="input-group grow" style="min-width: 240px"><span class="ic i-search" aria-hidden="true" style="color: var(--text-3)"></span><input id="badge-id" value="JyP9Vd7z2nNJMgAatVwM3" style="font-family: var(--font-mono); font-size: 14px"></div>
+      <button type="button" class="btn btn-secondary"><span class="ic i-qr" aria-hidden="true"></span>Scan QR</button>
+      <button type="submit" class="btn btn-primary">Check</button>
+    </form>
+
+    <div class="row wrap" style="gap: 10px">
+      <span class="t-xs t-3">Preview result:</span>
+      <div class="seg" role="group" aria-label="Preview result state">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
+      </div>
+    </div>
+
+    <sc-if value="{{isFound}}" hint-placeholder-val="{{ true }}">
+      <section class="card pad-lg" aria-live="polite" style="display: flex; flex-wrap: wrap; gap: 32px">
+        <div class="col" style="flex: 1 1 380px; gap: 22px; min-width: 0">
+          <div class="row wrap between">
+            <div class="row" style="gap: 12px"><span class="avatar lg" style="--av-bg: var(--surface-2); color: var(--text-2)"><span class="ic i-shield xl" aria-hidden="true"></span></span><div><h2 class="t-h3">Agent #1628</h2><span class="hash">JyP9Vd…gAatVwM3 <span class="ic i-copy" aria-hidden="true"></span></span></div></div>
+            <span class="pill {{r.pillCls}}" style="height: 32px; font-size: 13px"><span class="ic {{r.pillIcon}}" aria-hidden="true"></span>{{r.pill}}</span>
+          </div>
+          <div class="banner {{r.bannerCls}}"><span class="ic {{r.bannerIcon}}" aria-hidden="true"></span><div><strong>{{r.headline}}</strong> {{r.sub}}</div></div>
+          <dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+            <div class="well col" style="gap: 4px"><dt class="t-label">Verified adult</dt><dd style="margin: 0; font-weight: 650" class="row"><span class="ic i-shield" aria-hidden="true" style="color: var(--pos)"></span>Yes · proof on chain</dd></div>
+            <div class="well col" style="gap: 4px"><dt class="t-label">Age band</dt><dd style="margin: 0; font-weight: 650">8–12</dd></div>
+            <div class="well col" style="gap: 4px"><dt class="t-label">Limit per purchase</dt><dd style="margin: 0; font-weight: 650">2.00 CCD</dd></div>
+            <div class="well col" style="gap: 4px"><dt class="t-label">Chains</dt><dd style="margin: 0" class="row wrap"><span class="chain chain-ccd"><span class="glyph" aria-hidden="true"></span>Concordium</span><span class="chain chain-eth"><span class="glyph" aria-hidden="true"></span>Ethereum</span></dd></div>
+          </dl>
+          <div class="row wrap" style="gap: 16px"><a class="xlink" href="#">Rules record · block 12,984,113 <span class="ic i-external" aria-hidden="true"></span></a><a class="xlink" href="#">Adult proof · 3kBx…Qm7P <span class="ic i-external" aria-hidden="true"></span></a></div>
+        </div>
+        <div class="col" style="flex: 0 1 220px; align-items: center; gap: 10px">
+          <img src="/_blob/40f473619029ee592ccafa77920fd86c" alt="QR code for this badge" style="width: 180px; height: 180px; border-radius: 12px; border: 1px solid var(--border)">
+          <span class="t-xs t-3">Checked {{r.time}}</span>
+        </div>
+      </section>
+    </sc-if>
+    <sc-if value="{{isMissing}}" hint-placeholder-val="{{ false }}">
+      <section class="card pad-lg col" style="gap: 12px; align-items: flex-start">
+        <span class="pill pill-unverified"><span class="ic i-alert" aria-hidden="true"></span>Not found</span>
+        <h2 class="t-h3">No agent with that badge</h2>
+        <p class="t-2">Check the characters, or scan the QR code instead. If you’re a shop: treat this as “no verified adult” and don’t take payment.</p>
+      </section>
+    </sc-if>
+
+    <section class="g3">
+      <div class="col" style="gap: 6px"><span class="ic i-lock" aria-hidden="true" style="color: var(--text-3)"></span><strong>What you can’t see</strong><p class="t-sm t-2">Names, faces, birthdates, places, balances, purchases. None of it is on this page or in the badge.</p></div>
+      <div class="col" style="gap: 6px"><span class="ic i-shield" aria-hidden="true" style="color: var(--text-3)"></span><strong>How “verified adult” works</strong><p class="t-sm t-2">The parent proved they’re over 18 with a zero-knowledge proof. Only the yes/no is recorded.</p></div>
+      <div class="col" style="gap: 6px"><span class="ic i-store" aria-hidden="true" style="color: var(--text-3)"></span><strong>Running a shop?</strong><p class="t-sm t-2"><a href="MerchantDocs.dc.html">Add this check to your checkout</a> in a few lines.</p></div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"result":{"editor":"enum","options":["active","paused","revoked","missing"],"default":"active"},"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const cur = (this.state && this.state.result) || this.props.result || 'active';
+    const R = {
+      active: { pill: 'Active', pillCls: 'pill-active', pillIcon: 'i-check', bannerCls: 'pos', bannerIcon: 'i-check', headline: 'Can pay within its rules.', sub: 'A verified adult is accountable for this agent.' },
+      paused: { pill: 'Paused', pillCls: 'pill-paused', pillIcon: 'i-pause', bannerCls: 'warn', bannerIcon: 'i-pause', headline: 'Paused by its guardian.', sub: 'Refuse payment for now. Nothing is wrong with the badge.' },
+      revoked: { pill: 'Revoked', pillCls: 'pill-revoked', pillIcon: 'i-x', bannerCls: 'neg', bannerIcon: 'i-x', headline: 'Revoked for good.', sub: 'This agent can never pay again. Refuse payment.' }
+    };
+    const r = R[cur] || R.active;
+    const tabs = [['active','Active'],['paused','Paused'],['revoked','Revoked'],['missing','Not found']].map(([id, label]) => ({ label, on: id === cur ? 'true' : 'false', pick: () => this.setState({ result: id }) }));
+    return { theme: this.props.theme ?? 'light', r: Object.assign({ time: 'just now' }, r), tabs, isFound: cur !== 'missing', isMissing: cur === 'missing', submit: (e) => { e && e.preventDefault && e.preventDefault(); } };
+  }
+}
+</script>
+</body>
+</html>

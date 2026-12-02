@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>JellyBean foundations</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/27b145265f1199c8d917b1c570088097">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Figtree:wght@400..700&amp;family=Lexend:wght@400..600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="jb" data-theme="{{theme}}" style="width: 1440px; min-height: 2200px; padding: 72px 80px; display: flex; flex-direction: column; gap: 64px">
+
+  <header style="display: flex; justify-content: space-between; align-items: flex-end; gap: 32px">
+    <div style="display: flex; flex-direction: column; gap: 14px; max-width: 760px">
+      <div class="logo">
+        <span class="avatar av-grape" style="width: 40px; height: 40px"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="currentColor"></path><circle cx="26" cy="32" r="3.2" fill="#1C1A2B"></circle><circle cx="40" cy="32" r="3.2" fill="#1C1A2B"></circle><path d="M28 41q5 4 10 0" stroke="#1C1A2B" stroke-width="2.6" fill="none" stroke-linecap="round"></path></svg></span>
+        JellyBean
+      </div>
+      <h1 class="t-display">Foundations</h1>
+      <p class="t-lead">One family, two voices. Parent mode is calm, dense and bank-like. Child mode is warm, round and roomy. Both read the same CSS variables on <span class="t-mono">.jb</span>; <span class="t-mono">.jb.child</span> and <span class="t-mono">[data-theme="dark"]</span> only reassign them.</p>
+    </div>
+    <div class="col" style="gap: 8px; align-items: flex-end">
+      <span class="t-label">Tokens ship as</span>
+      <span class="hash">jellybean.css · :root vars → Next.js globals</span>
+    </div>
+  </header>
+
+  <section style="display: flex; flex-direction: column; gap: 24px">
+    <div class="section-head"><h2 class="t-h2">Colour</h2><p class="t-2 t-sm">Every text pair passes WCAG AA (4.5:1). Status always pairs colour with an icon and a word.</p></div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+      <div class="card" style="display: flex; flex-direction: column; gap: 16px">
+        <div class="row between"><h3 class="t-h4">Light</h3><span class="t-xs t-3">default</span></div>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+          <sc-for list="{{light}}" as="c" hint-placeholder-count="16">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <div style="height: 56px; border-radius: 10px; border: 1px solid rgba(0,0,0,.08); background: {{c.hex}}"></div>
+              <span class="t-mono t-xs" style="font-weight: 500">{{c.name}}</span>
+              <span class="t-mono t-xs t-3">{{c.hex}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      <div class="card" style="display: flex; flex-direction: column; gap: 16px; background: #1A1926; border-color: #33324A; color: #F2F0F8">
+        <div class="row between"><h3 class="t-h4">Dark</h3><span class="t-xs" style="color: #A19EB6">[data-theme="dark"]</span></div>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+          <sc-for list="{{dark}}" as="c" hint-placeholder-count="16">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <div style="height: 56px; border-radius: 10px; border: 1px solid rgba(255,255,255,.1); background: {{c.hex}}"></div>
+              <span class="t-mono t-xs" style="font-weight: 500">{{c.name}}</span>
+              <span class="t-mono t-xs" style="color: #A19EB6">{{c.hex}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px">
+      <div class="card" style="display: flex; flex-direction: column; gap: 14px">
+        <h3 class="t-h4">Bean palette <span class="t-sm t-3" style="font-weight: 500">· avatars, jar, illustration only — never status, never text</span></h3>
+        <div style="display: flex; gap: 14px; flex-wrap: wrap">
+          <sc-for list="{{beans}}" as="b" hint-placeholder-count="6">
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 92px">
+              <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><path d="M22 8c13-5 33 2 35 19 2 15-9 27-25 29C17 58 6 49 7 34 8 22 12 12 22 8z" fill="{{b.hex}}"></path><ellipse cx="22" cy="20" rx="7" ry="3.5" fill="#fff" opacity=".35" transform="rotate(-30 22 20)"></ellipse></svg>
+              <span class="t-mono t-xs">{{b.name}}</span>
+              <span class="t-mono t-xs t-3">{{b.hex}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      <div class="card" style="display: flex; flex-direction: column; gap: 14px; background: #FFF7EC; border-color: #F0DFC6">
+        <h3 class="t-h4">Child surfaces <span class="t-sm t-3" style="font-weight: 500">· .jb.child</span></h3>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+          <sc-for list="{{childc}}" as="c" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <div style="height: 56px; border-radius: 18px; border: 1px solid rgba(0,0,0,.08); background: {{c.hex}}"></div>
+              <span class="t-mono t-xs">{{c.name}}</span>
+              <span class="t-mono t-xs t-3">{{c.hex}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: 1.25fr 1fr; gap: 24px">
+    <div class="card" style="display: flex; flex-direction: column; gap: 18px">
+      <div class="row between"><h2 class="t-h3">Type — parent</h2><span class="t-xs t-3">Bricolage Grotesque · Figtree · JetBrains Mono</span></div>
+      <div class="row" style="gap: 24px; align-items: baseline"><span class="t-mono t-xs t-3" style="width: 120px">display 60/1.02</span><span class="t-display" style="font-size: 60px">Pocket money, grown up</span></div>
+      <div class="row" style="gap: 24px; align-items: baseline"><span class="t-mono t-xs t-3" style="width: 120px">h1 44</span><span class="t-h1">Family home</span></div>
+      <div class="row" style="gap: 24px; align-items: baseline"><span class="t-mono t-xs t-3" style="width: 120px">h2 32</span><span class="t-h2">Agent rules</span></div>
+      <div class="row" style="gap: 24px; align-items: baseline"><span class="t-mono t-xs t-3" style="width: 120px">h3 24</span><span class="t-h3">Shared goals</span></div>
+      <div class="row" style="gap: 24px; align-items: baseline"><span class="t-mono t-xs t-3" style="width: 120px">h4 17/650</span><span class="t-h4">Limit per purchase</span></div>
+      <div class="row" style="gap: 24px; align-items: baseline"><span class="t-mono t-xs t-3" style="width: 120px">body 15/1.5</span><span>Every payment and refusal is written on chain. You see it all here.</span></div>
+      <div class="row" style="gap: 24px; align-items: baseline"><span class="t-mono t-xs t-3" style="width: 120px">sm 13.5</span><span class="t-sm t-2">Signed in your Concordium wallet · 2 min ago</span></div>
+      <div class="row" style="gap: 24px; align-items: baseline"><span class="t-mono t-xs t-3" style="width: 120px">label 12 caps</span><span class="t-label">Treasury balance</span></div>
+      <div class="row" style="gap: 24px; align-items: baseline"><span class="t-mono t-xs t-3" style="width: 120px">mono 12</span><span class="hash">JyP9Vd…gAatVwM3 <span class="ic i-copy" aria-hidden="true"></span></span></div>
+      <div class="row" style="gap: 24px; align-items: baseline"><span class="t-mono t-xs t-3" style="width: 120px">amount</span><span class="amt xl">12.50<span class="cur">CCD</span></span><span class="testnet">Testnet</span></div>
+    </div>
+    <div class="jb child" data-theme="{{theme}}" style="border-radius: 32px; padding: 28px; display: flex; flex-direction: column; gap: 18px; border: 1px solid var(--border)">
+      <div class="row between"><h2 class="t-h3" style="font-family: var(--font-display)">Type — child</h2><span class="t-xs t-3" style="font-size: 12px">Lexend for reading · age ~8</span></div>
+      <span class="t-mono t-3" style="font-size: 12px">h1 48 · Bricolage</span>
+      <span class="t-h1">You saved 3 beans!</span>
+      <span class="t-mono t-3" style="font-size: 12px">h3 30</span>
+      <span class="t-h3">Needs and wants</span>
+      <span class="t-mono t-3" style="font-size: 12px">body 18/1.5 · Lexend</span>
+      <p>A need is something you must have. A want is something nice to have.</p>
+      <span class="t-mono t-3" style="font-size: 12px">small 15</span>
+      <p class="t-sm t-2">Ask Bean to help you pick.</p>
+      <div class="well" style="font-size: 15px">Rules: sentences under 12 words. One idea per card. No “hurry”, no countdowns, no streak loss.</div>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+    <div class="card" style="display: flex; flex-direction: column; gap: 14px">
+      <h2 class="t-h4">Spacing <span class="t-sm t-3" style="font-weight: 500">· 4px base</span></h2>
+      <sc-for list="{{space}}" as="s" hint-placeholder-count="10">
+        <div class="row" style="gap: 12px">
+          <span class="t-mono t-xs t-3" style="width: 56px">{{s.n}}</span>
+          <span style="height: 12px; border-radius: 3px; background: var(--brand); width: {{s.px}}"></span>
+          <span class="t-mono t-xs">{{s.px}}</span>
+        </div>
+      </sc-for>
+    </div>
+    <div class="card" style="display: flex; flex-direction: column; gap: 14px">
+      <h2 class="t-h4">Radius</h2>
+      <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 10px 12px; align-items: center">
+        <span class="t-label">token</span><span class="t-label">parent</span><span class="t-label">child</span>
+        <sc-for list="{{radius}}" as="r" hint-placeholder-count="5">
+          <span class="t-mono t-xs">{{r.n}}</span>
+          <div class="row" style="gap: 8px"><span style="width: 44px; height: 44px; background: var(--brand-soft); border: 2px solid var(--brand); border-radius: {{r.p}}"></span><span class="t-mono t-xs t-3">{{r.p}}</span></div>
+          <div class="row" style="gap: 8px"><span style="width: 44px; height: 44px; background: #FDEBDF; border: 2px solid #E0662A; border-radius: {{r.c}}"></span><span class="t-mono t-xs t-3">{{r.c}}</span></div>
+        </sc-for>
+      </div>
+    </div>
+    <div class="card" style="display: flex; flex-direction: column; gap: 14px">
+      <h2 class="t-h4">Motion</h2>
+      <sc-for list="{{motion}}" as="m" hint-placeholder-count="7">
+        <div style="display: flex; flex-direction: column; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--border)">
+          <div class="row between"><span class="t-mono t-xs" style="font-weight: 500">{{m.n}}</span><span class="t-mono t-xs t-3">{{m.v}}</span></div>
+          <span class="t-xs t-2">{{m.use}}</span>
+        </div>
+      </sc-for>
+      <p class="t-xs t-3">prefers-reduced-motion turns every animation off; celebrations become a still frame.</p>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+    <div class="card" style="display: flex; flex-direction: column; gap: 10px">
+      <span class="pill pill-verified" style="align-self: flex-start"><span class="ic i-shield" aria-hidden="true"></span>Parent voice</span>
+      <h3 class="t-h4">Like a good bank</h3>
+      <p class="t-sm t-2">Plain words first, chain details second. Hashes are shortened, copyable and linked to the explorer — never the headline. Amounts right-aligned, tabular figures.</p>
+    </div>
+    <div class="card" style="display: flex; flex-direction: column; gap: 10px">
+      <span class="pill pill-active" style="align-self: flex-start"><span class="ic i-check" aria-hidden="true"></span>Child voice</span>
+      <h3 class="t-h4">Celebrate earning and saving</h3>
+      <p class="t-sm t-2">Rewards and goals get motion and colour. Spending is neutral: a receipt, never confetti. No streaks, timers, scarcity or “last chance”. Refusals are kind and explain the rule.</p>
+    </div>
+    <div class="card" style="display: flex; flex-direction: column; gap: 10px">
+      <span class="pill pill-unverified" style="align-self: flex-start"><span class="ic i-lock" aria-hidden="true"></span>Privacy</span>
+      <h3 class="t-h4">A child is a first name, a bean and an age band</h3>
+      <p class="t-sm t-2">No photos, birthdates, surnames or places anywhere. Public pages show badge facts only: active, verified adult, age band, limit.</p>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":2200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L = [["--bg","#F6F5F1"],["--surface","#FFFFFF"],["--surface-2","#F0EEE8"],["--border","#DEDAD0"],["--text","#1C1A2B"],["--text-2","#4B485C"],["--text-3","#625F75"],["--brand","#5236C8"],["--brand-soft","#ECE8FB"],["--accent","#E0662A"],["--pos","#12704F"],["--pos-soft","#DCF2E6"],["--warn","#8A5300"],["--warn-soft","#FCEFCC"],["--neg","#AF2440"],["--neg-soft","#FBE3E7"]];
+    const D = [["--bg","#100F18"],["--surface","#1A1926"],["--surface-2","#22212F"],["--border","#33324A"],["--text","#F2F0F8"],["--text-2","#C4C1D4"],["--text-3","#A19EB6"],["--brand","#A796FF"],["--brand-soft","#28224B"],["--accent","#F59A62"],["--pos","#62D6A5"],["--pos-soft","#11332A"],["--warn","#F2C15A"],["--warn-soft","#382A0B"],["--neg","#FF8FA3"],["--neg-soft","#41141F"]];
+    const m = (a) => a.map(([name, hex]) => ({ name, hex }));
+    return {
+      theme: this.props.theme ?? 'light',
+      light: m(L), dark: m(D),
+      beans: m([["grape","#7B5CF0"],["tangerine","#F08A4B"],["mint","#3DBE8B"],["cherry","#E5566F"],["honey","#F2B84B"],["sky","#4CA7E8"]]),
+      childc: m([["--bg","#FFF7EC"],["--surface-2","#FFF0DC"],["--surface-3","#FBE4C8"],["--border","#F0DFC6"]]),
+      space: [["--s-1","4px"],["--s-2","8px"],["--s-3","12px"],["--s-4","16px"],["--s-5","20px"],["--s-6","24px"],["--s-8","32px"],["--s-10","40px"],["--s-12","48px"],["--s-16","64px"]].map(([n, px]) => ({ n, px })),
+      radius: [["--r-sm","6px","12px"],["--r-md","10px","18px"],["--r-lg","14px","24px"],["--r-xl","20px","32px"],["--r-pill","999px","999px"]].map(([n, p, c]) => ({ n, p, c })),
+      motion: [["--dur-1","120ms","Press, hover, toggles"],["--dur-2","200ms","Pills, switches, row expand"],["--dur-3","320ms","Dialogs, sheets, page"],["--dur-4","560ms","Jar fill, reward moment (child only)"],["--ease-out","cubic-bezier(.2,.8,.2,1)","Default for everything entering"],["--ease-in-out","cubic-bezier(.65,0,.35,1)","Progress and steppers"],["--ease-spring","cubic-bezier(.34,1.56,.64,1)","Beans dropping in the jar — earning only"]].map(([n, v, use]) => ({ n, v, use }))
+    };
+  }
+}
+</script>
+</body>
+</html>

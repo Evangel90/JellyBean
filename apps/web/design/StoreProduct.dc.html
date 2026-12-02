@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pocket telescope — Kite &amp; Pebble</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/27b145265f1199c8d917b1c570088097">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&amp;family=Work+Sans:wght@400..600&amp;family=Figtree:wght@400..700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 100%; background: #F4EFE4; color: #1E2A22; font-family: 'Work Sans', system-ui, sans-serif">
+  <header style="display: flex; align-items: center; gap: 16px; padding: 18px clamp(16px, 4vw, 56px); border-bottom: 1px solid #D8CFBC; flex-wrap: wrap">
+    <a href="Storefront.dc.html" style="font: 700 26px/1 Fraunces, serif; color: #1F3D2B; text-decoration: none">Kite <span style="color: #B5532E">&amp;</span> Pebble</a>
+    <a href="Storefront.dc.html" style="margin-left: auto; color: #1E2A22; font-size: 15px">← All things</a>
+  </header>
+
+  <main style="max-width: 1180px; margin: 0 auto; padding: clamp(20px, 4vw, 48px) clamp(16px, 4vw, 56px); display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start">
+    <div style="flex: 1 1 380px; aspect-ratio: 1; max-width: 560px; border-radius: 8px; background: #E4E9DE; display: grid; place-items: center; position: relative">
+      <svg viewBox="0 0 200 200" width="60%" aria-hidden="true"><rect x="40" y="88" width="120" height="30" rx="6" transform="rotate(-20 100 103)" fill="#1F3D2B"></rect><rect x="132" y="70" width="30" height="40" rx="4" transform="rotate(-20 147 90)" fill="#B5532E"></rect><path d="M90 120 L70 180 M110 116 L130 180" stroke="#1F3D2B" stroke-width="6" stroke-linecap="round"></path></svg>
+      <span style="position: absolute; top: 14px; left: 14px; background: #FFFDF8; border: 1.5px solid #1E2A22; border-radius: 4px; font: 700 13px/1 Figtree, sans-serif; padding: 6px 8px">Ages 8+</span>
+    </div>
+
+    <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+      <h1 style="margin: 0; font: 600 clamp(32px, 4vw, 44px)/1.08 Fraunces, serif; color: #1F3D2B">Pocket telescope</h1>
+      <p style="margin: 0; font-size: 17px; line-height: 1.6; color: #3F4A41">Brass-look tube, 8× zoom, fits a coat pocket. Comes with a card of easy things to find in the night sky.</p>
+      <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap"><span style="font: 600 30px/1 Fraunces, serif">{{total}} <span style="font: 600 14px 'Work Sans'; color: #5A6359">CCD</span></span><span style="display: inline-flex; align-items: center; border: 1px solid #B9AE97; border-radius: 999px"><button aria-label="Fewer" style="width: 44px; height: 44px; border: 0; background: none; font-size: 20px; cursor: pointer">−</button><span style="min-width: 24px; text-align: center; font-weight: 600">{{qty}}</span><button aria-label="More" style="width: 44px; height: 44px; border: 0; background: none; font-size: 20px; cursor: pointer">+</button></span><span style="font: 700 10px/1 Figtree; letter-spacing: .08em; text-transform: uppercase; border: 1px dashed #B9AE97; padding: 4px 6px; border-radius: 4px; color: #5A6359">Testnet</span></div>
+
+      <div role="group" aria-label="Preview state" style="display: flex; gap: 6px; flex-wrap: wrap; font-size: 13px; align-items: center"><span style="color: #5A6359">Preview:</span><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #1F3D2B; background: {{t.bg}}; color: {{t.fg}}; font: 600 13px 'Work Sans'; cursor: pointer">{{t.label}}</button></sc-for></div>
+
+      <section style="background: #FFFDF8; border: 1px solid #D8CFBC; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px" aria-live="polite">
+        <sc-if value="{{is.pay}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; gap: 14px">
+            <strong style="font-size: 17px">Pay with your agent</strong>
+            <p style="margin: 0; font-size: 14px; color: #5A6359">Scan the agent’s QR, or let the agent send its badge. We’ll check it with JellyBean before charging.</p>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap"><button onClick="{{go.sold}}" style="flex: 1; min-height: 52px; border-radius: 999px; border: 0; background: #1F3D2B; color: #F4EFE4; font: 600 16px 'Work Sans'; display: inline-flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer"><span class="ic i-qr" aria-hidden="true"></span>Pay with your agent</button></div>
+            <div style="display: flex; gap: 8px; align-items: center; font-size: 13px; color: #5A6359"><span class="ic i-shield sm" aria-hidden="true"></span>Checks: verified adult · age band · limit · not paused</div>
+          </div>
+        </sc-if>
+        <sc-if value="{{is.sold}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; gap: 12px; align-items: center"><span style="width: 44px; height: 44px; border-radius: 50%; background: #DCF2E6; color: #12704F; display: grid; place-items: center"><span class="ic i-check lg" aria-hidden="true"></span></span><div><strong style="font-size: 18px">Sold — thank you!</strong><div style="font-size: 14px; color: #5A6359">Paid 1.80 CCD by Agent #1628</div></div></div>
+            <div style="display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 14px; background: #F4EFE4; padding: 12px 14px; border-radius: 10px"><span style="color: #5A6359">Verified adult</span><span style="text-align: right">Yes</span><span style="color: #5A6359">Age band</span><span style="text-align: right">8–12 (item 8+)</span><span style="color: #5A6359">Limit</span><span style="text-align: right">2.00 CCD</span></div>
+            <div style="display: flex; gap: 14px; flex-wrap: wrap"><a href="#" style="font: 500 12px 'JetBrains Mono', monospace; color: #1F3D2B">ccd 5d2a…f81c ↗</a><a href="#" style="font: 500 12px 'JetBrains Mono', monospace; color: #1F3D2B">eth 0x3be…77d9 ↗</a></div>
+          </div>
+        </sc-if>
+        <sc-if value="{{is.refused}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; gap: 12px; align-items: center"><span style="width: 44px; height: 44px; border-radius: 50%; background: #FBE3E7; color: #AF2440; display: grid; place-items: center"><span class="ic i-x lg" aria-hidden="true"></span></span><div><strong style="font-size: 18px">We can’t sell this to this agent</strong><div style="font-size: 14px; color: #5A6359">Reason: over the agent’s limit</div></div></div>
+            <p style="margin: 0; font-size: 15px; line-height: 1.5">2 telescopes come to 3.60 CCD. This agent can spend up to 2.00 CCD per purchase. Nothing was charged, and the agent’s grown-up can see this.</p>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap"><button onClick="{{go.pay}}" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #1F3D2B; background: transparent; color: #1F3D2B; font: 600 15px 'Work Sans'; cursor: pointer">Buy just 1</button><a href="#" style="align-self: center; font: 500 12px 'JetBrains Mono', monospace; color: #1F3D2B">record 9b11…0e4a ↗</a></div>
+          </div>
+        </sc-if>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["pay","sold","refused"],"default":"pay"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = (this.state && this.state.st) || this.props.view || 'pay';
+    const is = { pay: st === 'pay', sold: st === 'sold', refused: st === 'refused' };
+    const go = { pay: () => this.setState({ st: 'pay' }), sold: () => this.setState({ st: 'sold' }) };
+    const tabs = [['pay','Pay'],['sold','Sold'],['refused','Refused']].map(([id, label]) => ({ label, on: id === st ? 'true' : 'false', bg: id === st ? '#1F3D2B' : 'transparent', fg: id === st ? '#F4EFE4' : '#1F3D2B', pick: () => this.setState({ st: id }) }));
+    const qty = st === 'refused' ? 2 : 1;
+    return { is, go, tabs, qty, total: (1.8 * qty).toFixed(2) };
+  }
+}
+</script>
+</body>
+</html>

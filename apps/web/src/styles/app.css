@@ -1,0 +1,3 @@
+/* App-level rules that sit outside the design system. Tokens and components live in jellybean.css. */
+html, body { margin: 0; height: 100%; }
+body > .jb { min-height: 100dvh; }

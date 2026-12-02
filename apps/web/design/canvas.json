@@ -1,0 +1,50 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-02T10:25:00Z"},"title":"JellyBean — family money agents","launch":{"view":"canvas","page":"system"},
+"pages":[{"id":"system","name":"Design system"},{"id":"public","name":"Public"},{"id":"parent","name":"Parent"},{"id":"child","name":"Child"},{"id":"merchant","name":"Outside merchant"},{"id":"later","name":"States & later"}],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":1440,"h":2200,"title":"Foundations — tokens, type, spacing, motion","page":"system"},
+"Components.dc.html":{"x":1520,"y":0,"w":1440,"h":2700,"title":"Components — light","page":"system"},
+"ComponentsDark.dc.html":{"x":3040,"y":0,"w":1440,"h":2700,"title":"Components — dark","page":"system"},
+
+"Landing.dc.html":{"x":0,"y":0,"w":1440,"h":3600,"title":"01 Landing","page":"public","expand":"fill"},
+"BadgeCheck.dc.html":{"x":1520,"y":0,"w":1440,"h":1200,"title":"02 Public badge check","page":"public","expand":"fill","is_interactive":true},
+"MerchantDocs.dc.html":{"x":3040,"y":0,"w":1440,"h":1900,"title":"03 Merchant page","page":"public","expand":"fill","is_interactive":true},
+"PublicPhone.dc.html":{"x":1520,"y":1320,"w":1330,"h":6200,"title":"Public — phone 390","page":"public"},
+
+"Onboarding.dc.html":{"x":0,"y":0,"w":1440,"h":1500,"title":"04 Onboarding — prove 18+","page":"parent","expand":"fill"},
+"FamilyHome.dc.html":{"x":1520,"y":0,"w":1440,"h":1500,"title":"05 Family home","page":"parent","expand":"fill"},
+"CreateAgent.dc.html":{"x":3040,"y":0,"w":1440,"h":1500,"title":"06 Create agent wizard","page":"parent","expand":"fill","is_interactive":true},
+"AgentDetail.dc.html":{"x":4560,"y":0,"w":1440,"h":1500,"title":"07 Agent detail — Bean","page":"parent","expand":"fill","is_interactive":true},
+"Timeline.dc.html":{"x":6080,"y":0,"w":1440,"h":1500,"title":"08 Timeline","page":"parent","expand":"fill","is_interactive":true},
+"Treasury.dc.html":{"x":0,"y":1620,"w":1440,"h":1400,"title":"09 Treasury & allowance","page":"parent","expand":"fill"},
+"ShopManager.dc.html":{"x":1520,"y":1620,"w":1440,"h":1400,"title":"10 Family shop manager","page":"parent","expand":"fill"},
+"Lessons.dc.html":{"x":3040,"y":1620,"w":1440,"h":1400,"title":"11 Lessons overview","page":"parent","expand":"fill","is_interactive":true},
+"Goals.dc.html":{"x":4560,"y":1620,"w":1440,"h":1400,"title":"12 Shared goals","page":"parent","expand":"fill"},
+"Settings.dc.html":{"x":6080,"y":1620,"w":1440,"h":1400,"title":"13 Settings","page":"parent","expand":"fill"},
+"ParentPhoneA.dc.html":{"x":0,"y":3140,"w":2270,"h":4400,"title":"Parent — phone 390 (04–08)","page":"parent"},
+"ParentPhoneB.dc.html":{"x":2350,"y":3140,"w":2270,"h":4000,"title":"Parent — phone 390 (09–13)","page":"parent"},
+
+"ChildHome.dc.html":{"x":0,"y":0,"w":1180,"h":1000,"title":"14 Child home — tablet","page":"child","expand":"fill"},
+"ChildChat.dc.html":{"x":1260,"y":0,"w":1180,"h":2200,"title":"15 Chat with Bean — tablet","page":"child","expand":"fill"},
+"LessonPlayer.dc.html":{"x":2520,"y":0,"w":1180,"h":1000,"title":"16 Lesson player — tablet","page":"child","expand":"fill","is_interactive":true},
+"ChildShop.dc.html":{"x":3780,"y":0,"w":1180,"h":1000,"title":"17 Shop — tablet","page":"child","expand":"fill","is_interactive":true},
+"ChildGoals.dc.html":{"x":5040,"y":0,"w":1180,"h":1000,"title":"18 Goals — tablet","page":"child","expand":"fill","is_interactive":true},
+"ChildActivity.dc.html":{"x":6300,"y":0,"w":1180,"h":1000,"title":"19 My activity — tablet","page":"child","expand":"fill"},
+"ChildPhone.dc.html":{"x":0,"y":2320,"w":2740,"h":2600,"title":"Child — phone 390 (14–19)","page":"child"},
+
+"Storefront.dc.html":{"x":0,"y":0,"w":1440,"h":1300,"title":"20 Storefront — Kite & Pebble","page":"merchant","expand":"fill"},
+"StoreProduct.dc.html":{"x":1520,"y":0,"w":1440,"h":1000,"title":"20 Product — pay with your agent","page":"merchant","expand":"fill","is_interactive":true},
+"StorefrontPhone.dc.html":{"x":3040,"y":0,"w":1330,"h":1500,"title":"20 Product — pay / sold / refused (phone)","page":"merchant"},
+
+"States.dc.html":{"x":0,"y":0,"w":1440,"h":2400,"title":"Shared states","page":"later"},
+"Later.dc.html":{"x":1520,"y":0,"w":1440,"h":1700,"title":"Later — ask a parent, notifications, weekly summary","page":"later"}
+},
+"order":["Main.dc.html","Components.dc.html","ComponentsDark.dc.html","Landing.dc.html","BadgeCheck.dc.html","MerchantDocs.dc.html","PublicPhone.dc.html","Onboarding.dc.html","FamilyHome.dc.html","CreateAgent.dc.html","AgentDetail.dc.html","Timeline.dc.html","Treasury.dc.html","ShopManager.dc.html","Lessons.dc.html","Goals.dc.html","Settings.dc.html","ParentPhoneA.dc.html","ParentPhoneB.dc.html","ChildHome.dc.html","ChildChat.dc.html","LessonPlayer.dc.html","ChildShop.dc.html","ChildGoals.dc.html","ChildActivity.dc.html","ChildPhone.dc.html","Storefront.dc.html","StoreProduct.dc.html","StorefrontPhone.dc.html","States.dc.html","Later.dc.html"],
+"notes":{
+"t_system":{"x":0,"y":-300,"text":"JellyBean design system","kind":"title1","maxW":4480,"page":"system"},
+"t_public":{"x":0,"y":-300,"text":"Public pages","kind":"title1","maxW":4480,"page":"public"},
+"t_parent":{"x":0,"y":-300,"text":"Parent mode — desktop, then phone","kind":"title1","maxW":7520,"page":"parent"},
+"t_child":{"x":0,"y":-300,"text":"Child mode — tablet, then phone","kind":"title1","maxW":7480,"page":"child"},
+"t_merchant":{"x":0,"y":-300,"text":"Outside merchant — any shop can check a badge","kind":"title1","maxW":4370,"page":"merchant"},
+"t_later":{"x":0,"y":-300,"text":"States across the app, and extras marked later","kind":"title1","maxW":2960,"page":"later"}
+},
+"designSystems":[]}
