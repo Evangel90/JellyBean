@@ -1,5 +1,6 @@
 // Shared by the shop screens: how a catalogue item is drawn, and the plain words for a shop's "no".
 import { band, ccd } from '@/lib/live';
+import { hasPicture } from './pictures';
 
 // Picture for each item: an icon and two colour pairs (the shop's own muted palette, and the child app's).
 const LOOKS = {
@@ -22,6 +23,23 @@ export function lookOf(id, palette = 'store') {
   const look = LOOKS[id] ?? SPARE[[...String(id)].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % SPARE.length];
   const [bg, fg] = look[palette];
   return { icon: look.icon, bg, fg };
+}
+
+// Which drawing each of the outside shop's items gets. Family shop items name their own picture.
+const PICTURE_BY_ID = {
+  'book-001': 'book',
+  'starmap-001': 'map',
+  'seeds-001': 'seeds',
+  'kite-001': 'kite',
+  'puzzle-001': 'puzzle',
+  'game-13': 'game',
+  'console-001': 'console',
+};
+
+/** The key of the drawing for an item (see pictures.jsx). Items we know nothing about get a shopping bag. */
+export function pictureOf(item) {
+  if (item?.picture && hasPicture(item.picture)) return item.picture;
+  return PICTURE_BY_ID[item?.id] ?? (item?.kind === 'treat' ? 'star' : 'bag');
 }
 
 export const ageLabel = (minAge) => (minAge ? `${minAge}+` : 'All ages');

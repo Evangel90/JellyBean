@@ -1,0 +1,80 @@
+/* Shop screens: picture tiles, the child's shelves, and the parent's item table. */
+
+/* Tinted tile behind a drawn picture. Mixed from the theme's surface, so it follows light and dark. */
+.jb .tint-grape{--tile:color-mix(in srgb,var(--bean-grape) 16%,var(--surface))}
+.jb .tint-tangerine{--tile:color-mix(in srgb,var(--bean-tangerine) 18%,var(--surface))}
+.jb .tint-mint{--tile:color-mix(in srgb,var(--bean-mint) 18%,var(--surface))}
+.jb .tint-cherry{--tile:color-mix(in srgb,var(--bean-cherry) 16%,var(--surface))}
+.jb .tint-honey{--tile:color-mix(in srgb,var(--bean-honey) 24%,var(--surface))}
+.jb .tint-sky{--tile:color-mix(in srgb,var(--bean-sky) 18%,var(--surface))}
+.jb[data-theme="dark"] .tint-grape{--tile:color-mix(in srgb,var(--bean-grape) 30%,var(--surface))}
+.jb[data-theme="dark"] .tint-tangerine{--tile:color-mix(in srgb,var(--bean-tangerine) 24%,var(--surface))}
+.jb[data-theme="dark"] .tint-mint{--tile:color-mix(in srgb,var(--bean-mint) 24%,var(--surface))}
+.jb[data-theme="dark"] .tint-cherry{--tile:color-mix(in srgb,var(--bean-cherry) 24%,var(--surface))}
+.jb[data-theme="dark"] .tint-honey{--tile:color-mix(in srgb,var(--bean-honey) 22%,var(--surface))}
+.jb[data-theme="dark"] .tint-sky{--tile:color-mix(in srgb,var(--bean-sky) 26%,var(--surface))}
+.pic-tile{display:inline-grid;place-items:center;border-radius:14px;background:var(--tile,var(--surface-2));flex:none}
+.jb .shop .pic[class*="tint-"]{background:var(--tile)}
+
+/* ---- Child: shelves and the buying panel ---- */
+.kshop{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.kshop-shelves{flex:999 1 480px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.kshop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px}
+.kshop-panel{flex:1 1 300px;min-width:0;position:sticky;top:16px}
+.kshop .shop .body strong{font-size:18px;line-height:1.25;overflow-wrap:anywhere}
+.kshop .shop.locked .pic{opacity:1}
+.kshop .shop.locked .pic svg{opacity:.55;filter:saturate(.6)}
+.jb .shop-tabs{align-self:flex-start;max-width:100%}
+.jb.child .shop-tabs button{min-height:48px;padding:0 20px;font-size:16px}
+.kshop-wait{height:10px;border-radius:999px}
+@container jb (max-width: 560px){
+  .kshop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .kshop .shop .body{padding:12px}
+  .kshop .shop .body strong{font-size:16px}
+  .kshop .shop .body .btn{padding:0 10px;width:100%}
+  .kshop-panel{position:static}
+  .jb.child .shop-tabs{display:grid;grid-template-columns:1fr 1fr;align-self:stretch}
+  .jb.child .shop-tabs button{padding:0 8px}
+}
+@container jb (max-width: 350px){
+  .kshop-grid{gap:10px}
+  .kshop .shop .body{padding:10px}
+  .kshop .shop .why{font-size:13px}
+}
+
+/* ---- Parent: items as a table that turns into stacked cards when its own box gets narrow ---- */
+.fs-box{container-type:inline-size;container-name:fst}
+.fs-table{display:flex;flex-direction:column}
+.fs-row{display:grid;grid-template-columns:minmax(0,1fr) 52px 60px 84px 40px 158px;gap:10px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--border)}
+.fs-row:last-child{border-bottom:0}
+.fs-head{padding:6px 4px 10px;font-size:var(--fs-xs);font-weight:650;color:var(--text-3)}
+.fs-name{display:flex;align-items:center;gap:12px;min-width:0}
+.fs-name strong{overflow-wrap:anywhere;line-height:1.3}
+.fs-cell{font-size:var(--fs-sm);min-width:0}
+.fs-cell .lab{display:none}
+.fs-num{text-align:right}
+.fs-actions{display:flex;gap:4px;justify-content:flex-end}
+.fs-actions .btn{padding-left:12px;padding-right:12px}
+.fs-row.off .fs-name .pic-tile,.fs-row.off .fs-cell{opacity:.55}
+@container fst (max-width: 600px){
+  .fs-table{gap:12px}
+  .fs-head{display:none}
+  .fs-row,.fs-row:last-child{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px;padding:14px;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface)}
+  .fs-name,.fs-actions{grid-column:1 / -1}
+  .fs-actions{justify-content:flex-start}
+  .fs-actions .btn{flex:1 1 0}
+  .fs-cell .lab{display:block;font-size:var(--fs-xs);color:var(--text-3);font-weight:600}
+  .fs-num{text-align:left}
+}
+@container fst (max-width: 380px){
+  .fs-row,.fs-row:last-child{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+.fs-order{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 4px;border-bottom:1px solid var(--border)}
+.fs-order:last-child{border-bottom:0}
+.fs-order .what{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.fs-order .what strong{overflow-wrap:anywhere}
+.fs-pictures{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
+.fs-pictures button{display:grid;place-items:center;aspect-ratio:1;border-radius:14px;border:2px solid transparent;background:var(--tile,var(--surface-2));cursor:pointer;padding:0}
+.fs-pictures button[aria-pressed="true"]{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.fs-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}

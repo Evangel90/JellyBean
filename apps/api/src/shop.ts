@@ -4,6 +4,9 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { account, balanceOf, buyItem, explorerTx, loadState, registry } from '@jellybean/concordium';
+import { clearCache } from './family.ts';
+import { familyItems } from './familyshop.ts';
+import { devSigner, inOrder } from './shared.ts';
 
 interface ShopItem {
   id: string;
@@ -12,7 +15,16 @@ interface ShopItem {
   minAge: number | null;
   note?: string;
   description?: string;
+  /** Family shop items only: 'thing' or 'treat', and which picture to draw. */
+  kind?: string;
+  picture?: string;
 }
+
+type ShopId = 'outside' | 'family';
+const SHOPS: Record<ShopId, { id: ShopId; name: string }> = {
+  outside: { id: 'outside', name: 'Kite & Pebble' },
+  family: { id: 'family', name: 'Family shop' },
+};
 
 interface RegistryRecord {
   token_id: string | number;
@@ -27,9 +39,10 @@ const CATALOGUE_FRESH_MS = 30_000;
 export function shopRoutes() {
   const router = Router();
   const merchantUrl = (process.env.OUTSIDE_MERCHANT_URL ?? 'http://localhost:4021').replace(/\/+$/, '');
+  // The family shop is served by this same API. The agent still reaches it over HTTP with its badge,
+  // exactly as it reaches an outside shop, so the shop's guard makes the decision.
+  const familyUrl = `http://localhost:${Number(process.env.PORT ?? 4020)}/familyshop`;
   const parent = account('parent');
-  // Same switch as the parent's rule changes: without it nobody's key is used on their behalf.
-  const devSigner = process.env.NODE_ENV !== 'production' && process.env.JB_DEV_SIGNER !== '0';
 
   const fail = (res: import('express').Response, err: unknown) => {
     console.error('upstream failure:', err);
@@ -63,16 +76,6 @@ export function shopRoutes() {
     return items;
   }
 
-  // One purchase at a time per paying account keeps its nonce in order.
-  const tails = new Map<string, Promise<unknown>>();
-  function inOrder<T>(address: string, job: () => Promise<T>): Promise<T> {
-    const next = (tails.get(address) ?? Promise.resolve()).then(job, job);
-    const tail = next.catch(() => undefined);
-    tails.set(address, tail);
-    void tail.then(() => tails.get(address) === tail && tails.delete(address));
-    return next;
-  }
-
   /** The dev account whose address is the agent's registered wallet, if this service holds it. */
   function heldAccount(wallet: string) {
     const name = Object.entries(loadState()?.accounts ?? {}).find(([, entry]) => entry.address === wallet)?.[0];
@@ -81,16 +84,25 @@ export function shopRoutes() {
 
   router.get('/shops/outside/items', async (_req, res) => {
     try {
-      res.json({ shop: { id: 'outside', name: 'Kite & Pebble' }, items: await outsideItems() });
+      res.json({ shop: SHOPS.outside, items: await outsideItems() });
+    } catch (err) {
+      fail(res, err);
+    }
+  });
+
+  router.get('/shops/family/items', (_req, res) => {
+    try {
+      res.json({ shop: SHOPS.family, items: familyItems() });
     } catch (err) {
       fail(res, err);
     }
   });
 
   /** Runs one purchase to its end. Never throws: the answer is always a status and a JSON body. */
-  async function purchase(tokenId: string, itemId: string): Promise<{ status: number; body: Record<string, unknown> }> {
+  async function purchase(tokenId: string, itemId: string, shopId: ShopId): Promise<{ status: number; body: Record<string, unknown> }> {
     try {
-      const item = (await outsideItems()).find((i) => i.id === itemId);
+      const shop = SHOPS[shopId];
+      const item: ShopItem | undefined = (shopId === 'family' ? familyItems() : await outsideItems()).find((i) => i.id === itemId);
       if (!item) return { status: 404, body: { error: 'unknown_item' } };
 
       const record = await registry<RegistryRecord | null>('agent_of', { token_id: tokenId });
@@ -100,14 +112,17 @@ export function shopRoutes() {
       const agent = heldAccount(record.agent_wallet);
       if (!agent) return { status: 409, body: { error: 'agent_key_not_held' } };
 
+      const shopUrl = shopId === 'family' ? familyUrl : merchantUrl;
       const result = await inOrder(agent.address, () =>
-        buyItem({ url: `${merchantUrl}/items/${encodeURIComponent(item.id)}`, agent, badge: record.token_address!, tokenId }),
+        buyItem({ url: `${shopUrl}/items/${encodeURIComponent(item.id)}`, agent, badge: record.token_address!, tokenId }),
       );
+      // A sale moved money and a refusal wrote a record: either way the jar and the timeline are stale.
+      if (result.outcome !== 'error') clearCache();
 
       if (result.outcome === 'bought') {
         // The jar after paying, so the child's screen need not wait for the cached view to catch up.
         const balanceMicroCcd = await balanceOf(agent.address).then(String, () => null);
-        return { status: 200, body: { outcome: 'bought', transaction: result.transaction, explorerUrl: explorerTx(result.transaction), item, balanceMicroCcd } };
+        return { status: 200, body: { outcome: 'bought', transaction: result.transaction, explorerUrl: explorerTx(result.transaction), item, shop, balanceMicroCcd } };
       }
       if (result.outcome === 'refused') {
         return {
@@ -119,6 +134,7 @@ export function shopRoutes() {
             auditTransaction: result.auditTransaction ?? null,
             auditUrl: result.auditTransaction ? explorerTx(result.auditTransaction) : null,
             item,
+            shop,
           },
         };
       }
@@ -141,12 +157,15 @@ export function shopRoutes() {
 
   router.post('/agents/:tokenId/buy', async (req, res) => {
     const tokenId = req.params.tokenId;
-    const body = (req.body ?? {}) as { itemId?: unknown };
+    const body = (req.body ?? {}) as { itemId?: unknown; shop?: unknown };
     const itemId = body.itemId;
+    // Which shop to buy from. Left out, it is the outside shop, as before.
+    const shopId = body.shop === undefined ? 'outside' : body.shop;
     if (!/^\d{1,12}$/.test(tokenId)) return void res.status(400).json({ error: 'invalid_token_id' });
-    if (typeof itemId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(itemId) || Object.keys(body).length !== 1) {
+    if (typeof itemId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(itemId) || Object.keys(body).some((key) => key !== 'itemId' && key !== 'shop')) {
       return void res.status(400).json({ error: 'invalid_request' });
     }
+    if (shopId !== 'outside' && shopId !== 'family') return void res.status(400).json({ error: 'unknown_shop' });
     if (!devSigner) return void res.status(403).json({ error: 'agent_keys_not_held_here' });
 
     if (/\brespond-async\b/i.test(req.header('prefer') ?? '')) {
@@ -155,13 +174,13 @@ export function shopRoutes() {
       const purchaseId = randomUUID();
       const ticket: { at: number; tokenId: string; answer?: { status: number; body: Record<string, unknown> } } = { at: Date.now(), tokenId };
       tickets.set(purchaseId, ticket);
-      void purchase(tokenId, itemId).then((answer) => {
+      void purchase(tokenId, itemId, shopId).then((answer) => {
         ticket.answer = answer;
       });
       return void res.status(202).json({ status: 'pending', purchaseId });
     }
 
-    const answer = await purchase(tokenId, itemId);
+    const answer = await purchase(tokenId, itemId, shopId);
     res.status(answer.status).json(answer.body);
   });
 
