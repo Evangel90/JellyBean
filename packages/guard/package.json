@@ -1,0 +1,12 @@
+{
+  "name": "@jellybean/guard",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@jellybean/concordium": "workspace:*",
+    "@x402/core": "~2.33.0"
+  },
+  "devDependencies": { "@types/express": "^5.0.0" }
+}
