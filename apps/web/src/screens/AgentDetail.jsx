@@ -12,6 +12,7 @@ import { RevokeDialog } from '@/components/treasury/RevokeDialog';
 import { MAX_WEEKLY_MICRO, errorText, payoutDay, putApi } from '@/components/treasury/api';
 import { band, ccd, postApi, shortBadge, shortHash, toRow, useApi } from '@/lib/live';
 import LinkedEthereum from '@/components/evm/LinkedEthereum';
+import ChildPin from '@/components/family/ChildPin';
 
 const BANDS = ['5-7', '8-12', '13-15', '16-17'];
 const MAX_TOPUP_MICRO = 100_000_000n; // the API's cap for one top-up
@@ -385,6 +386,8 @@ export default function AgentDetail({ tokenId }) {
               </div>
             )}
           </section>
+
+          {revoked ? null : <ChildPin tokenId={agent.tokenId} child={profile.child} disabled={Boolean(busy)} />}
 
           <section className="card col" style={{ gap: 12, alignItems: 'center' }}>
             <h2 className="t-label" style={{ alignSelf: 'flex-start' }}>Badge</h2>

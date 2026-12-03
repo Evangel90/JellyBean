@@ -11,6 +11,13 @@ What it takes to move JellyBean from the testnet build to real families on Conco
 - **Testing shortcut, to remove:** a development build can write an attestation with no proof. It is marked `dev-simulated` on chain and shown as "simulated" on every screen. Shops accept it only when `ALLOW_SIMULATED_PROOF` is not `0`; that is the default today so the demo can run. **Mainnet: set `ALLOW_SIMULATED_PROOF=0` on the API and every shop, set `REQUIRE_ADULT_PROOF=1`, and run with the dev signer off (which removes `/proof/dev-attest`).**
 - **Mainnet:** identities come from licensed identity providers, so "over 18" rests on a checked document; testnet identities are issued without checks. The verifier key moves to a key service, the service's anchor account is separated from the attestation account, and attestations get an expiry or a way to withdraw one (today a shop can only stop trusting a whole verifier).
 
+### The child's age band
+
+- **Now:** the parent states the band. A shop trusts it because a verified adult is accountable for the agent. Nothing proves the child's age.
+- **What the chain supports:** an identity can prove "date of birth is between two dates" in zero knowledge, the same kind of proof as the 18+ one, so a band such as 8 to 12 is one statement (`addAgeInRange` in `@concordium/web-sdk`).
+- **What stands in the way on mainnet:** a child would need their own Concordium identity. Concordium's mobile wallet terms require users to be 18, its privacy policy says its services are not directed at children, and Notabene (one of the two identity providers for individuals) excludes under-18s. Digital Trust Solutions states no age rule that we found. Sources are in the commit that added this section.
+- **The route that could work:** a Web3 ID credential. A trusted issuer (the parent's verified identity, a school, or JellyBean as a regulated party) issues the child's agent a credential holding a date of birth, and the agent proves the band from it. Not built, and it needs checking that Verify & Access accepts Web3 ID credentials.
+
 ## 2. Keys: the parent signs, we don't
 
 - **Now:** the API holds the parent, treasury and agent keys (custodial, development only).
@@ -37,6 +44,12 @@ What it takes to move JellyBean from the testnet build to real families on Conco
 - A child is a first name, a bean avatar and an age band. No photos, birthdates, surnames or locations are collected.
 - Nothing personal goes on chain. Account history on a public chain is visible to anyone who knows the account, and parents are told this at setup.
 - Before launch: a review against COPPA (US) and the UK Children's Code / GDPR-K, verifiable parental consent tied to the 18+ proof, data deletion on request, and a safety review of the agent's conversations with children.
+
+### Children on a shared device
+
+- **Now:** each child has an optional four-digit PIN that the parent sets, changes or removes on the agent's page. At "Who's here?" the child picks their bean and types it. The device is then in child mode: it opens only that child's pages, the server refuses calls for a sibling or for any parent action, and the parent pages stay closed until someone leaves child mode with the family passcode.
+- **Limits:** a child with no PIN is open to anyone on the device. A changed PIN applies at the next sign-in; a session already open lasts up to twelve hours. With no family passcode set (local development) leaving child mode is not locked.
+- **Mainnet:** the parent's wallet replaces the family passcode, and a child's device is paired once by the parent (a passkey on the device) so the PIN is a second factor, not the only one.
 
 ## 7. Operations
 

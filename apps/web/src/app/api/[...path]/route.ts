@@ -1,6 +1,7 @@
 // The browser's only way to the JellyBean API. Runs on the server, so the API key it adds never
 // reaches the browser. Replaces the old `/api/*` rewrite, which cut requests at 30 seconds.
 import type { NextRequest } from 'next/server';
+import { KID_COOKIE, childMayCall, kidOf } from '@/lib/kidmode';
 import { SESSION_COOKIE, SIGN_IN_FIRST, gate, isPublicApi, signedIn } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,10 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
 
   // The proxy file checks this first; checking again here means the data never depends on that alone.
   if (!isPublicApi(request.method, path) && !signedIn(request.cookies.get(SESSION_COOKIE)?.value, gate())) return json(401, SIGN_IN_FIRST);
+
+  // A device in child mode may make only the calls that child's pages need.
+  const kid = kidOf(request.cookies.get(KID_COOKIE)?.value);
+  if (kid && !childMayCall(request.method, path, request.nextUrl.searchParams.get('agent'), kid)) return json(403, 'child_mode');
 
   const headers = new Headers();
   for (const name of REQUEST_HEADERS) {

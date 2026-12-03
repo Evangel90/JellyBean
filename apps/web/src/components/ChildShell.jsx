@@ -48,7 +48,7 @@ export function ChildShell({ current, agent = DEFAULT_AGENT, title, avatar = 'ta
               <span className="ic i-chevron lg" aria-hidden="true" style={{ transform: 'rotate(180deg)' }}></span>
             </Link>
           ) : (
-            <BeanFace className={`av-${avatar}`} />
+            <a href="/kid/who" aria-label="Switch to someone else" title="Switch to someone else" style={{ display: 'inline-flex', borderRadius: '50%' }}><BeanFace className={`av-${avatar}`} /></a>
           )}
           <strong className="kid-title">{title}</strong>
           <span className="kid-top-right">

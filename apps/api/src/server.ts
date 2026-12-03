@@ -27,6 +27,7 @@ import { lessonNames, lessonRoutes } from './lessons.ts';
 import { goalNames, goalRoutes } from './goals.ts';
 import { familyItemNames, familyShopRoutes } from './familyshop.ts';
 import { chatRoutes } from './chat.ts';
+import { childPinRoutes } from './childpin.ts';
 import { evmRoutes } from './evm.ts';
 import { proofRoutes } from './proof.ts';
 import { apiKeyGuard } from './auth.ts';
@@ -169,6 +170,7 @@ export function createApi() {
   app.use(goalRoutes());
   app.use(familyShopRoutes());
   app.use(chatRoutes());
+  app.use(childPinRoutes());
   app.use(proof);
   app.use(evmRoutes());
 
