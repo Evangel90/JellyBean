@@ -1,6 +1,8 @@
-// Ends the family session on this device and goes back to the landing page.
+// Ends every session on this device (the family, the demo passcode and child mode) and goes back to the landing page.
 // Link to it with a plain <a href="/sign-out"> (or a form post), not next/link.
 import { NextResponse, type NextRequest } from 'next/server';
+import { FAMILY_COOKIE } from '@/lib/family';
+import { KID_COOKIE } from '@/lib/kidmode';
 import { SESSION_COOKIE, cookieOptions, overHttps } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +15,8 @@ function signOut(request: NextRequest) {
     return new NextResponse(null, { status: 204, headers });
   }
   const response = new NextResponse(null, { status: 303, headers: { ...headers, location: '/' } });
-  response.cookies.set(SESSION_COOKIE, '', cookieOptions(overHttps(request.headers, request.nextUrl), 0));
+  const gone = cookieOptions(overHttps(request.headers, request.nextUrl), 0);
+  for (const name of [FAMILY_COOKIE, KID_COOKIE, SESSION_COOKIE]) response.cookies.set(name, '', gone);
   return response;
 }
 

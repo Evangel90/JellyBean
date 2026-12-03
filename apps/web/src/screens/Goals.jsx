@@ -8,6 +8,7 @@ import { ParentShell } from '@/components/ParentShell';
 import { GoalPicture, PICTURES } from '@/components/goals/GoalPicture';
 import { goalAction, percent, remaining, toMicro } from '@/components/goals/api';
 import '@/components/goals/goals.css';
+import { signerOf, walletOutcome } from '@/lib/familyme';
 import { ccd, shortHash, useApi } from '@/lib/live';
 
 const STATUS = {
@@ -318,7 +319,7 @@ export default function Goals() {
   const goals = data?.goals ?? [];
   const active = goals.filter((g) => g.status === 'open' || g.status === 'reached');
   const finished = goals.filter((g) => g.status === 'paid' || g.status === 'cancelled');
-  const canSign = Boolean(data?.devSigner);
+  const canSign = signerOf(data) !== 'none';
   const pictures = data?.pictures ?? Object.keys(PICTURES);
 
   const run = async (state, work, done) => {
@@ -333,7 +334,7 @@ export default function Goals() {
         kind: 'neg',
         text: err.unsure
           ? `It is not certain whether this went through (${err.message}). Check the goal’s account before trying again.`
-          : `${err.message} No money moved.`,
+          : walletOutcome(err.message) ? `This did not go through: ${walletOutcome(err.message)}.` : `${err.message} No money moved.`,
       });
       return false;
     } finally {

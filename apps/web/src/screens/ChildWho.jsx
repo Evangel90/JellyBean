@@ -6,7 +6,9 @@ import { Bean } from '@/components/art/Bean';
 import { Logo } from '@/components/Logo';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { kidHref } from '@/components/ChildShell';
+import { shortHash } from '@/lib/live';
 import { useTheme } from '@/lib/theme';
+import { leaveChildMode, walletText } from '@/lib/wallet';
 
 const CSS = `
 .kw{min-height:100dvh;display:flex;flex-direction:column;align-items:center;gap:28px;padding:20px clamp(16px,4vw,40px) 40px}
@@ -35,8 +37,12 @@ const CSS = `
 
 const wait = (seconds) => (seconds > 90 ? `${Math.ceil(seconds / 60)} minutes` : `${seconds} seconds`);
 
-/** @param {{ next?: string | null, current?: string | null, wantsParent?: boolean, needsPasscode?: boolean }} props */
-export default function ChildWho({ next = null, current = null, wantsParent = false, needsPasscode = false }) {
+/**
+ * `unlock` is what a grown-up must do to leave child mode: 'wallet' (sign with the family's wallet, account `address`),
+ * 'passcode' (the demo family's passcode) or 'open' (nothing: the demo on a computer with no passcode).
+ * @param {{ next?: string | null, current?: string | null, wantsParent?: boolean, unlock?: 'wallet' | 'passcode' | 'open', address?: string | null }} props
+ */
+export default function ChildWho({ next = null, current = null, wantsParent = false, unlock = 'open', address = null }) {
   const theme = useTheme();
   const [children, setChildren] = useState(null); // null while loading, false when it failed
   const [picked, setPicked] = useState(null);
@@ -46,6 +52,7 @@ export default function ChildWho({ next = null, current = null, wantsParent = fa
   const [shake, setShake] = useState(false);
   const [passcode, setPasscode] = useState('');
   const [parentNote, setParentNote] = useState(null);
+  const [signing, setSigning] = useState(false);
   const sending = useRef(false);
 
   const load = () => {
@@ -129,6 +136,20 @@ export default function ChildWho({ next = null, current = null, wantsParent = fa
     }
   };
 
+  // A wallet family: the parent's wallet signs a fresh message for the same account, as at sign-in.
+  const leaveWithWallet = async () => {
+    if (signing) return;
+    setSigning(true);
+    setParentNote(null);
+    try {
+      await leaveChildMode(address);
+      return void window.location.assign('/parent');
+    } catch (err) {
+      setParentNote(err?.name === 'WalletError' ? walletText(err) : err?.message ?? 'That did not work. Try again.');
+    }
+    setSigning(false);
+  };
+
   return (
     <div className="jb child kid kw" data-theme={theme}>
       <style>{CSS}</style>
@@ -162,7 +183,7 @@ export default function ChildWho({ next = null, current = null, wantsParent = fa
                 <button type="button" className="btn btn-secondary btn-sm" onClick={load}>Try again</button>
               </div>
             ) : null}
-            {children && !children.length ? <p className="t-2">No children have been added yet. A parent or guardian can add one.</p> : null}
+            {children && !children.length ? <p className="t-2">No children have been added yet. A parent or guardian can add one from the parent pages.</p> : null}
             {children && children.length ? (
               <div className="kw-grid">
                 {children.map((child) => (
@@ -186,7 +207,14 @@ export default function ChildWho({ next = null, current = null, wantsParent = fa
           <strong className="t-sm">{wantsParent ? 'The parent pages are closed while a child is using this device.' : 'Parent or guardian?'}</strong>
           {!current ? (
             <a className="btn btn-secondary btn-sm" href="/parent">Go to the parent pages</a>
-          ) : needsPasscode ? (
+          ) : unlock === 'wallet' ? (
+            <>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={leaveWithWallet} disabled={signing}>
+                <span className="ic i-wallet sm" aria-hidden="true"></span>{signing ? 'Approve in your wallet…' : 'Open the parent pages with my wallet'}
+              </button>
+              <span className="t-xs t-3">Your wallet signs a short message for account <span className="t-mono">{shortHash(address)}</span>. It sends nothing and costs nothing.</span>
+            </>
+          ) : unlock === 'passcode' ? (
             <form className="row wrap" style={{ gap: 8, justifyContent: 'center' }} onSubmit={leave}>
               <label htmlFor="kw-pass" style={{ position: 'absolute', left: -9999 }}>Family passcode</label>
               <input id="kw-pass" className="input" type="password" autoComplete="current-password" placeholder="Family passcode" value={passcode} onChange={(e) => setPasscode(e.target.value)} style={{ maxWidth: 220 }} />

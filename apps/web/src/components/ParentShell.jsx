@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useTheme } from '@/lib/theme';
 import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
+import { FamilyBadge } from './wallet/FamilyBadge';
+import { WalletSigner } from './wallet/WalletSigner';
 
 const NAV = [
   ['family', '/parent', 'i-home', 'Family'],
@@ -58,7 +60,9 @@ export function ParentShell({ current, title, back, crumbs = [], children }) {
               </Link>
             ) : null}
             <strong>{title}</strong>
-            <span className="testnet" style={{ marginLeft: 'auto' }}>Testnet</span>
+            <span className="row" style={{ marginLeft: 'auto', gap: 6, flex: 'none' }}>
+              <FamilyBadge compact />
+            </span>
             <ThemeToggle />
           </header>
           <header className="topbar">
@@ -72,10 +76,15 @@ export function ParentShell({ current, title, back, crumbs = [], children }) {
                 )}
               </span>
             ))}
-            <span className="testnet" style={{ marginLeft: 'auto' }}>Testnet</span>
+            <span className="row wrap" style={{ marginLeft: 'auto', gap: 12 }}>
+              <FamilyBadge />
+              <span className="testnet">Testnet</span>
+            </span>
             <ThemeToggle />
           </header>
           <main className="page" id="main">{children}</main>
+          {/* Asks the parent's wallet to sign whatever a page has started. Does nothing for the demo family. */}
+          <WalletSigner />
           <nav className="tabbar" aria-label="Main">
             {NAV.filter(([key]) => TABS.includes(key)).map(([key, href, icon, label]) => (
               <Link key={key} href={key === 'settings' && current !== 'settings' ? '/parent/settings#more' : href} aria-current={key === current ? 'page' : key === tabFor(current) ? 'true' : undefined}>

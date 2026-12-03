@@ -9,6 +9,7 @@ import { BeanFace } from '@/components/BeanFace';
 import { Banner, CopyButton, ExplorerLink } from '@/components/Bits';
 import { AdultProofStrip, useAdultProof } from '@/components/proof/AdultProof';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { WALLET_WILL_ASK, signerOf, walletOutcome } from '@/lib/familyme';
 import { band, ccd, shortHash, useApi } from '@/lib/live';
 import { useTheme } from '@/lib/theme';
 
@@ -39,14 +40,15 @@ const PROBLEMS = {
   invalid_top_up: 'The first top-up must be an amount.',
   top_up_out_of_range: 'The first top-up can be at most 100 CCD.',
   creation_in_progress: 'Another agent is being created right now. Wait for it to finish, then try again.',
-  sign_in_your_wallet: 'Creating an agent needs your signature, and wallet signing is not connected on this server.',
+  sign_in_your_wallet: 'Creating an agent needs your signature. Sign in with your own wallet to create one.',
   adult_proof_required: 'An agent is registered with your 18+ proof, and there is none on record yet. Prove you are over 18, then come back.',
   proof_unreadable: 'Your 18+ proof could not be read from the chain just now. Nothing was sent. Try again in a moment.',
   not_found: 'This setup could not be found. It may have been started on a different server.',
   already_done: 'This agent has already been created.',
   'HTTP 404': 'The JellyBean API does not offer agent creation yet. Restart the API and try again.',
 };
-const explain = (message) => PROBLEMS[message] ?? (/failed to fetch|load failed|networkerror/i.test(message) ? 'The JellyBean server could not be reached. Nothing was sent. Check your connection and try again.' : message);
+const sentence = (text) => (text ? `${text[0].toUpperCase()}${text.slice(1)}.` : null);
+const explain = (message) => PROBLEMS[message] ?? sentence(walletOutcome(message)) ?? (/failed to fetch|load failed|networkerror/i.test(message) ? 'The JellyBean server could not be reached. Nothing was sent. Check your connection and try again.' : message);
 
 // What has been typed so far is kept for this browser tab, so a reload or the back button does not lose it.
 const DRAFT_KEY = 'jb-new-agent';
@@ -165,7 +167,8 @@ export default function CreateAgent() {
   const limitMicro = job?.maxPerPurchaseMicroCcd ?? toMicro(form.limit);
   const topUpMicro = form.topUp.trim() ? toMicro(form.topUp) : '0';
   const limitText = limitMicro ? `${ccd(limitMicro)} CCD` : 'Not set';
-  const devSigner = family.data ? family.data.devSigner : null;
+  // Who signs the parent's transactions here: 'server' (demo), 'wallet' (the parent's own), 'none', or null while loading.
+  const signer = family.data ? signerOf(family.data) : null;
   const failed = job?.status === 'failed';
   const lost = pollError?.status === 404 && !job;
   const toppedUp = job?.steps.some((s) => s.key === 'topup' && s.status === 'done');
@@ -211,7 +214,7 @@ export default function CreateAgent() {
   };
 
   async function sign() {
-    if (sending || devSigner === false || noProof) return undefined;
+    if (sending || signer === 'none' || noProof) return undefined;
     const issue = check('child') ?? check('limit');
     if (issue) return setProblem(issue);
     setSending(true);
@@ -388,10 +391,13 @@ export default function CreateAgent() {
                 <dt>From</dt><dd className="t-mono">{family.data ? shortHash(family.data.parent.address) : '…'}</dd>
                 <dt>Network fee</dt><dd>Paid in test CCD by your parent account{topUpMicro && topUpMicro !== '0' ? ', and by the family jar for the top-up' : ''}</dd>
               </dl>
-              {devSigner === true ? (
-                <Banner kind="info" icon="i-info"><strong>Development signer.</strong> The server signs with the test parent’s key. In the live product you approve this in your own wallet.</Banner>
+              {signer === 'server' ? (
+                <Banner kind="info" icon="i-info"><strong>Demo family.</strong> The server signs with the demo parent’s key. With your own family you approve this in your wallet.</Banner>
               ) : null}
-              {devSigner === false ? (
+              {signer === 'wallet' ? (
+                <Banner kind="info" icon="i-wallet"><strong>{WALLET_WILL_ASK}</strong> It asks once for each transaction, so keep this page open until every step is done.</Banner>
+              ) : null}
+              {signer === 'none' ? (
                 <Banner kind="warn" icon="i-wallet"><strong>Wallet signing is not connected.</strong> Creating an agent needs your signature, so this cannot be sent from here yet.</Banner>
               ) : null}
               {family.error && !family.data ? (
@@ -493,7 +499,7 @@ export default function CreateAgent() {
             {step === 'progress' && (failed || lost) ? <Link className="btn btn-ghost" href="/parent">Back to family</Link> : <span></span>}
             {i < 3 ? <button type="submit" className="btn btn-primary">{step === 'limit' ? 'Review' : 'Continue'}</button> : null}
             {step === 'review' ? (
-              <button type="submit" className="btn btn-primary" disabled={sending || devSigner === false || noProof}>
+              <button type="submit" className="btn btn-primary" disabled={sending || signer === 'none' || noProof}>
                 <span className="ic i-wallet" aria-hidden="true"></span>{sending ? 'Sending…' : 'Sign and create'}
               </button>
             ) : null}

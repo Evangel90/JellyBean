@@ -1,5 +1,6 @@
 'use client';
 // Calls and wording shared by the family jar screen and the agent page.
+import { walletOutcome } from '@/lib/familyme';
 
 async function send(method, path, body) {
   const res = await fetch(`/api${path}`, {
@@ -72,7 +73,7 @@ export const payoutReason = (result) => SKIPPED[result.reason] ?? result.detail 
 
 // Error codes the allowance and revoke routes answer with.
 const ERRORS = {
-  sign_in_your_wallet: 'this needs your wallet, which is not connected in this build',
+  sign_in_your_wallet: 'this needs your own wallet to sign. Sign in with your wallet to make changes',
   amount_out_of_range: 'the most a weekly allowance can be is 100 CCD',
   invalid_request: 'that amount could not be read',
   not_your_agent: 'this agent is not owned by your account',
@@ -81,4 +82,4 @@ const ERRORS = {
   not_found: 'there is no such agent',
 };
 
-export const errorText = (err) => ERRORS[err?.message] ?? err?.message ?? 'something went wrong';
+export const errorText = (err) => ERRORS[err?.message] ?? walletOutcome(err?.message) ?? err?.message ?? 'something went wrong';

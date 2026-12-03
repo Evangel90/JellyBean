@@ -59,12 +59,22 @@ provider.sendTransaction(account, AccountTransactionType.Update,
 
 ## What a real parent pays for
 
-- Their own transactions (register, rule changes, pause, revoke, attaching the proof): fees from their wallet.
+- Their own transactions (register, rule changes, pause, revoke, attaching the proof): fees from their wallet. Measured on testnet, a registry call costs 14 to 27 CCD, so registering an agent (two calls) is about 50. The wallet is offered measured energy (a dry run plus 30%), not the registry service's flat 30,000, which would need about 254 CCD in the wallet to send.
 - Allowances, top-ups and lesson rewards: from the family jar, which the parent funds with an ordinary transfer from their wallet. An ordinary transfer on testnet costs about 4.5 CCD in fees.
 - Purchases by the agent: the fee is sponsored, as before.
+
+## The family shop is public, so it names its family
+
+The family shop's catalogue and its paid route are called without a session (by the x402 buyer). They take `?family=<demo|address>`, read only on `/familyshop/items…` and `/shops/family/items`, and only for a family that already exists. Every internal caller passes it.
+
+## Checked without a browser
+
+`scripts/e2e-wallet-family.ts` plays the parent's wallet against a private API instance on testnet: it signs in with a signed message, creates an agent (two wallet prompts), pauses it, declines one prompt, checks the demo family cannot see the agent and that this family cannot change a demo agent, then revokes. A run costs about 76 test CCD.
 
 ## Not done
 
 - Email sign-up for parents without a wallet.
+- The real browser extension has not signed anything yet: sign-in, a registry call and the 18+ proof all need a person with the wallet installed.
+- Requests waiting for a wallet are kept in memory. A restart fails the job in progress; trying again works.
 - The 18+ proof made by a wallet has not been run end to end by a person (see `infra/verifier/README.md`).
 - State is still JSON files, now one folder per family. Postgres is the next step.

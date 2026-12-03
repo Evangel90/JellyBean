@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Amount, Banner, CopyButton, ExplorerLink } from '@/components/Bits';
 import { ParentShell } from '@/components/ParentShell';
+import { signerOf } from '@/lib/familyme';
 import { ccd, useApi } from '@/lib/live';
 import { setTheme, useTheme } from '@/lib/theme';
 
@@ -87,8 +88,8 @@ export default function Settings() {
             ) : null}
             {data ? (
               <>
-                <Account label="Parent account" note={`Owns your family’s ${data.agents.length === 1 ? 'agent' : `${data.agents.length} agents`} in the Agent Registry and signs every rule change.`} account={data.parent} />
-                <Account label="Family jar" note="Pays allowances, top-ups and lesson rewards." account={data.treasury}>
+                <Account label="Parent account" note={data.agents.length === 0 ? 'Will own your family’s agents in the Agent Registry and sign every rule change. You have no agents yet.' : `Owns your family’s ${data.agents.length === 1 ? 'agent' : `${data.agents.length} agents`} in the Agent Registry and signs every rule change.`} account={data.parent} />
+                <Account label="Family jar" note={signerOf(data) === 'wallet' ? 'Pays allowances, top-ups and lesson rewards. You fund it from your wallet.' : 'Pays allowances, top-ups and lesson rewards.'} account={data.treasury}>
                   <Amount value={ccd(data.treasury.balanceMicroCcd)} />
                 </Account>
                 <div className="row wrap" style={{ paddingTop: 14 }}>
@@ -99,10 +100,16 @@ export default function Settings() {
             ) : null}
           </section>
 
-          {data?.devSigner ? (
+          {data && signerOf(data) === 'server' ? (
             <Banner kind="info" icon="i-info">
-              <strong>Development signer.</strong> In this build the server signs for the parent account with a test key, so there
-              is no wallet to connect or disconnect here. In the live product you approve each change in your own wallet.
+              <strong>Demo family.</strong> This is the sample family. The server holds its parent key and signs for it, so there
+              is no wallet to connect here. Sign out and connect your own wallet to set up your family.
+            </Banner>
+          ) : null}
+          {data && signerOf(data) === 'wallet' ? (
+            <Banner kind="info" icon="i-wallet">
+              <strong>Your wallet signs for the parent account.</strong> Its key never leaves the wallet. The family jar is an
+              account this server holds for your family, so allowances and rewards can be paid without asking you each time.
             </Banner>
           ) : null}
         </div>
@@ -126,7 +133,7 @@ export default function Settings() {
           </section>
           <section className="card col" style={{ gap: 10 }}>
             <h2 className="t-h4">Sign out</h2>
-            <p className="t-sm t-2">Ends this session on this device. It only matters where a family passcode is switched on.</p>
+            <p className="t-sm t-2">Ends this session on this device. To come back, connect your wallet again or open the demo.</p>
             {/* A plain link on purpose: the sign-out route must not be prefetched. */}
             <a className="btn btn-secondary btn-sm" href="/sign-out" style={{ alignSelf: 'flex-start' }}>Sign out</a>
           </section>

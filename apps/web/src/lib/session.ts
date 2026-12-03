@@ -1,7 +1,8 @@
 // The family passcode gate. Server only: used by src/proxy.ts and the route handlers.
 //
-// This is one shared passcode for a demo, not an account per person. The real sign-in is the
-// parent's own wallet. With JB_FAMILY_PASSCODE unset (local development) the gate is off.
+// This is one shared passcode that guards the DEMO family (lib/family.ts), not an account per person.
+// A real parent signs in with their own wallet and never needs it. With JB_FAMILY_PASSCODE unset
+// (local development) the gate is off and the demo is open to anyone who presses "Try the demo".
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 export const SESSION_COOKIE = 'jb_session';
@@ -66,7 +67,7 @@ export function validSession(key: Buffer, value: string | undefined, now = Date.
   return sameSecret(parts[2]!, sign(key, `v1.${parts[1]}`));
 }
 
-/** True when this request may see the family's pages and data. */
+/** True when this request has typed the demo's passcode, or there is none. Which family it is comes from lib/family.ts. */
 export function signedIn(cookieValue: string | undefined, settings: Gate = gate()): boolean {
   if (!settings.on) return true;
   return settings.ready && validSession(settings.key, cookieValue);
@@ -83,9 +84,12 @@ export function overHttps(headers: Headers, url: URL): boolean {
   return forwarded ? forwarded === 'https' : url.protocol === 'https:';
 }
 
-const PUBLIC_PAGES = new Set(['/', '/check', '/merchants', '/store', '/store/product', '/sign-in', '/sign-in/attempt', '/sign-out']);
+const PUBLIC_PAGES = new Set([
+  '/', '/check', '/merchants', '/store', '/store/product', '/wallet-setup',
+  '/sign-in', '/sign-in/who', '/sign-in/attempt', '/sign-in/demo', '/sign-in/wallet/challenge', '/sign-in/wallet/verify', '/sign-out',
+]);
 
-/** Pages anyone may open: the landing page, badge check, merchant guide, the outside shop and sign-in. */
+/** Pages anyone may open: the landing page, badge check, merchant guide, the outside shop, the wallet guide and sign-in. */
 export function isPublicPage(pathname: string): boolean {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   return PUBLIC_PAGES.has(path || '/');
@@ -112,4 +116,4 @@ export function safeNext(next: unknown): string {
   return next;
 }
 
-export const SIGN_IN_FIRST = 'Sign in with the family passcode first, at /sign-in';
+export const SIGN_IN_FIRST = 'Sign in first, at /sign-in';

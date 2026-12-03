@@ -36,6 +36,19 @@ function verdict(item) {
   };
 }
 
+/**
+ * "Try the demo": signs the visitor in as the demo family and opens it. A form post, so it works
+ * without JavaScript; where the demo needs the family passcode the server sends them to /sign-in for it.
+ */
+function TryDemo({ className, style }) {
+  return (
+    <form method="post" action="/sign-in/demo" style={{ display: 'contents' }}>
+      <input type="hidden" name="next" value="/parent" />
+      <button type="submit" className={className} style={style}>Try the demo</button>
+    </form>
+  );
+}
+
 function Phone({ theme }) {
   return (
     <div className="lp-phone">
@@ -77,7 +90,7 @@ export default function Landing() {
             <a href="#shops">Shops</a>
           </nav>
           <ThemeToggle />
-          <Link className="btn btn-light" href="/parent">Open the demo</Link>
+          <Link className="btn btn-light" href="/sign-in">Get started</Link>
         </div>
       </header>
 
@@ -89,8 +102,8 @@ export default function Landing() {
             <h1>Pocket money with a grown-up behind it.</h1>
             <p className="lead">Every child gets a money agent that teaches, saves and shops. Every agent has a verified adult accountable for it, and shops check the rules before they take a payment.</p>
             <div className="lp-cta">
-              <Link className="btn btn-light" href="/parent">Open the demo family</Link>
-              <Link className="btn btn-clear" href="/check?badge=JyP9Vd7z2nNJMgAatVwM3">Check a real badge</Link>
+              <Link className="btn btn-light" href="/sign-in">Get started</Link>
+              <TryDemo className="btn btn-clear" />
             </div>
             <p className="lp-fine">Running on Concordium testnet. Proving you’re over 18 never reveals your birthdate.</p>
           </div>
@@ -233,8 +246,8 @@ export default function Landing() {
         <Bean color="honey" size={90} style={{ position: 'absolute', right: '6%', bottom: '14%' }} rotate={24} />
         <h2>Give their first agent a grown-up.</h2>
         <div className="lp-cta" style={{ position: 'relative' }}>
-          <Link className="btn btn-dark" href="/parent/agents/new">Create a child’s agent</Link>
-          <Link className="btn btn-light" href="/parent" style={{ background: '#fff', color: '#1B1340' }}>Open the demo family</Link>
+          <Link className="btn btn-dark" href="/sign-in?next=%2Fparent%2Fagents%2Fnew">Get started</Link>
+          <TryDemo className="btn btn-light" style={{ background: '#fff', color: '#1B1340' }} />
         </div>
       </section>
 

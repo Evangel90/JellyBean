@@ -50,3 +50,16 @@ html:has(.kp) body { background: #F4EFE4; }
 html:has(.kp[data-theme="dark"]) body { background: #121A15; }
 .jb[data-theme="dark"], .kp[data-theme="dark"] { color-scheme: dark; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* ---------- Who is signed in (parent top bar) and the wallet's approval panel ---------- */
+.jb .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.jb .who{min-width:0}
+.jb .who .pill{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.jb .who-out{display:inline-flex;align-items:center;min-height:44px;padding-inline:6px;font-weight:600;white-space:nowrap}
+.jb .wallet-panel{position:fixed;right:16px;bottom:16px;z-index:40;width:min(400px,calc(100vw - 32px));box-shadow:var(--shadow-2);border:1px solid var(--border-strong);background-color:var(--surface);overflow-wrap:anywhere}
+.jb .wallet-panel.info{background-image:linear-gradient(var(--info-soft),var(--info-soft))}
+.jb .wallet-panel.warn{background-image:linear-gradient(var(--warn-soft),var(--warn-soft))}
+.jb .wallet-panel.neg{background-image:linear-gradient(var(--neg-soft),var(--neg-soft))}
+.jb .wallet-panel.pos{background-image:linear-gradient(var(--pos-soft),var(--pos-soft))}
+/* On a phone the tab bar is at the bottom, so the panel sits above it. */
+@media (max-width: 860px){ .jb .wallet-panel{bottom:calc(84px + env(safe-area-inset-bottom));left:16px;right:16px;width:auto} }

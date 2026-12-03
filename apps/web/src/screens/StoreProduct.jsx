@@ -2,7 +2,7 @@
 // Kite & Pebble's product page. The buyer presents an agent; the shop checks its badge and
 // on-chain rules, then either takes the payment or says no and records why.
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ageLabel, lookOf, refusalWords } from '@/components/shop/catalogue';
 import { buyWithAgent } from '@/components/shop/buy';
 import { band, ccd, shortHash, useApi } from '@/lib/live';
@@ -56,7 +56,24 @@ export default function StoreProduct({ itemId = '' }) {
   const catalogue = useApi('/shops/outside/items');
   const item = catalogue.data?.items?.find((i) => i.id === itemId);
 
+  // The demo family's agent is filled in for a visitor trying the shop. Someone signed in as their own
+  // family gets their own first agent instead (or an empty box), never the demo's.
   const [agentInput, setAgentInput] = useState('1628');
+  useEffect(() => {
+    let live = true;
+    // Asked first, so a visitor who is not signed in never makes a call the API would refuse.
+    fetch('/sign-in/who')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((who) => (who?.signedIn && !who.demo ? fetch('/api/children').then((res) => (res.ok ? res.json() : null)) : null))
+      .then((body) => {
+        const mine = body?.children?.map((child) => child.tokenId);
+        if (live && mine) setAgentInput((typed) => (typed === '1628' ? mine[0] ?? '' : typed));
+      })
+      .catch(() => null);
+    return () => {
+      live = false;
+    };
+  }, []);
   const [state, setState] = useState({ phase: 'pay' }); // pay | paying | sold | refused | error
   const sending = useRef(false); // two fast taps on the pay button must start one purchase, not two
   // What the chain says about the agent that was presented; read once there is an answer to explain.

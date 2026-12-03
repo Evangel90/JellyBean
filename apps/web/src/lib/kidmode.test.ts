@@ -4,20 +4,38 @@ import { KID_SECONDS, childMayCall, issueKid, kidOf, safeKidNext } from './kidmo
 const env = { JB_SESSION_SECRET: 's'.repeat(32) } as unknown as NodeJS.ProcessEnv;
 const now = 1_800_000_000_000;
 
+const parent = '3EcgTXLDjBFZqMjwFHAMFijNdzyTsykNXZn8H5mNhsVgc8Wsm6';
+const other = '4S9DjnQ5nt33uzUNqoAezD42z4oRR4KQ82cGYHJBMmSBZqx8Mz';
+
 describe('the child session', () => {
   it('names the child it was issued for, until it expires', () => {
-    const value = issueKid('1645', now, env);
-    expect(kidOf(value, now + 1000, env)).toBe('1645');
-    expect(kidOf(value, now + KID_SECONDS * 1000 + 1, env)).toBeNull();
+    for (const family of ['demo', parent]) {
+      const value = issueKid('1645', family, now, env);
+      expect(kidOf(value, family, now + 1000, env)).toBe('1645');
+      expect(kidOf(value, family, now + KID_SECONDS * 1000 + 1, env)).toBeNull();
+    }
   });
 
-  it('refuses a changed child, a changed expiry, another secret and junk', () => {
-    const value = issueKid('1645', now, env);
-    const [v, , expiry, mac] = value.split('.');
-    expect(kidOf(`${v}.1628.${expiry}.${mac}`, now, env)).toBeNull();
-    expect(kidOf(`${v}.1645.${Number(expiry) + 5}.${mac}`, now, env)).toBeNull();
-    expect(kidOf(value, now, { JB_SESSION_SECRET: 'x'.repeat(32) } as unknown as NodeJS.ProcessEnv)).toBeNull();
-    for (const junk of [undefined, '', 'k1.1645', 'v1.1645.1.x', `${value}.extra`, 'x'.repeat(300)]) expect(kidOf(junk, now, env)).toBeNull();
+  it('is absent when the browser is signed in as another family, or as none', () => {
+    const mine = issueKid('1645', parent, now, env);
+    expect(kidOf(mine, other, now, env)).toBeNull();
+    expect(kidOf(mine, 'demo', now, env)).toBeNull();
+    expect(kidOf(mine, null, now, env)).toBeNull();
+    expect(kidOf(issueKid('1645', 'demo', now, env), parent, now, env)).toBeNull();
+  });
+
+  it('refuses a changed child, a changed family, a changed expiry, another secret and junk', () => {
+    const value = issueKid('1645', parent, now, env);
+    const [v, , family, expiry, mac] = value.split('.');
+    expect(kidOf(`${v}.1628.${family}.${expiry}.${mac}`, parent, now, env)).toBeNull();
+    // Rewriting the family in the cookie to match the session does not make it valid.
+    expect(kidOf(`${v}.1645.${other}.${expiry}.${mac}`, other, now, env)).toBeNull();
+    expect(kidOf(`${v}.1645.demo.${expiry}.${mac}`, 'demo', now, env)).toBeNull();
+    expect(kidOf(`${v}.1645.${family}.${Number(expiry) + 5}.${mac}`, parent, now, env)).toBeNull();
+    expect(kidOf(value, parent, now, { JB_SESSION_SECRET: 'x'.repeat(32) } as unknown as NodeJS.ProcessEnv)).toBeNull();
+    // The old format, which named no family.
+    expect(kidOf(`k1.1645.${expiry}.${mac}`, 'demo', now, env)).toBeNull();
+    for (const junk of [undefined, '', 'k2.1645', 'v1.1645.demo.1.x', `${value}.extra`, 'x'.repeat(300)]) expect(kidOf(junk, parent, now, env)).toBeNull();
   });
 });
 

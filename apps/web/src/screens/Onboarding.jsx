@@ -1,13 +1,16 @@
 'use client';
 // The 18+ proof: where it stands on chain, what each step does, and the actions that exist in this build.
-// The wallet step is not connected yet. A development build can record a simulated proof, and this page
-// never presents that as a real one.
+// A family signed in with its own wallet makes the real proof here: the API writes the request, the
+// wallet answers it, the API has it checked. The demo family has no wallet (the server holds its key);
+// there a development build can record a simulated proof, and this page never presents that as a real one.
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { BeanFace } from '@/components/BeanFace';
 import { Banner, ExplorerLink } from '@/components/Bits';
 import { ParentShell } from '@/components/ParentShell';
+import { WALLET_WILL_ASK, signerOf, useFamily, walletOutcome } from '@/lib/familyme';
 import { postApi, shortHash, useApi } from '@/lib/live';
+import { requestProof, walletText } from '@/lib/wallet';
 
 // Why an agent's recorded proof does not count, in the parent's words.
 const PROBLEM = {
@@ -18,8 +21,8 @@ const PROBLEM = {
 const problemLabel = (problem) => PROBLEM[problem] ?? 'Proof not valid';
 
 /** Starts a slow action (the API answers with a ticket) and waits for its result. */
-async function runJob(path, alive) {
-  const ticket = await postApi(path, {});
+async function runJob(path, alive, body = {}) {
+  const ticket = await postApi(path, body);
   for (let i = 0; i < 120; i++) {
     await new Promise((resolve) => setTimeout(resolve, 2500));
     if (!alive()) return null;
@@ -37,7 +40,15 @@ const ERRORS = {
   already_in_progress: 'This is already running. Give it a minute.',
   no_attestation: 'There is no proof on chain to add yet.',
   chain_unreachable: 'The chain could not be read. Try again in a moment.',
-  sign_in_your_wallet: 'This needs your wallet to sign, and wallet signing is not connected in this build.',
+  sign_in_your_wallet: 'This needs your own wallet to sign. Sign in with your wallet to do it.',
+  verifier_service_unavailable: 'The service that checks proofs is not running on this server right now, so a proof cannot be made. Nothing was sent. Try again later.',
+  verifier_key_not_held: 'This server cannot record proofs: its verifier key is not set up. Nothing was recorded.',
+  too_many_requests_in_progress: 'Too many proofs are being made right now. Try again in a few minutes.',
+  request_expired: 'The proof request expired before your wallet answered (it is good for 10 minutes). Start again.',
+  invalid_presentation: 'The wallet’s answer could not be read. Nothing was recorded. Try again.',
+  proof_not_accepted: 'The proof could not be checked. Nothing was recorded. Try again.',
+  proof_failed: 'The proof did not pass the check. Nothing was recorded.',
+  proof_is_for_another_account: 'The proof was valid, but it was made from a different account from the one you signed in with. Nothing was recorded. Pick this account in your wallet and try again.',
   simulated_proofs_not_accepted: 'A simulated proof already exists, but this deployment does not accept simulated proofs.',
 };
 
@@ -50,7 +61,9 @@ function AgentPill({ agent }) {
 
 export default function Onboarding() {
   const { data, error, loading, reload } = useApi('/proof/status');
-  const [busy, setBusy] = useState(null); // 'attest' | 'apply'
+  const me = useFamily();
+  const [busy, setBusy] = useState(null); // 'attest' | 'apply' | 'prove'
+  const [proving, setProving] = useState(null); // 'request' | 'wallet' | 'check'
   const [note, setNote] = useState(null); // { kind, text }
   const [walletInfo, setWalletInfo] = useState(false);
   const mounted = useRef(true);
@@ -69,10 +82,40 @@ export default function Onboarding() {
       if (!mounted.current || !result) return;
       setNote({ kind: 'pos', text: done(result) });
     } catch (err) {
-      if (mounted.current) setNote({ kind: 'neg', text: ERRORS[err.message] ?? err.message });
+      const declined = walletOutcome(err.message);
+      if (mounted.current) setNote({ kind: 'neg', text: ERRORS[err.message] ?? (declined ? `This did not go through: ${declined}.` : err.message) });
     } finally {
       if (mounted.current) {
         setBusy(null);
+        reload();
+      }
+    }
+  };
+
+  // The real proof, for a family that signed in with its wallet.
+  const prove = async () => {
+    const account = me.family?.parent?.address;
+    if (busy || !account) return;
+    setBusy('prove');
+    setNote(null);
+    try {
+      // 1. The API has the verifier service write the request (it is anchored on chain, which takes a moment).
+      setProving('request');
+      const request = await postApi('/proof/request', { connectionId: account });
+      // 2. The wallet shows "prove you are over 18" and makes the zero-knowledge proof.
+      setProving('wallet');
+      const presentation = await requestProof(request.verificationRequest, account);
+      // 3. The API has it checked, makes sure it names this account, and records it.
+      setProving('check');
+      const result = await runJob('/proof/verify', () => mounted.current, { id: request.id, presentation });
+      if (mounted.current && result) setNote({ kind: 'pos', text: 'Your proof was checked and recorded on chain. Add it to your children’s agents below.' });
+    } catch (err) {
+      const text = err?.name === 'WalletError' ? walletText(err) : ERRORS[err.message] ?? err.message;
+      if (mounted.current) setNote({ kind: err?.code === 'rejected' ? 'warn' : 'neg', text });
+    } finally {
+      if (mounted.current) {
+        setBusy(null);
+        setProving(null);
         reload();
       }
     }
@@ -96,6 +139,8 @@ export default function Onboarding() {
   const attested = Boolean(data?.attested);
   const simulated = Boolean(data?.simulated);
   const needsApply = data?.needsApply ?? [];
+  // 'server' (demo: the server signs), 'wallet' (the parent's own wallet), or 'none'.
+  const signer = me.wallet ? 'wallet' : signerOf(data);
   const allCovered = attested && live.length > 0 && needsApply.length === 0;
 
   // Step states: done, current, or waiting.
@@ -153,16 +198,28 @@ export default function Onboarding() {
                   answers with a zero-knowledge proof made from the identity behind that account. It reveals nothing else.
                 </div>
                 {attested && simulated ? <div className="t-sm" style={{ color: 'var(--warn)', fontWeight: 650 }}>Not done. A simulated proof was recorded instead.</div> : null}
-                {!attested || simulated ? (
+                {(!attested || simulated) && signer === 'wallet' ? (
+                  <div className="col" style={{ gap: 8, alignItems: 'flex-start' }}>
+                    <button type="button" className="btn btn-primary" disabled={Boolean(busy) || !me.family?.parent?.address} onClick={prove}>
+                      <span className="ic i-shield" aria-hidden="true"></span>
+                      {proving === 'request' ? 'Writing the request… about half a minute'
+                        : proving === 'wallet' ? 'Answer the question in your wallet…'
+                        : proving === 'check' ? 'Checking your proof… about a minute'
+                        : 'Prove with my wallet'}
+                    </button>
+                    <span className="t-xs t-3">{WALLET_WILL_ASK} It shows the question (“over 18?”) and nothing else leaves the wallet. Making the proof costs you nothing.</span>
+                  </div>
+                ) : null}
+                {(!attested || simulated) && signer !== 'wallet' ? (
                   <div className="col" style={{ gap: 8, alignItems: 'flex-start' }}>
                     <button type="button" className="btn btn-primary" aria-expanded={walletInfo} onClick={() => setWalletInfo((v) => !v)}>
-                      <span className="ic i-shield" aria-hidden="true"></span>Connect wallet and prove
+                      <span className="ic i-shield" aria-hidden="true"></span>Prove with a wallet
                     </button>
                     {walletInfo ? (
                       <div className="well t-sm" role="status">
-                        <strong>The wallet step is not available in this build.</strong> Everything after it is built: the
-                        request, the check of your wallet’s answer, the on-chain record and the shop’s check. What is
-                        missing is the connection to your wallet, so a real proof cannot be made from this page yet.
+                        <strong>The demo family has no wallet to prove with.</strong> Its parent account is held by this server.
+                        A real proof is made from your own account: <a href="/sign-out">sign out</a>, connect your Concordium
+                        wallet, and this step becomes “Prove with my wallet”.
                       </div>
                     ) : null}
                   </div>
@@ -195,14 +252,15 @@ export default function Onboarding() {
                   {attested && live.length ? ` ${covered} of ${live.length} active agent${live.length === 1 ? '' : 's'} done.` : ''}
                 </div>
                 {attested && needsApply.length ? (
-                  data.devSigner ? (
-                    <div>
+                  signer !== 'none' ? (
+                    <div className="col" style={{ gap: 8, alignItems: 'flex-start' }}>
                       <button type="button" className="btn btn-primary" disabled={Boolean(busy)} onClick={apply}>
                         {busy === 'apply' ? 'Adding… about half a minute per agent' : 'Add it to my children’s agents'}
                       </button>
+                      {signer === 'wallet' ? <span className="t-xs t-3">{WALLET_WILL_ASK} Once for each agent.</span> : null}
                     </div>
                   ) : (
-                    <div className="t-sm t-2">This needs your wallet to sign, and wallet signing is not connected in this build.</div>
+                    <div className="t-sm t-2">This needs your own wallet to sign. Sign in with your wallet to do it.</div>
                   )
                 ) : null}
               </div>
@@ -219,7 +277,8 @@ export default function Onboarding() {
             </li>
           </ol>
 
-          {data?.devSigner && !attested && !data.unreadable && !data.simulatedNotAccepted ? (
+          {/* Demo family only: a real family proves with its wallet. */}
+          {data?.devSigner && signer === 'server' && data.simulatedProofAvailable !== false && !attested && !data.unreadable && !data.simulatedNotAccepted ? (
             <div className="col" style={{ gap: 10, border: '2px dashed var(--border-strong)', borderRadius: 'var(--r-md)', padding: 'var(--s-4)', alignItems: 'flex-start' }}>
               <span className="pill pill-paused"><span className="ic i-alert" aria-hidden="true"></span>Testing only</span>
               <p className="t-sm t-2" style={{ margin: 0 }}>

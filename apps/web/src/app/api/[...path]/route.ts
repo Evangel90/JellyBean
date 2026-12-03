@@ -1,8 +1,10 @@
 // The browser's only way to the JellyBean API. Runs on the server, so the API key it adds never
 // reaches the browser. Replaces the old `/api/*` rewrite, which cut requests at 30 seconds.
 import type { NextRequest } from 'next/server';
+import { FAMILY_COOKIE, familySession } from '@/lib/family';
 import { KID_COOKIE, childMayCall, kidOf } from '@/lib/kidmode';
-import { SESSION_COOKIE, SIGN_IN_FIRST, gate, isPublicApi, signedIn } from '@/lib/session';
+import { FAMILY_HEADER, apiBase } from '@/lib/server-api';
+import { SESSION_COOKIE, SIGN_IN_FIRST, gate, isPublicApi } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 // For hosts that enforce a per-route limit (Vercel does; `next start` on Render does not).
@@ -12,17 +14,10 @@ export const maxDuration = 300;
 const TIMEOUT_MS = Number(process.env.JB_PROXY_TIMEOUT_MS) || 120_000;
 const MAX_BODY_BYTES = 256 * 1024;
 
-// Only what the API needs. The visitor's cookies and any Authorization header stay here.
+// Only what the API needs. The visitor's cookies and any Authorization header stay here, and so does
+// anything the browser sent as `x-jb-family`: which family a call is for is decided below, from the signed cookie.
 const REQUEST_HEADERS = ['content-type', 'accept', 'prefer', 'if-none-match'];
 const RESPONSE_HEADERS = ['content-type', 'cache-control', 'etag', 'retry-after', 'preference-applied', 'location'];
-
-function apiBase(): string {
-  const url = process.env.API_URL?.trim();
-  if (url) return url.replace(/\/+$/, '');
-  // On Render the private address arrives as host:port.
-  const hostport = process.env.API_HOSTPORT?.trim();
-  return hostport ? `http://${hostport}` : 'http://localhost:4020';
-}
 
 const json = (status: number, error: string) => Response.json({ error }, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -30,11 +25,13 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
   const { path } = await context.params;
   if (path.some((s) => !s || s === '.' || s === '..' || /[/\\]/.test(s))) return json(400, 'invalid_path');
 
-  // The proxy file checks this first; checking again here means the data never depends on that alone.
-  if (!isPublicApi(request.method, path) && !signedIn(request.cookies.get(SESSION_COOKIE)?.value, gate())) return json(401, SIGN_IN_FIRST);
+  // Which family this browser is signed in as. The proxy file checks this first; checking again here
+  // means the data never depends on that alone.
+  const family = familySession(request.cookies.get(FAMILY_COOKIE)?.value, request.cookies.get(SESSION_COOKIE)?.value, gate());
+  if (!family && !isPublicApi(request.method, path)) return json(401, SIGN_IN_FIRST);
 
   // A device in child mode may make only the calls that child's pages need.
-  const kid = kidOf(request.cookies.get(KID_COOKIE)?.value);
+  const kid = kidOf(request.cookies.get(KID_COOKIE)?.value, family);
   if (kid && !childMayCall(request.method, path, request.nextUrl.searchParams.get('agent'), kid)) return json(403, 'child_mode');
 
   const headers = new Headers();
@@ -44,6 +41,10 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
   }
   const key = process.env.JB_API_KEY?.trim();
   if (key) headers.set('x-jb-api-key', key);
+  // The API trusts this header to tell families apart, so it is only ever set here, from the signed
+  // cookie. A visitor with no session reaches the public paths only, and those go out without it.
+  headers.delete(FAMILY_HEADER);
+  if (family) headers.set(FAMILY_HEADER, family);
 
   let body: ArrayBuffer | undefined;
   if (request.method !== 'GET' && request.method !== 'HEAD') {

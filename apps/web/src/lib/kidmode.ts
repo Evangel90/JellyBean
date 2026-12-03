@@ -3,42 +3,41 @@
 // A child picks themselves at /kid/who and enters their PIN (the API checks it). This file then signs
 // a cookie naming their agent. While that cookie is there, the device can open only that child's
 // pages and make only the API calls those pages need, for that agent. The parent pages are closed
-// until someone leaves child mode, which asks for the family passcode when one is set.
+// until someone leaves child mode. That asks for the family passcode (demo family, when one is set)
+// or a fresh signature from the parent's wallet (a wallet family).
 import { createHmac } from 'node:crypto';
+import { DEMO_FAMILY, isAddress, sessionKey } from './family';
 import { sameSecret } from './session';
 
 export const KID_COOKIE = 'jb_kid';
 /** A child stays signed in for twelve hours. A changed PIN is asked for at the next sign-in, not before. */
 export const KID_SECONDS = 12 * 60 * 60;
-/** The agent a child page shows when its address names none. */
+/** The agent a child page's address names when it has no `agent` value. The proxy file swaps in the signed-in child's own. */
 export const DEFAULT_AGENT = '1628';
 
-let warned = false;
-function key(env: NodeJS.ProcessEnv = process.env): Buffer {
-  const secret = env.JB_SESSION_SECRET?.trim();
-  if (!secret && !warned && env.NODE_ENV === 'production') {
-    warned = true;
-    console.warn('JellyBean web: JB_SESSION_SECRET is not set, so child sessions are signed with a built-in value anyone can read in the source. Set it on any shared host.');
-  }
-  return createHmac('sha256', secret || 'jellybean-local-only').update('jb-kid').digest();
-}
+const sign = (body: string, env?: NodeJS.ProcessEnv) => createHmac('sha256', sessionKey('jb-kid', env)).update(body).digest('base64url');
 
-const sign = (body: string, env?: NodeJS.ProcessEnv) => createHmac('sha256', key(env)).update(body).digest('base64url');
-
-/** A cookie value saying "this device is being used by the child with this agent": `k1.<agent>.<expiry ms>.<HMAC>`. */
-export function issueKid(tokenId: string, now = Date.now(), env?: NodeJS.ProcessEnv): string {
-  const body = `k1.${tokenId}.${now + KID_SECONDS * 1000}`;
+/**
+ * A cookie value saying "this device is being used by the child with this agent, in this family":
+ * `k2.<agent>.<family>.<expiry ms>.<HMAC>`. The family is part of what is signed, so the cookie means
+ * nothing once the browser is signed in as a different family.
+ */
+export function issueKid(tokenId: string, family: string, now = Date.now(), env?: NodeJS.ProcessEnv): string {
+  const body = `k2.${tokenId}.${family}.${now + KID_SECONDS * 1000}`;
   return `${body}.${sign(body, env)}`;
 }
 
-/** The agent this device is in child mode for, or null. */
-export function kidOf(value: string | undefined, now = Date.now(), env?: NodeJS.ProcessEnv): string | null {
-  if (!value || value.length > 200) return null;
+/** The agent this device is in child mode for, or null. `family` is the family the browser is signed in as now. */
+export function kidOf(value: string | undefined, family: string | null, now = Date.now(), env?: NodeJS.ProcessEnv): string | null {
+  if (!family || !value || value.length > 260) return null;
   const parts = value.split('.');
-  if (parts.length !== 4 || parts[0] !== 'k1' || !/^\d{1,12}$/.test(parts[1]!) || !/^\d{13,14}$/.test(parts[2]!)) return null;
-  const expires = Number(parts[2]);
+  if (parts.length !== 5 || parts[0] !== 'k2' || !/^\d{1,12}$/.test(parts[1]!) || !/^\d{13,14}$/.test(parts[3]!)) return null;
+  if (parts[2] !== DEMO_FAMILY && !isAddress(parts[2])) return null;
+  const expires = Number(parts[3]);
   if (expires <= now || expires > now + KID_SECONDS * 1000 + 60_000) return null;
-  return sameSecret(parts[3]!, sign(`k1.${parts[1]}.${parts[2]}`, env)) ? parts[1]! : null;
+  if (!sameSecret(parts[4]!, sign(`k2.${parts[1]}.${parts[2]}.${parts[3]}`, env))) return null;
+  // A child cookie from another family is treated as if it were not there.
+  return parts[2] === family ? parts[1]! : null;
 }
 
 const read = (method: string) => method === 'GET' || method === 'HEAD';
@@ -75,15 +74,6 @@ export function childMayCall(method: string, segments: string[], agentQuery: str
   if (a === 'chat') return n === 2 && b === 'mode';
   if (a === 'badge') return n === 2;
   return n === 1 && (a === 'health' || a === 'children');
-}
-
-/** Where the JellyBean API is, and the key this server adds. Used by the route handlers that check a PIN. */
-export function api(path: string, init: RequestInit = {}): Promise<Response> {
-  const url = process.env.API_URL?.trim()?.replace(/\/+$/, '') || (process.env.API_HOSTPORT?.trim() ? `http://${process.env.API_HOSTPORT.trim()}` : 'http://localhost:4020');
-  const headers = new Headers(init.headers);
-  const apiKey = process.env.JB_API_KEY?.trim();
-  if (apiKey) headers.set('x-jb-api-key', apiKey);
-  return fetch(`${url}${path}`, { ...init, headers, cache: 'no-store', signal: AbortSignal.timeout(30_000) });
 }
 
 /** Only ever send a child to one of the child pages. */

@@ -10,6 +10,7 @@ import { Amount, Banner, CopyButton, ExplorerLink, StatusPill, TimelineRow } fro
 import { ParentShell } from '@/components/ParentShell';
 import { RevokeDialog } from '@/components/treasury/RevokeDialog';
 import { MAX_WEEKLY_MICRO, errorText, payoutDay, putApi } from '@/components/treasury/api';
+import { signerOf } from '@/lib/familyme';
 import { band, ccd, postApi, shortBadge, shortHash, toRow, useApi } from '@/lib/live';
 import LinkedEthereum from '@/components/evm/LinkedEthereum';
 import ChildPin from '@/components/family/ChildPin';
@@ -100,7 +101,9 @@ export default function AgentDetail({ tokenId }) {
   const { profile } = agent;
   const paused = agent.status === 'paused';
   const revoked = agent.status === 'revoked';
-  const locked = Boolean(busy) || revoked || !agent.devSigner;
+  // 'server': the server signs (demo). 'wallet': the parent's wallet is asked. 'none': nothing can sign here.
+  const signer = signerOf(agent);
+  const locked = Boolean(busy) || revoked || signer === 'none';
   // What a revoked agent's account sent back carries an allowance memo marked "returned".
   const rows = agent.events.map((e) => {
     const row = toRow(e, agent);
@@ -258,8 +261,10 @@ export default function AgentDetail({ tokenId }) {
           {gone?.revokeUrl ? <ExplorerLink href={gone.revokeUrl}>See the revocation</ExplorerLink> : null}
         </Banner>
       ) : null}
-      {revoked ? null : agent.devSigner ? (
-        <Banner kind="info" icon="i-info"><strong>Development signer.</strong> Changes on this page are signed by the server with the test parent’s key. In the live product you approve each one in your own wallet.</Banner>
+      {revoked ? null : signer === 'server' ? (
+        <Banner kind="info" icon="i-info"><strong>Demo family.</strong> Changes on this page are signed by the server with the demo parent’s key. With your own family you approve each one in your wallet.</Banner>
+      ) : signer === 'wallet' ? (
+        <Banner kind="info" icon="i-wallet"><strong>Your wallet will ask you to approve each change.</strong> Rule changes, pausing and revoking are transactions from your own account, so keep this page open until the wallet has asked.</Banner>
       ) : (
         <Banner kind="info" icon="i-wallet"><strong>Connect your wallet to make changes.</strong> Each change needs your signature.</Banner>
       )}
@@ -414,7 +419,7 @@ export default function AgentDetail({ tokenId }) {
               {gone && !gone.balanceSettled && gone.wallet ? (
                 <>
                   <p className="t-sm t-2">Its balance may not have come back to the family jar yet.</p>
-                  <button className="btn btn-secondary btn-sm" style={{ alignSelf: 'flex-start' }} disabled={!agent.devSigner} onClick={() => setRevoking(true)}>Return its balance…</button>
+                  <button className="btn btn-secondary btn-sm" style={{ alignSelf: 'flex-start' }} disabled={signer === 'none'} onClick={() => setRevoking(true)}>Return its balance…</button>
                 </>
               ) : null}
             </section>
@@ -425,7 +430,7 @@ export default function AgentDetail({ tokenId }) {
               <button ref={revokeButton} className="btn btn-danger-outline btn-sm" style={{ alignSelf: 'flex-start' }} disabled={locked} onClick={() => setRevoking(true)}>
                 <span className="ic i-trash sm" aria-hidden="true"></span>Revoke {profile.agent}…
               </button>
-              {agent.devSigner ? null : <span className="t-xs t-3">Needs your wallet, which is not connected.</span>}
+              {signer === 'none' ? <span className="t-xs t-3">Needs your wallet, which is not connected.</span> : signer === 'wallet' ? <span className="t-xs t-3">Your wallet will ask you to approve this.</span> : null}
             </section>
           )}
         </aside>

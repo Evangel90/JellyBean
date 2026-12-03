@@ -7,7 +7,9 @@ import { BeanFace } from '@/components/BeanFace';
 import { Amount, Banner, CopyButton, ExplorerLink } from '@/components/Bits';
 import { ParentShell } from '@/components/ParentShell';
 import { AddressQr } from '@/components/treasury/AddressQr';
+import { FundFromWallet } from '@/components/treasury/FundFromWallet';
 import { MAX_WEEKLY_MICRO, errorText, payoutDay, payoutDayLong, payoutHour, payoutReason, putApi, runJob, toMicro } from '@/components/treasury/api';
+import { signerOf, useFamily } from '@/lib/familyme';
 import { ccd, clock, shortHash, useApi } from '@/lib/live';
 
 const CRUMBS = [{ label: 'Family jar & allowance' }];
@@ -61,6 +63,7 @@ function PayoutResults({ run }) {
 
 export default function Treasury() {
   const { data, error, loading, reload } = useApi('/treasury');
+  const me = useFamily();
   const [editing, setEditing] = useState(null); // token id whose allowance is being edited
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
@@ -104,7 +107,12 @@ export default function Treasury() {
     );
   }
 
-  const locked = !data.devSigner;
+  // The jar is an account the server holds for the family, so allowances and payouts need no wallet prompt.
+  // A wallet family funds it from the parent's own wallet; the demo's is funded by whoever runs the server.
+  const ownWallet = me.wallet || signerOf(data) === 'wallet';
+  const locked = !ownWallet && signerOf(data) === 'none';
+  const jarAddress = me.family?.jar?.address ?? data.address;
+  const parentAddress = me.family?.parent?.address ?? null;
   const balance = BigInt(data.balanceMicroCcd);
   const total = BigInt(data.totalPerWeekMicroCcd);
   const fees = BigInt(data.weeklyCostMicroCcd) - total;
@@ -164,11 +172,11 @@ export default function Treasury() {
       <h1 className="t-h2">Family jar &amp; allowance</h1>
 
       {balance === 0n ? (
-        <Banner kind="warn"><strong>Your family jar is empty.</strong> Allowances and top-ups wait until you add funds. Nothing else is affected.</Banner>
+        <Banner kind="warn"><strong>Your family jar is empty.</strong> Allowances, top-ups and lesson rewards wait until you add funds. {ownWallet ? 'Send test CCD from your wallet under “Add funds”.' : 'Nothing else is affected.'}</Banner>
       ) : data.lowBalance ? (
         <Banner kind="warn">
           <strong>The family jar is running low.</strong>{' '}
-          {data.weeksCovered === 0 ? 'It does not cover the next week of allowance.' : 'It covers 1 more week of allowance.'} Send testnet CCD to the family jar address to keep allowances going.
+          {data.weeksCovered === 0 ? 'It does not cover the next week of allowance.' : 'It covers 1 more week of allowance.'} {ownWallet ? 'Add funds from your wallet to keep allowances going.' : 'Send testnet CCD to the family jar address to keep allowances going.'}
         </Banner>
       ) : null}
       {notice ? <Banner kind={notice.kind} icon={notice.kind === 'pos' ? 'i-check' : 'i-alert'}>{notice.text}</Banner> : null}
@@ -308,17 +316,47 @@ export default function Treasury() {
             </p>
           </section>
 
-          <section className="card col" style={{ gap: 12 }}>
-            <h2 className="t-label">Add funds</h2>
-            <p className="t-sm t-2">Send testnet CCD to the family jar address from your own Concordium wallet. Scan the code or copy the address. The balance here updates once the transfer is final.</p>
-            <div style={{ alignSelf: 'center' }}><AddressQr address={data.address} label="QR code of the family jar address" /></div>
-            <span className="t-mono t-xs" style={{ overflowWrap: 'anywhere', textAlign: 'center' }}>{data.address}</span>
-            <div className="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
-              <CopyAddress value={data.address} />
-              <button className="btn btn-ghost btn-sm" onClick={reload} disabled={loading}><span className="ic i-clock sm" aria-hidden="true"></span>{loading ? 'Checking…' : 'Check balance'}</button>
-            </div>
-            <p className="t-xs t-3">Funding from inside JellyBean needs your wallet connected, which this build does not do yet.</p>
-          </section>
+          {ownWallet ? (
+            <section className="card col" style={{ gap: 12 }}>
+              <h2 className="t-label">Add funds</h2>
+              <p className="t-sm t-2">
+                The family jar is an account JellyBean keeps for your family. It pays allowances, top-ups and lesson rewards, so
+                those do not need your wallet each time. You fill it from your own wallet.
+              </p>
+              <div className="col" style={{ gap: 4 }}>
+                <span className="t-xs t-3">Family jar address</span>
+                <span className="row wrap" style={{ gap: 8 }}>
+                  <span className="t-mono t-xs" style={{ overflowWrap: 'anywhere', minWidth: 0 }}>{jarAddress}</span>
+                  <CopyButton value={jarAddress} label="Copy the family jar address" />
+                </span>
+              </div>
+              <div className="row between wrap" style={{ gap: 8 }}>
+                <span className="t-sm t-2">In the jar now</span>
+                <Amount value={ccd(data.balanceMicroCcd)} />
+              </div>
+              {parentAddress ? (
+                <FundFromWallet from={parentAddress} jar={jarAddress} onFunded={reload} />
+              ) : (
+                <p className="t-sm t-2" role="status">{me.loading ? 'Reading your account…' : 'Your account could not be read, so a transfer cannot be started from here. Reload the page.'}</p>
+              )}
+              <div className="row wrap" style={{ gap: 8 }}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={reload} disabled={loading}><span className="ic i-clock sm" aria-hidden="true"></span>{loading ? 'Checking…' : 'Check balance'}</button>
+                <ExplorerLink href={data.explorerUrl}>See the account</ExplorerLink>
+              </div>
+            </section>
+          ) : (
+            <section className="card col" style={{ gap: 12 }}>
+              <h2 className="t-label">Add funds</h2>
+              <p className="t-sm t-2">Send testnet CCD to the family jar address from any Concordium wallet. Scan the code or copy the address. The balance here updates once the transfer is final.</p>
+              <div style={{ alignSelf: 'center' }}><AddressQr address={data.address} label="QR code of the family jar address" /></div>
+              <span className="t-mono t-xs" style={{ overflowWrap: 'anywhere', textAlign: 'center' }}>{data.address}</span>
+              <div className="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
+                <CopyAddress value={data.address} />
+                <button className="btn btn-ghost btn-sm" onClick={reload} disabled={loading}><span className="ic i-clock sm" aria-hidden="true"></span>{loading ? 'Checking…' : 'Check balance'}</button>
+              </div>
+              <p className="t-xs t-3">This is the demo family’s jar. With your own family you add funds from your wallet on this page.</p>
+            </section>
+          )}
         </aside>
       </div>
     </ParentShell>
