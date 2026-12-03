@@ -1,5 +1,5 @@
 'use client';
-// Family home for the parent: each child's agent, the treasury and recent activity, read live.
+// Family home for the parent: each child's agent, the family jar and recent activity, read live.
 import Link from 'next/link';
 import { BeanFace } from '@/components/BeanFace';
 import { Amount, Banner, StatusPill, TimelineRow } from '@/components/Bits';
@@ -86,7 +86,7 @@ export default function FamilyHome() {
       <div className="section-head">
         <div className="col" style={{ gap: 4 }}><h1 className="t-h2">{greeting()}</h1><p className="t-2">{summary}</p></div>
         <div className="row wrap">
-          <Link className="btn btn-secondary" href="/parent/treasury"><span className="ic i-plus" aria-hidden="true"></span>Fund treasury</Link>
+          <Link className="btn btn-secondary" href="/parent/treasury"><span className="ic i-plus" aria-hidden="true"></span>Fund the family jar</Link>
           <Link className="btn btn-primary" href="/parent/agents/new"><span className="ic i-plus" aria-hidden="true"></span>Add a child</Link>
         </div>
       </div>
@@ -147,7 +147,7 @@ export default function FamilyHome() {
 
         <aside className="col" style={{ gap: 20 }}>
           <section className="card col" style={{ gap: 12 }}>
-            <div className="row between"><h2 className="t-label">Family treasury</h2><span className="testnet">Testnet</span></div>
+            <div className="row between"><h2 className="t-label">Family jar</h2><span className="testnet">Testnet</span></div>
             <Amount value={data ? ccd(data.treasury.balanceMicroCcd) : '—'} className="xl" />
             <span className="t-sm t-2">Allowances, top-ups and lesson rewards are paid from here.</span>
             <div className="row wrap">

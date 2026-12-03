@@ -162,7 +162,7 @@ export default function Lessons() {
       <div className="section-head">
         <div className="col" style={{ gap: 4 }}>
           <h1 className="t-h2">Lessons</h1>
-          <p className="t-2" style={{ maxWidth: 640 }}>Short money lessons your children read with their agent. Getting every question right pays a small reward from the treasury, once per lesson.</p>
+          <p className="t-2" style={{ maxWidth: 640 }}>Short money lessons your children read with their agent. Getting every question right pays a small reward from the family jar, once per lesson.</p>
         </div>
       </div>
 
@@ -209,8 +209,8 @@ export default function Lessons() {
           <section className="card col" style={{ gap: 10 }}>
             <div className="row between"><h2 className="t-label">Rewards paid</h2><span className="testnet">Testnet</span></div>
             <Amount value={data ? `+${ccd(data.totalPaidMicroCcd)}` : '—'} className="xl pos" />
-            <span className="t-sm t-2">Paid from the family treasury to your children’s agents, for all lessons so far.</span>
-            <Link className="btn btn-secondary btn-sm" href="/parent/treasury" style={{ alignSelf: 'flex-start' }}>Treasury</Link>
+            <span className="t-sm t-2">Paid from the family jar to your children’s agents, for all lessons so far.</span>
+            <Link className="btn btn-secondary btn-sm" href="/parent/treasury" style={{ alignSelf: 'flex-start' }}>Family jar</Link>
           </section>
           <section className="card col" style={{ gap: 10 }}>
             <h2 className="t-label">How rewards work</h2>

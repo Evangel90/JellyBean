@@ -102,7 +102,7 @@ export async function simpleTurn(messages: ChatMessage[], tools: Toolbox, names:
 
   switch (intent.kind) {
     case 'worry':
-      return { reply: 'That sounds important. Please talk to your parent or a grown-up you trust. They can help you. I can only help with money things.', cards: [] };
+      return { reply: 'That sounds important. Please talk to your parent, guardian or another adult you trust. They can help you. I can only help with money things.', cards: [] };
 
     case 'hello':
       return { reply: `Hi! I’m ${names.agent}, your money helper. ${SIMPLE_NOTE} ${MENU}`, cards: [] };
@@ -179,7 +179,7 @@ export async function simpleTurn(messages: ChatMessage[], tools: Toolbox, names:
         return {
           reply: finished.length
             ? `You have no goal to save for right now. Your family finished ${finished.length === 1 ? 'this one' : 'these'}. Well done!`
-            : 'You have no goal to save for right now. Your grown-up can start one.',
+            : 'You have no goal to save for right now. Your parent or guardian can start one.',
           cards: finished.slice(0, 3).map((goal) => ({ type: 'goal', ...goal })),
         };
       }

@@ -15,7 +15,7 @@ function hello(child, bean, newest, names) {
   const hi = child ? `Hi ${child}!` : 'Hi!';
   if (newest?.type === 'earn') return `${hi} You earned ${ccd(newest.amountMicroCcd)} CCD${names[newest.itemId] ? ` for “${names[newest.itemId]}”` : ' for a lesson'}. Well done!`;
   if (newest?.type === 'goal') return `${hi} You saved for ${names[newest.itemId] ? `“${names[newest.itemId]}”` : 'a goal'}. That is great saving!`;
-  if (newest?.type === 'allowance') return `${hi} Your grown-up added ${ccd(newest.amountMicroCcd)} CCD to your jar.`;
+  if (newest?.type === 'allowance') return `${hi} Your parent or guardian added ${ccd(newest.amountMicroCcd)} CCD to your jar.`;
   return `${hi} I’m ${bean}. What shall we do today?`;
 }
 
@@ -41,7 +41,7 @@ export default function ChildHome({ tokenId = '1628' }) {
       {agentApi.error && !agent ? (
         <Banner kind="neg">
           <strong>{agentApi.error.status === 404 ? 'I can’t find your jar.' : 'I can’t see your jar right now.'}</strong>{' '}
-          {agentApi.error.status === 404 ? 'Please ask your grown-up for help.' : 'It’s not your fault.'}{' '}
+          {agentApi.error.status === 404 ? 'Please ask your parent or guardian for help.' : 'It’s not your fault.'}{' '}
           {agentApi.error.status === 404 ? null : (
             <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={retry}>Try again</button>
           )}
@@ -49,7 +49,7 @@ export default function ChildHome({ tokenId = '1628' }) {
       ) : null}
       {agent && agent.status !== 'active' ? (
         <Banner kind="warn" icon="i-pause">
-          <strong>Buying is paused.</strong> {agent.status === 'paused' ? 'Your grown-up paused it for now.' : 'Please talk to your grown-up.'} You can still learn and look around.
+          <strong>Buying is paused.</strong> {agent.status === 'paused' ? 'Your parent or guardian paused it for now.' : 'Please talk to your parent or guardian.'} You can still learn and look around.
         </Banner>
       ) : null}
 

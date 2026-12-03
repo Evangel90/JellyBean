@@ -115,7 +115,7 @@ export default function ChildShop({ tokenId = '1628' }) {
       {agentApi.error && !agent ? (
         <Banner kind="neg">
           <strong>{agentApi.error.status === 404 ? 'I can’t find your jar.' : 'I can’t see your jar right now.'}</strong>{' '}
-          {agentApi.error.status === 404 ? 'Please ask your grown-up for help.' : 'You can look at the shop, but we can’t buy yet.'}{' '}
+          {agentApi.error.status === 404 ? 'Please ask your parent or guardian for help.' : 'You can look at the shop, but we can’t buy yet.'}{' '}
           {agentApi.error.status === 404 ? null : (
             <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={agentApi.reload}>Try again</button>
           )}
@@ -123,7 +123,7 @@ export default function ChildShop({ tokenId = '1628' }) {
       ) : null}
       {agent && agent.status !== 'active' ? (
         <Banner kind="warn" icon="i-pause">
-          <strong>Buying is paused.</strong> {agent.status === 'paused' ? 'Your grown-up paused it for now.' : 'Please talk to your grown-up.'} You can still look.
+          <strong>Buying is paused.</strong> {agent.status === 'paused' ? 'Your parent or guardian paused it for now.' : 'Please talk to your parent or guardian.'} You can still look.
         </Banner>
       ) : null}
 
@@ -136,7 +136,7 @@ export default function ChildShop({ tokenId = '1628' }) {
       <div className="kshop">
         <section className="kshop-shelves" aria-label={shop.name}>
           <p className="t-2" style={{ fontSize: 16 }}>
-            {shopId === 'family' ? 'Things and treats from your grown-up. ' : 'A shop outside your family. '}
+            {shopId === 'family' ? 'Things and treats from your parent or guardian. ' : 'A shop outside your family. '}
             {agent?.status === 'active' && agent.maxPerPurchaseMicroCcd ? (
               <>You can spend up to <strong>{plain(agent.maxPerPurchaseMicroCcd)} at a time</strong>. </>
             ) : null}
@@ -195,7 +195,7 @@ export default function ChildShop({ tokenId = '1628' }) {
             <div className="well col" style={{ alignItems: 'center', textAlign: 'center', gap: 6, padding: 28 }}>
               <ItemPicture picture="bag" size={56} />
               <strong>Nothing on the shelves today.</strong>
-              <span className="t-2">{shopId === 'family' ? 'Your grown-up has not put anything here yet.' : 'You can look again later.'}</span>
+              <span className="t-2">{shopId === 'family' ? 'Your parent or guardian has not put anything here yet.' : 'You can look again later.'}</span>
             </div>
           ) : null}
         </section>
@@ -236,7 +236,7 @@ export default function ChildShop({ tokenId = '1628' }) {
                   <span className="amt" style={{ flex: 'none' }}>−{ccd(step.item.priceMicroCcd)}<span className="cur">CCD</span></span>
                 </div>
                 <span className="t-sm t-3">{step.left != null ? `Jar now ${ccd(step.left)} CCD · ` : ''}from {step.shop.name}</span>
-                {step.shop.id === 'family' ? <span className="t-sm t-2">Ask your grown-up for it. They can see that you paid.</span> : null}
+                {step.shop.id === 'family' ? <span className="t-sm t-2">Ask your parent or guardian for it. They can see that you paid.</span> : null}
                 <ExplorerLink href={step.result.explorerUrl}>See the record</ExplorerLink>
               </div>
             ) : null}
@@ -247,7 +247,7 @@ export default function ChildShop({ tokenId = '1628' }) {
                 <div className="col" style={{ gap: 6, minWidth: 0 }}>
                   <h4 style={{ fontSize: 18 }}>Not this time</h4>
                   <p style={{ fontSize: 15 }}>{refusal.text}</p>
-                  <p style={{ fontSize: 15 }}>Nothing was taken from your jar.{step.result.auditTransaction ? ' Your grown-up can see the shop said no.' : ''}</p>
+                  <p style={{ fontSize: 15 }}>Nothing was taken from your jar.{step.result.auditTransaction ? ' Your parent or guardian can see the shop said no.' : ''}</p>
                   {step.result.auditTransaction ? <ExplorerLink href={step.result.auditUrl}>See the record</ExplorerLink> : null}
                 </div>
               </div>
@@ -260,7 +260,7 @@ export default function ChildShop({ tokenId = '1628' }) {
                   <h4 style={{ fontSize: 18 }}>Something went wrong</h4>
                   <p style={{ fontSize: 15 }}>
                     {step.unsure
-                      ? 'I’m not sure if the shop took the money. Please ask your grown-up to check your jar before we try again.'
+                      ? 'I’m not sure if the shop took the money. Please ask your parent or guardian to check your jar before we try again.'
                       : 'I could not reach the shop. Nothing was taken from your jar. We can try again later.'}
                   </p>
                 </div>

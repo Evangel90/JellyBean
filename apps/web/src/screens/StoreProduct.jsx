@@ -213,7 +213,7 @@ export default function StoreProduct({ itemId = '' }) {
                 </div>
               </div>
               <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5 }}>
-                {refusal.text} Nothing was charged{state.result.auditTransaction ? ', and the agent’s grown-up can see this.' : '.'}
+                {refusal.text} Nothing was charged{state.result.auditTransaction ? ', and the agent’s parent or guardian can see this.' : '.'}
               </p>
               <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
                 <Link href="/store" style={pillButton}>Choose something else</Link>

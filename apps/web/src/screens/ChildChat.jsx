@@ -1,6 +1,6 @@
 'use client';
-// The child's conversation with their agent. The talk is kept in this page's memory only: leaving
-// or reloading the page starts a fresh one. The agent buys only after a clear yes.
+// The child's conversation with their agent. The API keeps the talk, so it is still here on the next
+// visit and the agent remembers it; "Start a new chat" forgets it. The agent buys only after a clear yes.
 import { useEffect, useRef, useState } from 'react';
 import { Bean } from '@/components/art/Bean';
 import { Banner } from '@/components/Bits';
@@ -14,16 +14,16 @@ const MAX_CHARS = 500;
 const CHIPS = ['How much do I have?', 'What can I buy?', 'What lessons are there?', 'My goals'];
 
 const SORRY = {
-  off: 'I can’t talk on this computer yet. Please tell your grown-up.',
+  off: 'I can’t talk on this computer yet. Please tell your parent or guardian.',
   busy: 'I’m still working on the last thing. Try again in a moment.',
   too_long: 'That message is too long for me. Can you say it in fewer words?',
-  lost: 'I lost track of what I was doing. Please ask your grown-up to check your jar before we try again.',
+  lost: 'I lost track of what I was doing. Please ask your parent or guardian to check your jar before we try again.',
   failed: 'I could not answer just now. Nothing was bought. Please try again.',
 };
 
 // Why the microphone did not work, in the child's words.
 const MIC = {
-  blocked: 'I’m not allowed to use the microphone here. Ask your grown-up to switch it on, or type instead.',
+  blocked: 'I’m not allowed to use the microphone here. Ask your parent or guardian to switch it on, or type instead.',
   no_mic: 'I can’t find a microphone. You can type instead.',
   offline: 'I can’t hear without the internet. You can type instead.',
   quiet: 'I didn’t hear anything. Tap the microphone and try again.',
@@ -66,7 +66,8 @@ export default function ChildChat({ tokenId = '1628' }) {
   const bean = agent?.profile?.agent ?? 'Your helper';
   const child = agent?.profile?.child;
 
-  const [messages, setMessages] = useState([]); // { role, content, cards?, sorry? } in memory only
+  const [messages, setMessages] = useState([]); // { role, content, cards?, sorry? }; the API keeps all but the "sorry" notes
+  const [forgetting, setForgetting] = useState(false);
   const [draft, setDraft] = useState('');
   const [waiting, setWaiting] = useState(null); // null | { since }
   const [slow, setSlow] = useState(false);
@@ -86,6 +87,38 @@ export default function ChildChat({ tokenId = '1628' }) {
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }, [messages, waiting, slow, full]);
+
+  // Bring back what was said on earlier visits.
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/agents/${encodeURIComponent(tokenId)}/chat/history`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((saved) => {
+        if (!live || !Array.isArray(saved?.messages) || !saved.messages.length) return;
+        // Anything said while this was loading stays at the end.
+        setMessages((now) => [...saved.messages.map(({ role, content, cards }) => ({ role, content, cards })), ...now]);
+      })
+      .catch(() => undefined); // No saved talk is not a problem: the chat just starts fresh.
+    return () => {
+      live = false;
+    };
+  }, [tokenId]);
+
+  const forget = async () => {
+    if (waiting || forgetting) return;
+    setForgetting(true);
+    try {
+      const res = await fetch(`/api/agents/${encodeURIComponent(tokenId)}/chat/history`, { method: 'DELETE' });
+      if (res.ok) {
+        setMessages([]);
+        setTapNote(false);
+      } else setMessages((list) => [...list, { role: 'assistant', content: 'I could not start a new chat just now. Please try again.', sorry: true }]);
+    } catch {
+      setMessages((list) => [...list, { role: 'assistant', content: 'I could not start a new chat just now. Please try again.', sorry: true }]);
+    } finally {
+      setForgetting(false);
+    }
+  };
 
   useEffect(() => {
     if (!waiting) return undefined;
@@ -164,7 +197,7 @@ export default function ChildChat({ tokenId = '1628' }) {
       {agentApi.error && !agent ? (
         <Banner kind="neg">
           <strong>{agentApi.error.status === 404 ? 'I can’t find your jar.' : 'I can’t see your jar right now.'}</strong>{' '}
-          {agentApi.error.status === 404 ? 'Please ask your grown-up for help.' : (
+          {agentApi.error.status === 404 ? 'Please ask your parent or guardian for help.' : (
             <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={agentApi.reload}>Try again</button>
           )}
         </Banner>
@@ -184,6 +217,12 @@ export default function ChildChat({ tokenId = '1628' }) {
             {child ? `Hi ${child}! ` : 'Hi! '}I’m {bean}, your money helper. Ask me about your jar, the shop, your lessons or your goals.
           </div>
         </div>
+        {messages.length ? (
+          <p className="t-sm t-3 row wrap" style={{ gap: 8, margin: 0, justifyContent: 'center' }}>
+            <span>{bean} remembers what you said before.</span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={forget} disabled={Boolean(waiting) || forgetting}>{forgetting ? 'Starting…' : 'Start a new chat'}</button>
+          </p>
+        ) : null}
 
         {messages.map((message, index) =>
           message.role === 'user' ? (

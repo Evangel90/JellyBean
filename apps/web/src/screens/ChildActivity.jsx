@@ -1,6 +1,6 @@
 'use client';
 // "My jar": the child's own history, newest first and grouped by day, in kind and simple words.
-// Earned, added by a grown-up, spent, saved to a goal, and the times a shop said no (with why).
+// Earned, added by a parent or guardian, spent, saved to a goal, and the times a shop said no (with why).
 import Link from 'next/link';
 import { Banner, ExplorerLink } from '@/components/Bits';
 import { ChildShell, kidHref } from '@/components/ChildShell';
@@ -35,7 +35,7 @@ export default function ChildActivity({ tokenId = '1628' }) {
       {agentApi.error && !agent ? (
         <Banner kind="neg">
           <strong>{agentApi.error.status === 404 ? 'I can’t find your jar.' : 'I can’t see your jar right now.'}</strong>{' '}
-          {agentApi.error.status === 404 ? 'Please ask your grown-up for help.' : (
+          {agentApi.error.status === 404 ? 'Please ask your parent or guardian for help.' : (
             <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} onClick={agentApi.reload}>Try again</button>
           )}
         </Banner>
@@ -55,7 +55,7 @@ export default function ChildActivity({ tokenId = '1628' }) {
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(132px, 1fr))', gap: 12 }}>
             <Tile label="Earned" value={`+${ccd(sumOf(events, 'earn'))}`} tone="pos" />
-            <Tile label="Added by my grown-up" value={`+${ccd(sumOf(events, 'allowance'))}`} tone="pos" />
+            <Tile label="Added by my parent or guardian" value={`+${ccd(sumOf(events, 'allowance'))}`} tone="pos" />
             <Tile label="Saved for goals" value={ccd(sumOf(events, 'goal'))} />
             <Tile label="Spent" value={ccd(sumOf(events, 'buy'))} />
           </div>

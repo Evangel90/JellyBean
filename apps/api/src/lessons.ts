@@ -1,6 +1,6 @@
 // Money lessons and their rewards.
 // The child reads a lesson and answers its questions; this service marks them. A full score pays a small
-// reward from the family treasury, once per agent per lesson, with a memo that says what it was for.
+// reward from the family jar, once per agent per lesson, with a memo that says what it was for.
 // The parent sets each lesson's reward and can switch a topic off. Progress and settings live in
 // .secrets/lessons.json; the payments themselves are on chain.
 import { randomUUID } from 'node:crypto';

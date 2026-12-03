@@ -1,5 +1,5 @@
 'use client';
-// Calls and wording shared by the treasury screen and the agent page.
+// Calls and wording shared by the family jar screen and the agent page.
 
 async function send(method, path, body) {
   const res = await fetch(`/api${path}`, {
@@ -63,7 +63,7 @@ const SKIPPED = {
   revoked: 'revoked, never paid',
   not_your_agent: 'not owned by your account',
   agent_has_no_wallet: 'no linked wallet to pay into',
-  treasury_too_low: 'the treasury does not hold enough',
+  treasury_too_low: 'the family jar does not hold enough',
   payment_in_flight: 'an earlier attempt may still be on its way; try again in a few minutes',
   could_not_confirm_last_attempt: 'an earlier attempt could not be checked; try again shortly',
 };

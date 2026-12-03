@@ -341,12 +341,12 @@ export default function CreateAgent() {
                 <label htmlFor="w-topup">First top-up (optional)</label>
                 <div className="input-group"><input id="w-topup" inputMode="decimal" placeholder="0.00" value={form.topUp} onChange={(e) => set('topUp')(e.target.value)} /><span className="unit">CCD</span></div>
                 <span className="hint">
-                  Sent once from the family treasury{family.data?.treasury ? ` (${ccd(family.data.treasury.balanceMicroCcd)} CCD)` : ''} when {agentName} is ready. Leave empty to start at zero.
+                  Sent once from the family jar{family.data?.treasury ? ` (${ccd(family.data.treasury.balanceMicroCcd)} CCD)` : ''} when {agentName} is ready. Leave empty to start at zero.
                 </span>
               </div>
               <div className="field">
                 <span className="lbl">Weekly allowance</span>
-                <span className="hint">Not part of this setup. Once {agentName || 'the agent'} exists you can set a weekly allowance on its page or under Treasury; it is paid from the treasury every Monday.</span>
+                <span className="hint">Not part of this setup. Once {agentName || 'the agent'} exists you can set a weekly allowance on its page or under Family jar; it is paid from the family jar every Monday.</span>
               </div>
             </div>
           ) : null}
@@ -373,7 +373,7 @@ export default function CreateAgent() {
                   <button type="button" className="btn btn-ghost btn-sm" aria-label="Edit the limit per purchase" onClick={() => go('limit')} disabled={sending}>Edit</button>
                 </div>
                 <div className="rule">
-                  <div><div className="name">First top-up</div><div className="desc">From the family treasury</div></div>
+                  <div><div className="name">First top-up</div><div className="desc">From the family jar</div></div>
                   <span className="val">{topUpMicro && topUpMicro !== '0' ? `${ccd(topUpMicro)} CCD` : 'None'}</span>
                   <button type="button" className="btn btn-ghost btn-sm" aria-label="Edit the first top-up" onClick={() => go('limit')} disabled={sending}>Edit</button>
                 </div>
@@ -386,7 +386,7 @@ export default function CreateAgent() {
               <dl className="sig-preview" style={{ margin: 0 }}>
                 <dt>You’ll sign</dt><dd>Register agent with its rules and your 18+ proof, then link its wallet</dd>
                 <dt>From</dt><dd className="t-mono">{family.data ? shortHash(family.data.parent.address) : '…'}</dd>
-                <dt>Network fee</dt><dd>Paid in test CCD by your parent account{topUpMicro && topUpMicro !== '0' ? ', and by the treasury for the top-up' : ''}</dd>
+                <dt>Network fee</dt><dd>Paid in test CCD by your parent account{topUpMicro && topUpMicro !== '0' ? ', and by the family jar for the top-up' : ''}</dd>
               </dl>
               {devSigner === true ? (
                 <Banner kind="info" icon="i-info"><strong>Development signer.</strong> The server signs with the test parent’s key. In the live product you approve this in your own wallet.</Banner>

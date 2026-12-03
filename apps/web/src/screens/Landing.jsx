@@ -191,7 +191,7 @@ export default function Landing() {
             <ul className="lp-list">
               <li><span className="ic i-check" aria-hidden="true"></span>Pause an agent with one tap; every shop refuses until you resume.</li>
               <li><span className="ic i-check" aria-hidden="true"></span>Change the spending limit or age band with one signature.</li>
-              <li><span className="ic i-check" aria-hidden="true"></span>Top up from a family treasury. The balance is the budget.</li>
+              <li><span className="ic i-check" aria-hidden="true"></span>Top up from a family jar. The balance is the budget.</li>
             </ul>
             <div className="lp-cta"><Link className="btn btn-primary" href="/parent">See the parent view</Link><Link className="btn btn-secondary" href="/kid">See the child view</Link></div>
           </div>

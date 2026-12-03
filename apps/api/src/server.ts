@@ -158,7 +158,7 @@ export function createApi() {
   const shopNames = {
     [account('merchantOutside').address]: 'Kite & Pebble',
     [account('merchantFamily').address]: 'Family shop',
-    [account('treasury').address]: 'Family treasury',
+    [account('treasury').address]: 'Family jar',
   };
   app.use(familyRoutes({ sponsor, shopNames, itemNames }));
   app.use(shopRoutes());

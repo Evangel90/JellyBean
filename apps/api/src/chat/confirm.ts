@@ -65,13 +65,13 @@ export function kidRefusal(reason: string, item: ShopItem, balanceMicroCcd?: str
     case 'age_gate':
       return `${item.name} is for older kids${item.minAge ? ` (ages ${item.minAge} and up)` : ''}. The shop checked my badge and said no.`;
     case 'over_cap':
-      return `${item.name} costs more than you can spend in one go. Your grown-up sets that limit. Big things are good to save for.`;
+      return `${item.name} costs more than you can spend in one go. Your parent or guardian sets that limit. Big things are good to save for.`;
     case 'paused':
-      return 'Your grown-up has paused buying for now. You can ask them about it.';
+      return 'Your parent or guardian has paused buying for now. You can ask them about it.';
     case 'revoked':
-      return 'I can’t buy things any more. Please talk to your grown-up.';
+      return 'I can’t buy things any more. Please talk to your parent or guardian.';
     case 'no_adult_proof':
-      return 'This shop needs a grown-up check first. Please ask your grown-up.';
+      return 'This shop needs a parent or guardian check first. Please ask your parent or guardian.';
     case 'registry_unavailable':
       return 'The shop could not check my badge just now. We can try again later.';
     case 'payment_invalid':
@@ -80,7 +80,7 @@ export function kidRefusal(reason: string, item: ShopItem, balanceMicroCcd?: str
         ? `There is not enough in your jar for ${item.name} yet. You can earn more with lessons.`
         : 'The shop could not take the payment. We can try again later.';
     default:
-      return 'The shop said no this time. Please ask your grown-up if you want to know more.';
+      return 'The shop said no this time. Please ask your parent or guardian if you want to know more.';
   }
 }
 
@@ -96,7 +96,7 @@ export function cardForPurchase(result: BuyResult, balanceBefore?: string | null
     type: 'refusal',
     reason: result.unsure ? 'unsure' : 'not_reached',
     detail: result.unsure
-      ? 'I’m not sure if the shop took the money. Please ask your grown-up to check your jar before we try again.'
+      ? 'I’m not sure if the shop took the money. Please ask your parent or guardian to check your jar before we try again.'
       : 'I could not reach the shop. Nothing was taken from your jar. We can try again later.',
     item: result.item,
     auditUrl: null,

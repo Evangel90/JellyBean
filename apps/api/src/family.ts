@@ -265,7 +265,7 @@ export function familyRoutes(deps: { sponsor: Account; shopNames: Record<string,
     }
   });
 
-  // Moves money from the family treasury to the agent's account, with an allowance memo.
+  // Moves money from the family jar to the agent's account, with an allowance memo.
   router.post('/agents/:tokenId/topup', async (req, res) => {
     const { amountMicroCcd } = req.body as { amountMicroCcd?: unknown };
     if (!/^\d+$/.test(req.params.tokenId) || typeof amountMicroCcd !== 'string' || !/^\d{1,15}$/.test(amountMicroCcd)) {

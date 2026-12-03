@@ -40,6 +40,8 @@ const PROTECTED: [string, string][] = [
   ['PUT', '/agents/1628/allowance'],
   ['POST', '/agents/1628/chat'],
   ['GET', '/agents/1628/chat/abc'],
+  ['GET', '/agents/1628/chat/history'],
+  ['DELETE', '/agents/1628/chat/history'],
   ['GET', '/chat/mode'],
   ['GET', '/treasury'],
   ['POST', '/treasury/payout'],

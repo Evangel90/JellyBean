@@ -9,6 +9,7 @@ import { account } from '@jellybean/concordium';
 import { devSigner } from './shared.ts';
 import { claudeTurn } from './chat/claude.ts';
 import type { Card, ChatMessage } from './chat/confirm.ts';
+import { chatHistory } from './chat/history.ts';
 import { simpleTurn } from './chat/simple.ts';
 import { httpToolbox } from './chat/tools.ts';
 
@@ -46,6 +47,7 @@ export function chatRoutes() {
   const parent = account('parent');
   const base = `http://localhost:${process.env.PORT ?? 4020}`;
 
+  const history = chatHistory();
   const busy = new Set<string>();
   const tickets = new Map<string, { at: number; tokenId: string; answer?: { status: number; body: Record<string, unknown> } }>();
   const sweep = () => {
@@ -77,12 +79,31 @@ export function chatRoutes() {
         }
       }
       answer ??= { ...(await simpleTurn(messages, tools, persona)), mode: 'simple' };
+      try {
+        history.append(tokenId, messages[messages.length - 1]!.content, answer.reply, answer.cards);
+      } catch (err) {
+        console.error('chat: the conversation could not be saved:', (err as Error).message);
+      }
       return { status: 200, body: { status: 'done', ...answer } };
     } catch (err) {
       console.error('chat failure:', err);
       return { status: 502, body: { error: String((err as Error).message ?? err) } };
     }
   }
+
+  // The saved conversation, so the page can show it again and the agent can remember it.
+  router.get('/agents/:tokenId/chat/history', (req, res) => {
+    if (!/^\d{1,12}$/.test(req.params.tokenId)) return void res.status(400).json({ error: 'invalid_token_id' });
+    res.json({ messages: history.load(req.params.tokenId) });
+  });
+
+  // Forgets the saved conversation. Nothing on chain changes.
+  router.delete('/agents/:tokenId/chat/history', (req, res) => {
+    if (!/^\d{1,12}$/.test(req.params.tokenId)) return void res.status(400).json({ error: 'invalid_token_id' });
+    if (busy.has(req.params.tokenId)) return void res.status(429).json({ error: 'one_turn_at_a_time' });
+    history.clear(req.params.tokenId);
+    res.json({ messages: [] });
+  });
 
   router.post('/agents/:tokenId/chat', async (req, res) => {
     const tokenId = req.params.tokenId;

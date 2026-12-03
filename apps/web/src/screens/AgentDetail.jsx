@@ -103,7 +103,7 @@ export default function AgentDetail({ tokenId }) {
   // What a revoked agent's account sent back carries an allowance memo marked "returned".
   const rows = agent.events.map((e) => {
     const row = toRow(e, agent);
-    return e.type === 'allowance' && e.reason === 'returned' ? { ...row, what: 'Returned to the treasury', ico: 'out', icon: 'i-wallet', amtCls: 'neg' } : row;
+    return e.type === 'allowance' && e.reason === 'returned' ? { ...row, what: 'Returned to the family jar', ico: 'out', icon: 'i-wallet', amtCls: 'neg' } : row;
   });
   const treasury = family.data?.treasury;
   const weekly = allowance.data?.weeklyMicroCcd ?? null; // null until it has loaded
@@ -147,7 +147,7 @@ export default function AgentDetail({ tokenId }) {
     if (!micro) return setProblem('Enter the amount as a number in CCD, for example 5.00.');
     if (micro === '0') return setProblem('Enter an amount above zero.');
     if (BigInt(micro) > MAX_TOPUP_MICRO) return setProblem('One top-up can be at most 100 CCD.');
-    if (treasury && BigInt(micro) > BigInt(treasury.balanceMicroCcd)) return setProblem(`The treasury only holds ${ccd(treasury.balanceMicroCcd)} CCD.`);
+    if (treasury && BigInt(micro) > BigInt(treasury.balanceMicroCcd)) return setProblem(`The family jar only holds ${ccd(treasury.balanceMicroCcd)} CCD.`);
     return send('Topping up', `/agents/${tokenId}/topup`, { amountMicroCcd: micro }, `Sent ${ccd(micro)} CCD to ${profile.agent} from the treasury.`, postApi, (() => {
       const after = (BigInt(agent.balanceMicroCcd) + BigInt(micro)).toString();
       return { patch: { balanceMicroCcd: after }, agrees: (a) => BigInt(a.balanceMicroCcd) >= BigInt(after) };
@@ -320,7 +320,7 @@ export default function AgentDetail({ tokenId }) {
                   <div className="name">Weekly allowance</div>
                   <div className="desc">
                     {revoked ? 'Private · stopped when the agent was revoked'
-                      : !hasAllowance ? 'Private · paid from the treasury on Mondays 08:00 UTC'
+                      : !hasAllowance ? 'Private · paid from the family jar on Mondays 08:00 UTC'
                       : paused ? 'Private · held while paused'
                       : allowance.data.paidThisWeek ? `Private · paid this week · next ${payoutDay(allowance.data.nextPayoutAt)}`
                       : `Private · not paid yet this week · payout ${payoutDay(allowance.data.nextPayoutAt)}`}
@@ -366,16 +366,16 @@ export default function AgentDetail({ tokenId }) {
                 </div>
                 {problemLine}
                 <span className="t-xs t-3" role="status">
-                  {busy === 'Topping up' ? 'Waiting for Concordium to confirm. This takes 10 to 35 seconds on testnet.' : `From the family treasury${treasury ? `, which holds ${ccd(treasury.balanceMicroCcd)} CCD` : ''}. Up to 100 CCD at a time.`}
+                  {busy === 'Topping up' ? 'Waiting for Concordium to confirm. This takes 10 to 35 seconds on testnet.' : `From the family jar${treasury ? `, which holds ${ccd(treasury.balanceMicroCcd)} CCD` : ''}. Up to 100 CCD at a time.`}
                 </span>
                 <div className="row wrap" style={{ gap: 8 }}>
-                  <button type="submit" className="btn btn-primary btn-sm" disabled={Boolean(busy)}>{busy === 'Topping up' ? 'Sending…' : 'Send from treasury'}</button>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={Boolean(busy)}>{busy === 'Topping up' ? 'Sending…' : 'Send from the family jar'}</button>
                   <button type="button" className="btn btn-ghost btn-sm" onClick={close} disabled={Boolean(busy)}>Cancel</button>
                 </div>
               </form>
             ) : revoked ? (
               <p className="t-xs t-3">
-                {gone?.sweptMicroCcd ? <>{ccd(gone.sweptMicroCcd)} CCD went back to the treasury when it was revoked. {gone.sweepUrl ? <ExplorerLink href={gone.sweepUrl}>See the transfer</ExplorerLink> : null}</>
+                {gone?.sweptMicroCcd ? <>{ccd(gone.sweptMicroCcd)} CCD went back to the family jar when it was revoked. {gone.sweepUrl ? <ExplorerLink href={gone.sweepUrl}>See the transfer</ExplorerLink> : null}</>
                   : 'A revoked agent cannot be topped up.'}
               </p>
             ) : (
@@ -410,7 +410,7 @@ export default function AgentDetail({ tokenId }) {
               {gone?.revokeUrl ? <ExplorerLink href={gone.revokeUrl}>See the revocation</ExplorerLink> : null}
               {gone && !gone.balanceSettled && gone.wallet ? (
                 <>
-                  <p className="t-sm t-2">Its balance may not have come back to the treasury yet.</p>
+                  <p className="t-sm t-2">Its balance may not have come back to the family jar yet.</p>
                   <button className="btn btn-secondary btn-sm" style={{ alignSelf: 'flex-start' }} disabled={!agent.devSigner} onClick={() => setRevoking(true)}>Return its balance…</button>
                 </>
               ) : null}

@@ -112,7 +112,7 @@ const refuse = (status: number, error: string, message: string, extra: Record<st
 const ccdText = (micro: bigint) => `${(Number(micro) / 1_000_000).toFixed(2)} CCD`;
 
 interface Deposit {
-  /** '0' for the treasury, an agent's token id, or 'other' for money from anywhere else. */
+  /** '0' for the family jar, an agent's token id, or 'other' for money from anywhere else. */
   member: string;
   amountMicroCcd: string;
   time: string;
@@ -217,7 +217,7 @@ export function goalRoutes() {
         const who = members?.find((m) => m.tokenId === member);
         return {
           member,
-          name: member === TREASURY_MEMBER ? 'Family treasury' : (who?.name ?? `Agent #${member}`),
+          name: member === TREASURY_MEMBER ? 'Family jar' : (who?.name ?? `Agent #${member}`),
           avatar: member === TREASURY_MEMBER ? null : (who?.avatar ?? null),
           amountMicroCcd: amount.toString(),
         };
@@ -517,14 +517,14 @@ export function goalRoutes() {
     }
   });
 
-  // The parent adds from the family treasury.
+  // The parent adds from the family jar.
   router.post('/goals/:goalId/contribute', async (req, res) => {
     const { goalId } = req.params;
     const body = (req.body ?? {}) as { amountMicroCcd?: unknown };
     if (!isAmount(body.amountMicroCcd) || BigInt(body.amountMicroCcd) <= 0n || Object.keys(body).length !== 1) {
       return void res.status(400).json({ error: 'invalid_request', message: 'Send { amountMicroCcd } as a whole number of microCCD above 0.' });
     }
-    if (!devSigner) return void res.status(403).json({ error: 'sign_in_your_wallet', message: 'Adding from the treasury needs your wallet.' });
+    if (!devSigner) return void res.status(403).json({ error: 'sign_in_your_wallet', message: 'Adding from the family jar needs your wallet.' });
     const amount = BigInt(body.amountMicroCcd);
     const memo: JellyMemo = { v: 1, t: 'goal', a: TREASURY_MEMBER, i: goalId };
 
@@ -533,7 +533,7 @@ export function goalRoutes() {
       if ('status' in open) return open;
       const [balance, fee] = await Promise.all([balanceOf(treasury.address), feeFor(treasury, open.goal.address, memo, false)]);
       if (balance < amount + fee) {
-        return refuse(409, 'not_enough_balance', `The treasury has ${ccdText(balance)}. This needs ${ccdText(amount)} plus a network fee of about ${ccdText(fee)}.`, {
+        return refuse(409, 'not_enough_balance', `The family jar has ${ccdText(balance)}. This needs ${ccdText(amount)} plus a network fee of about ${ccdText(fee)}.`, {
           balanceMicroCcd: balance.toString(),
           feeMicroCcd: fee.toString(),
         });
@@ -561,9 +561,9 @@ export function goalRoutes() {
   // ---- finishing ------------------------------------------------------------------------------
 
   /**
-   * Sends everything in the goal's account to the family treasury and closes the goal.
+   * Sends everything in the goal's account to the family jar and closes the goal.
    * Used for both a payout (target reached) and a cancellation: either way the money goes back to
-   * the treasury, not to each person who added.
+   * the family jar, not to each person who added.
    */
   function close(kind: 'payout' | 'cancel') {
     const closedAs: Status = kind === 'payout' ? 'paid' : 'cancelled';

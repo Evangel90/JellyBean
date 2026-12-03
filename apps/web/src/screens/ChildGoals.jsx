@@ -25,11 +25,11 @@ const CONFETTI = [
 const kid = (micro) => `${ccd(micro)} CCD`;
 
 function words(err) {
-  if (err.unsure) return 'I’m not sure if it went in. Please ask your grown-up to check before you try again.';
+  if (err.unsure) return 'I’m not sure if it went in. Please ask your parent or guardian to check before you try again.';
   switch (err.code) {
     case 'not_enough_balance': return 'Your jar does not have enough for that right now. Nothing was taken.';
-    case 'agent_paused': return 'Adding is paused right now. Please ask your grown-up. Nothing was taken.';
-    case 'agent_revoked': case 'agent_cannot_add': return 'You can’t add to this goal. Please ask your grown-up. Nothing was taken.';
+    case 'agent_paused': return 'Adding is paused right now. Please ask your parent or guardian. Nothing was taken.';
+    case 'agent_revoked': case 'agent_cannot_add': return 'You can’t add to this goal. Please ask your parent or guardian. Nothing was taken.';
     case 'above_amount_needed': return 'The goal needs less than that now. Pick a smaller amount. Nothing was taken.';
     case 'goal_not_open': return 'This goal is already full. Nothing was taken.';
     default: return 'That did not work. Nothing was taken from your jar. You can try again later.';
@@ -62,7 +62,7 @@ function Chips({ goal, tokenId }) {
           ) : (
             <BeanFace className={`sm av-${row.avatar ?? 'grape'}`} style={{ width: 28, height: 28 }} />
           )}
-          {row.member === '0' ? 'Grown-ups' : row.name} {kid(row.amountMicroCcd)}
+          {row.member === '0' ? 'Parent or guardian' : row.name} {kid(row.amountMicroCcd)}
         </span>
       ))}
     </div>
@@ -115,13 +115,13 @@ function GoalCard({ goal, tokenId, agent, jar, busy, onAdd }) {
       <Chips goal={goal} tokenId={tokenId} />
 
       {reached ? (
-        <p className="t-2" style={{ fontSize: 16 }}>Your grown-up will use the money for the goal. Saving a bit at a time really works.</p>
+        <p className="t-2" style={{ fontSize: 16 }}>Your parent or guardian will use the money for the goal. Saving a bit at a time really works.</p>
       ) : (
         <>
           <hr className="divider" />
           <h3 className="t-h4" style={{ fontSize: 20 }}>Add from my jar</h3>
           {paused ? (
-            <p className="t-2" style={{ fontSize: 16 }}>Adding is paused right now. Your grown-up can turn it back on.</p>
+            <p className="t-2" style={{ fontSize: 16 }}>Adding is paused right now. Your parent or guardian can turn it back on.</p>
           ) : jar == null ? (
             <p className="t-2" style={{ fontSize: 16 }}>I’m looking in your jar…</p>
           ) : !shown.length ? (
@@ -239,7 +239,7 @@ export default function ChildGoals({ tokenId = '1628' }) {
           <Bean color="mint" face mood="happy" size={96} />
           <h2 className="t-h3">{finished.length ? 'No goals right now' : 'No goals yet'}</h2>
           <p className="t-2" style={{ maxWidth: 420 }}>
-            A goal is something the whole family saves for. Ask your grown-up to start one. Then you can add to it from your jar.
+            A goal is something the whole family saves for. Ask your parent or guardian to start one. Then you can add to it from your jar.
           </p>
           <Link className="btn btn-secondary" href={kidHref('/kid', tokenId)}>Back to home</Link>
         </section>
@@ -256,7 +256,7 @@ export default function ChildGoals({ tokenId = '1628' }) {
                 <span className="t-2" style={{ fontSize: 16 }}>
                   {goal.status === 'paid'
                     ? `The family saved ${kid(goal.savedMicroCcd)}.${BigInt(goal.mineMicroCcd ?? '0') > 0n ? ` You added ${kid(goal.mineMicroCcd)}.` : ''}`
-                    : 'This goal was stopped. The money went back to the family, not to your jar. Your grown-up can tell you more.'}
+                    : 'This goal was stopped. The money went back to the family, not to your jar. Your parent or guardian can tell you more.'}
                 </span>
               </div>
             </div>

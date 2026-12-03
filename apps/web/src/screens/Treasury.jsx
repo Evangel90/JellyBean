@@ -10,7 +10,7 @@ import { AddressQr } from '@/components/treasury/AddressQr';
 import { MAX_WEEKLY_MICRO, errorText, payoutDay, payoutDayLong, payoutHour, payoutReason, putApi, runJob, toMicro } from '@/components/treasury/api';
 import { ccd, clock, shortHash, useApi } from '@/lib/live';
 
-const CRUMBS = [{ label: 'Treasury & allowance' }];
+const CRUMBS = [{ label: 'Family jar & allowance' }];
 const weeks = (n) => (n === 1 ? '1 week' : `${n.toLocaleString('en-US')} weeks`);
 
 // The line under each child's name in the allowance list.
@@ -54,7 +54,7 @@ function PayoutResults({ run }) {
           ))}
         </div>
       )}
-      {allPaidAlready ? <p className="t-xs t-3">No transfer was sent and the treasury balance is unchanged.</p> : null}
+      {allPaidAlready ? <p className="t-xs t-3">No transfer was sent and the family jar balance is unchanged.</p> : null}
     </section>
   );
 }
@@ -88,17 +88,17 @@ export default function Treasury() {
 
   if (loading && !data) {
     return (
-      <ParentShell current="treasury" title="Treasury" crumbs={CRUMBS}>
+      <ParentShell current="treasury" title="Family jar" crumbs={CRUMBS}>
         <div className="card sk" style={{ height: 180 }} aria-hidden="true"></div>
         <div className="card sk" style={{ height: 260 }} aria-hidden="true"></div>
-        <p className="t-sm t-3" role="status">Reading the treasury from Concordium…</p>
+        <p className="t-sm t-3" role="status">Reading the family jar from Concordium…</p>
       </ParentShell>
     );
   }
   if (!data) {
     return (
-      <ParentShell current="treasury" title="Treasury" crumbs={CRUMBS}>
-        <Banner kind="neg"><strong>The treasury could not be loaded.</strong> {error?.message}. Check that the JellyBean API is running.</Banner>
+      <ParentShell current="treasury" title="Family jar" crumbs={CRUMBS}>
+        <Banner kind="neg"><strong>The family jar could not be loaded.</strong> {error?.message}. Check that the JellyBean API is running.</Banner>
         <div className="row"><button className="btn btn-primary" onClick={reload}>Try again</button></div>
       </ParentShell>
     );
@@ -160,20 +160,20 @@ export default function Treasury() {
   }
 
   return (
-    <ParentShell current="treasury" title="Treasury" crumbs={CRUMBS}>
-      <h1 className="t-h2">Treasury &amp; allowance</h1>
+    <ParentShell current="treasury" title="Family jar" crumbs={CRUMBS}>
+      <h1 className="t-h2">Family jar &amp; allowance</h1>
 
       {balance === 0n ? (
-        <Banner kind="warn"><strong>Your treasury is empty.</strong> Allowances and top-ups wait until you add funds. Nothing else is affected.</Banner>
+        <Banner kind="warn"><strong>Your family jar is empty.</strong> Allowances and top-ups wait until you add funds. Nothing else is affected.</Banner>
       ) : data.lowBalance ? (
         <Banner kind="warn">
-          <strong>The treasury is running low.</strong>{' '}
-          {data.weeksCovered === 0 ? 'It does not cover the next week of allowance.' : 'It covers 1 more week of allowance.'} Send testnet CCD to the treasury address to keep allowances going.
+          <strong>The family jar is running low.</strong>{' '}
+          {data.weeksCovered === 0 ? 'It does not cover the next week of allowance.' : 'It covers 1 more week of allowance.'} Send testnet CCD to the family jar address to keep allowances going.
         </Banner>
       ) : null}
       {notice ? <Banner kind={notice.kind} icon={notice.kind === 'pos' ? 'i-check' : 'i-alert'}>{notice.text}</Banner> : null}
       {locked ? (
-        <Banner kind="info" icon="i-wallet"><strong>Connect your wallet to make changes.</strong> Allowances are paid from your treasury, which needs your signature.</Banner>
+        <Banner kind="info" icon="i-wallet"><strong>Connect your wallet to make changes.</strong> Allowances are paid from your family jar, which needs your signature.</Banner>
       ) : null}
       {run ? <PayoutResults run={run} /> : null}
 
@@ -181,7 +181,7 @@ export default function Treasury() {
         <div className="col" style={{ gap: 20, minWidth: 0 }}>
           <section className="card col" style={{ gap: 12 }}>
             <div className="row between wrap">
-              <h2 className="t-label">Family treasury</h2>
+              <h2 className="t-label">Family jar</h2>
               <span className="testnet">Testnet</span>
             </div>
             <Amount value={ccd(data.balanceMicroCcd)} className="xl" />
@@ -197,7 +197,7 @@ export default function Treasury() {
               ) : null}
             </p>
             <div className="row wrap" style={{ gap: 8 }}>
-              <span className="hash" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{shortHash(data.address)} <CopyButton value={data.address} label="Copy the treasury address" /></span>
+              <span className="hash" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{shortHash(data.address)} <CopyButton value={data.address} label="Copy the family jar address" /></span>
               <ExplorerLink href={data.explorerUrl}>See the account</ExplorerLink>
             </div>
           </section>
@@ -249,7 +249,7 @@ export default function Treasury() {
           <section className="card" style={{ padding: '8px 20px 4px' }}>
             <div className="section-head" style={{ padding: '12px 4px 4px' }}>
               <h2 className="t-h4">Payout history</h2>
-              <span className="t-xs t-3">Allowances and top-ups sent from the treasury</span>
+              <span className="t-xs t-3">Allowances and top-ups sent from the family jar</span>
             </div>
             {data.history.length ? (
               <div className="tl">
@@ -267,7 +267,7 @@ export default function Treasury() {
               </div>
             ) : (
               <p className="t-sm t-2" style={{ padding: '16px 4px 20px' }}>
-                {data.historyUnavailable ? 'The payment history could not be reached just now. The balance and allowances above are current; reload in a moment.' : 'Nothing has been paid from the treasury yet.'}
+                {data.historyUnavailable ? 'The payment history could not be reached just now. The balance and allowances above are current; reload in a moment.' : 'Nothing has been paid from the family jar yet.'}
               </p>
             )}
           </section>
@@ -310,8 +310,8 @@ export default function Treasury() {
 
           <section className="card col" style={{ gap: 12 }}>
             <h2 className="t-label">Add funds</h2>
-            <p className="t-sm t-2">Send testnet CCD to the treasury address from your own Concordium wallet. Scan the code or copy the address. The balance here updates once the transfer is final.</p>
-            <div style={{ alignSelf: 'center' }}><AddressQr address={data.address} label="QR code of the treasury address" /></div>
+            <p className="t-sm t-2">Send testnet CCD to the family jar address from your own Concordium wallet. Scan the code or copy the address. The balance here updates once the transfer is final.</p>
+            <div style={{ alignSelf: 'center' }}><AddressQr address={data.address} label="QR code of the family jar address" /></div>
             <span className="t-mono t-xs" style={{ overflowWrap: 'anywhere', textAlign: 'center' }}>{data.address}</span>
             <div className="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
               <CopyAddress value={data.address} />

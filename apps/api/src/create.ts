@@ -203,7 +203,7 @@ export function createAgentRoutes(opts: { attestation?: Attestation } = {}) {
         try {
           transaction = await send();
         } catch (err) {
-          // The treasury may be sending something else right now; a taken nonce is worth one more try.
+          // The family jar may be sending something else right now; a taken nonce is worth one more try.
           if (!/nonce|duplicate/i.test(String((err as Error).message ?? err))) throw err;
           await new Promise((resolve) => setTimeout(resolve, 4000));
           transaction = await send();
@@ -248,7 +248,7 @@ export function createAgentRoutes(opts: { attestation?: Attestation } = {}) {
       { key: 'register', label: adultProof ? 'Register the agent with its rules and your 18+ proof' : 'Register the agent with its rules', status: 'pending' },
       { key: 'wallet', label: 'Link its wallet', status: 'pending' },
     ];
-    if (input.initialTopUpMicroCcd) steps.push({ key: 'topup', label: 'First top-up from the treasury', status: 'pending' });
+    if (input.initialTopUpMicroCcd) steps.push({ key: 'topup', label: 'First top-up from the family jar', status: 'pending' });
     const job: Job = { id, status: 'running', createdAt: new Date().toISOString(), input, steps, accountName: `agent-${id}`, progress: {}, adultProof };
     jobs.set(id, job);
     persist();

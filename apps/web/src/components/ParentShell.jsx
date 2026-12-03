@@ -9,7 +9,7 @@ import { ThemeToggle } from './ThemeToggle';
 const NAV = [
   ['family', '/parent', 'i-home', 'Family'],
   ['timeline', '/parent/timeline', 'i-clock', 'Timeline'],
-  ['treasury', '/parent/treasury', 'i-wallet', 'Treasury'],
+  ['treasury', '/parent/treasury', 'i-wallet', 'Family jar'],
   ['goals', '/parent/goals', 'i-target', 'Goals'],
   ['shop', '/parent/shop', 'i-store', 'Family shop'],
   ['lessons', '/parent/lessons', 'i-book', 'Lessons'],

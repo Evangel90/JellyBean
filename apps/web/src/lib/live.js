@@ -92,8 +92,8 @@ export function toRow(event, agent) {
     : event.type === 'refused' ? `Refused · ${item}`
     : event.type === 'earn' ? `Lesson reward${item ? ` · ${item}` : ''}`
     : event.type === 'goal' ? `Added to goal${item ? ` · ${item}` : ''}`
-    : event.reason === 'topup' ? 'Top-up from the treasury'
-    : event.reason === 'returned' ? 'Balance returned to the treasury'
+    : event.reason === 'topup' ? 'Top-up from the family jar'
+    : event.reason === 'returned' ? 'Balance returned to the family jar'
     : 'Allowance received';
   const micro = BigInt(event.amountMicroCcd ?? '0');
   const amt = event.type === 'refused' ? '' : micro < 0n ? `−${ccd(micro)}` : event.type === 'goal' ? ccd(micro) : `+${ccd(micro)}`;

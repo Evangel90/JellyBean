@@ -5,9 +5,9 @@ import { ccd, useApi } from '@/lib/live';
 const WHY_NO = {
   age_gate: 'It is for older kids.',
   over_cap: 'It cost more than you can spend in one go.',
-  paused: 'Your grown-up had paused buying.',
+  paused: 'Your parent or guardian had paused buying.',
   revoked: 'Buying was switched off.',
-  no_adult_proof: 'The shop needed a grown-up check first.',
+  no_adult_proof: 'The shop needed a parent or guardian check first.',
   payment_invalid: 'The payment did not go through.',
   settlement_failed: 'The payment did not go through.',
 };
@@ -29,7 +29,7 @@ export function kidEvent(event, names = {}) {
     case 'earn':
       return { ico: 'in', icon: 'i-gift', title: 'You earned money', detail: thing ? `For finishing “${thing}”.` : 'For finishing a lesson.', amount: `+${amount}`, tone: 'pos' };
     case 'allowance':
-      return { ico: 'in', icon: 'i-calendar', title: 'Your grown-up added money', detail: 'It went into your jar.', amount: `+${amount}`, tone: 'pos' };
+      return { ico: 'in', icon: 'i-calendar', title: 'Your parent or guardian added money', detail: 'It went into your jar.', amount: `+${amount}`, tone: 'pos' };
     case 'goal':
       return { ico: 'goal', icon: 'i-target', title: 'You saved for a goal', detail: thing ? `It went to “${thing}”.` : 'It went to a family goal.', amount, tone: '' };
     case 'refused':

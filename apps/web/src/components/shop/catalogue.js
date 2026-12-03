@@ -67,8 +67,8 @@ export function eligibility(item, agent) {
     const age = lowestAge(agent.ageBand);
     if (age == null || age < item.minAge) return { can: false, code: 'age_gate', why: `For ages ${item.minAge} and up` };
   }
-  if (cap == null) return { can: false, code: 'over_cap', why: 'Your grown-up has not set a limit yet' };
-  if (price > cap) return { can: false, code: 'over_cap', why: `More than ${plain(cap)} at a time. Ask your grown-up` };
+  if (cap == null) return { can: false, code: 'over_cap', why: 'Your parent or guardian has not set a limit yet' };
+  if (price > cap) return { can: false, code: 'over_cap', why: `More than ${plain(cap)} at a time. Ask your parent or guardian` };
   if (price > balance) return { can: false, code: 'short', why: `You need ${plain(price - balance)} more`, saveable: true };
   return { can: true };
 }
@@ -94,24 +94,24 @@ const WORDS = {
   },
   paused: {
     short: 'agent paused',
-    shop: () => 'This agent is paused by its grown-up, so no shop can take payment from it for now.',
-    kid: () => 'Your grown-up has paused buying for now. You can ask them about it.',
+    shop: () => 'This agent is paused by its parent or guardian, so no shop can take payment from it for now.',
+    kid: () => 'Your parent or guardian has paused buying for now. You can ask them about it.',
   },
   revoked: {
     short: 'agent revoked',
     shop: () => 'This agent has been revoked by its owner and can no longer pay.',
-    kid: () => 'I can’t buy things any more. Please talk to your grown-up.',
+    kid: () => 'I can’t buy things any more. Please talk to your parent or guardian.',
   },
   no_adult_proof: {
     short: 'no verified adult',
     shop: () => 'We only sell to agents with a verified adult behind them, and none is recorded for this one yet.',
-    kid: () => 'This shop needs a grown-up check first. Please ask your grown-up.',
+    kid: () => 'This shop needs a parent or guardian check first. Please ask your parent or guardian.',
   },
   no_badge: { short: 'no badge', shop: () => 'No agent badge was presented.', kid: () => 'The shop could not see my badge.' },
   unknown_agent: {
     short: 'badge not recognised',
     shop: () => 'This badge does not belong to a registered agent.',
-    kid: () => 'The shop did not know my badge. Please tell your grown-up.',
+    kid: () => 'The shop did not know my badge. Please tell your parent or guardian.',
   },
   registry_unavailable: {
     short: 'badge check unavailable',
@@ -121,12 +121,12 @@ const WORDS = {
   wrong_wallet: {
     short: 'wrong wallet',
     shop: () => 'The payment did not come from the agent’s registered wallet.',
-    kid: () => 'The shop could not take the payment. Please tell your grown-up.',
+    kid: () => 'The shop could not take the payment. Please tell your parent or guardian.',
   },
   bad_memo: {
     short: 'unclear payment note',
     shop: () => 'The payment did not say what it was for, so we did not take it.',
-    kid: () => 'The shop could not take the payment. Please tell your grown-up.',
+    kid: () => 'The shop could not take the payment. Please tell your parent or guardian.',
   },
   payment_invalid: {
     short: 'payment not valid',

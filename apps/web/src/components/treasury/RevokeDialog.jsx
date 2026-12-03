@@ -86,12 +86,12 @@ export function RevokeDialog({ agent, resume = false, onClose, onDone }) {
             {job.status === 'failed' ? <p className="t-sm" style={{ color: 'var(--neg)', overflowWrap: 'anywhere' }} role="alert">{job.error}</p> : null}
           </>
         ) : resume ? (
-          <p className="t-sm t-2">{name} is already revoked. This sends whatever is left in its account back to the family treasury.</p>
+          <p className="t-sm t-2">{name} is already revoked. This sends whatever is left in its account back to the family jar.</p>
         ) : (
           <>
             <p className="t-sm t-2">
               This is permanent. {name} can never pay again and cannot be switched back on. What is in its account
-              {agent.balanceMicroCcd ? ` (${ccd(agent.balanceMicroCcd)} CCD)` : ''} goes back to the family treasury. If you only need a break, pause it instead.
+              {agent.balanceMicroCcd ? ` (${ccd(agent.balanceMicroCcd)} CCD)` : ''} goes back to the family jar. If you only need a break, pause it instead.
             </p>
             <div className="field">
               <label htmlFor="revoke-name">Type <strong>{name}</strong> to confirm</label>

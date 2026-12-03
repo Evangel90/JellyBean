@@ -88,11 +88,11 @@ export default function Settings() {
             {data ? (
               <>
                 <Account label="Parent account" note={`Owns your family’s ${data.agents.length === 1 ? 'agent' : `${data.agents.length} agents`} in the Agent Registry and signs every rule change.`} account={data.parent} />
-                <Account label="Family treasury" note="Pays allowances, top-ups and lesson rewards." account={data.treasury}>
+                <Account label="Family jar" note="Pays allowances, top-ups and lesson rewards." account={data.treasury}>
                   <Amount value={ccd(data.treasury.balanceMicroCcd)} />
                 </Account>
                 <div className="row wrap" style={{ paddingTop: 14 }}>
-                  <Link className="btn btn-secondary btn-sm" href="/parent/treasury">Open treasury</Link>
+                  <Link className="btn btn-secondary btn-sm" href="/parent/treasury">Open the family jar</Link>
                   <Link className="btn btn-ghost btn-sm" href="/parent/onboarding">Adult proof</Link>
                 </div>
               </>

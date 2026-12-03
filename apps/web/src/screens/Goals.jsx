@@ -125,7 +125,7 @@ function GoalCard({ goal, busy, canSign, onAdd, onAsk }) {
 
       {adding ? (
         <form className="well col" style={{ gap: 10 }} onSubmit={submit} noValidate onKeyDown={(e) => e.key === 'Escape' && closeForm()}>
-          <label className="t-sm" style={{ fontWeight: 650 }} htmlFor={`add-${goal.id}`}>Add from the family treasury</label>
+          <label className="t-sm" style={{ fontWeight: 650 }} htmlFor={`add-${goal.id}`}>Add from the family jar</label>
           <div className="row wrap" style={{ gap: 8 }}>
             <div className="input-group" style={{ flex: '1 1 140px', maxWidth: 220 }}>
               <input id={`add-${goal.id}`} inputMode="decimal" autoComplete="off" placeholder="0.00" value={draft} onChange={(e) => { setDraft(e.target.value); setProblem(null); }} autoFocus disabled={mine} aria-invalid={Boolean(problem)} />
@@ -134,7 +134,7 @@ function GoalCard({ goal, busy, canSign, onAdd, onAsk }) {
             <button type="button" className="btn btn-ghost btn-sm" disabled={mine} onClick={() => setDraft(ccd(left).replace(/,/g, ''))}>The rest ({ccd(left)})</button>
           </div>
           {problem ? <span className="t-sm" role="alert" style={{ color: 'var(--neg)', fontWeight: 600 }}>{problem}</span> : null}
-          <span className="t-xs t-3">The treasury also pays the network fee for the transfer.</span>
+          <span className="t-xs t-3">The family jar also pays the network fee for the transfer.</span>
           <div className="row wrap" style={{ gap: 8 }}>
             <button type="submit" className="btn btn-primary btn-sm" disabled={locked}>{mine ? 'Sending… about half a minute' : 'Send to the goal'}</button>
             <button type="button" className="btn btn-ghost btn-sm" disabled={mine} onClick={closeForm}>Cancel</button>
@@ -192,25 +192,25 @@ function Confirm({ ask, busy, feePaidBy, onYes, onNo }) {
       <div className="dialog col" role="dialog" aria-modal="true" aria-labelledby="goal-confirm-title" style={{ gap: 14 }}>
         <h2 className="t-h4" id="goal-confirm-title">{kind === 'payout' ? `Pay out “${goal.name}”?` : `Cancel “${goal.name}”?`}</h2>
         {kind === 'payout' ? (
-          <p className="t-sm t-2">All {saved} in the goal’s account is sent to your family treasury, ready for you to spend on the goal. The goal is then finished and nobody can add to it.</p>
+          <p className="t-sm t-2">All {saved} in the goal’s account is sent to your family jar, ready for you to spend on the goal. The goal is then finished and nobody can add to it.</p>
         ) : empty ? (
           <p className="t-sm t-2">Nothing has been saved yet, so no money moves. The goal is closed and nobody can add to it.</p>
         ) : (
           <>
-            <p className="t-sm t-2">The {saved} saved so far goes back to the <strong>family treasury</strong>, not to each child who added it.</p>
-            <p className="t-sm t-2">If you want a child to get their share back, top up their agent from the treasury afterwards. The list of who added what stays on this page.</p>
+            <p className="t-sm t-2">The {saved} saved so far goes back to the <strong>family jar</strong>, not to each child who added it.</p>
+            <p className="t-sm t-2">If you want a child to get their share back, top up their agent from the family jar afterwards. The list of who added what stays on this page.</p>
           </>
         )}
         <dl className="sig-preview">
           <dt>Moves</dt><dd>{empty ? 'Nothing' : saved}</dd>
-          <dt>To</dt><dd>Family treasury</dd>
+          <dt>To</dt><dd>Family jar</dd>
           <dt>Network fee</dt><dd>{feePaidBy === 'sender' ? 'Taken from the goal' : 'Sponsored, nothing is taken from the goal'}</dd>
         </dl>
         <p className="t-xs t-3">This cannot be undone.</p>
         <div className="row wrap" style={{ gap: 8, justifyContent: 'flex-end' }}>
           <button type="button" ref={noRef} className="btn btn-secondary btn-sm" disabled={busy} onClick={onNo}>Keep the goal</button>
           <button type="button" className={`btn btn-sm ${kind === 'payout' ? 'btn-primary' : 'btn-danger'}`} disabled={busy} onClick={onYes}>
-            {busy ? 'Sending… about half a minute' : kind === 'payout' ? 'Pay out to treasury' : 'Cancel the goal'}
+            {busy ? 'Sending… about half a minute' : kind === 'payout' ? 'Pay out to the family jar' : 'Cancel the goal'}
           </button>
         </div>
       </div>
@@ -355,7 +355,7 @@ export default function Goals() {
       kind: 'pos',
       text: r.goal?.status === 'reached'
         ? `Added ${ccd(micro)} CCD from the treasury. “${goal.name}” has reached its target and can be paid out.`
-        : `Added ${ccd(micro)} CCD from the treasury to “${goal.name}”.`,
+        : `Added ${ccd(micro)} CCD from the family jar to “${goal.name}”.`,
       url: r.explorerUrl,
       link: 'See the transfer',
     }));
@@ -369,7 +369,7 @@ export default function Goals() {
       (r) => ({
         kind: 'pos',
         text: BigInt(r.returnedMicroCcd ?? '0') > 0n
-          ? `${kind === 'payout' ? 'Paid out' : 'Cancelled'} “${goal.name}”. ${ccd(r.returnedMicroCcd)} CCD went to the family treasury.`
+          ? `${kind === 'payout' ? 'Paid out' : 'Cancelled'} “${goal.name}”. ${ccd(r.returnedMicroCcd)} CCD went to the family jar.`
           : `“${goal.name}” is closed. It held no money, so nothing moved.`,
         url: r.explorerUrl,
         link: 'See the transfer',
@@ -417,7 +417,7 @@ export default function Goals() {
               <span className="ic i-target xl" aria-hidden="true" style={{ color: 'var(--text-3)' }}></span>
               <h2 className="t-h4">{finished.length ? 'No open goals' : 'No goals yet'}</h2>
               <p className="t-sm t-2" style={{ maxWidth: 420 }}>
-                A shared goal lets the whole family save for one thing. Children add from their own jar, you add from the treasury, and everyone sees the same progress.
+                A shared goal lets the whole family save for one thing. Children add from their own jar, you add from the family jar, and everyone sees the same progress.
               </p>
             </section>
           ) : null}
@@ -434,7 +434,7 @@ export default function Goals() {
                     <div style={{ minWidth: 0 }}>
                       <strong className="t-sm" style={{ overflowWrap: 'anywhere' }}>{goal.name}</strong>
                       <div className="t-xs t-3">
-                        {goal.status === 'paid' ? 'Paid out' : 'Cancelled'} {day(goal.closed?.at)} · {ccd(goal.closed?.returnedMicroCcd ?? '0')} CCD to the family treasury
+                        {goal.status === 'paid' ? 'Paid out' : 'Cancelled'} {day(goal.closed?.at)} · {ccd(goal.closed?.returnedMicroCcd ?? '0')} CCD to the family jar
                       </div>
                       {goal.contributions?.length ? (
                         <div className="t-xs t-3" style={{ overflowWrap: 'anywhere' }}>
@@ -460,7 +460,7 @@ export default function Goals() {
             <h2 className="t-label">How goals work</h2>
             <p className="t-sm t-2">Each goal gets its own account on Concordium. Its balance is the progress you see, so nobody has to take a number on trust.</p>
             <p className="t-sm t-2">A paused or revoked agent cannot add. Nobody can add more than the goal still needs.</p>
-            <p className="t-sm t-2">Paying out or cancelling sends everything in the goal to the family treasury. Cancelling does not send each child’s share back to them.</p>
+            <p className="t-sm t-2">Paying out or cancelling sends everything in the goal to the family jar. Cancelling does not send each child’s share back to them.</p>
           </section>
         </aside>
       </div>

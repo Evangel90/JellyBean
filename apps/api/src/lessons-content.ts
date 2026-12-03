@@ -99,7 +99,7 @@ export const LESSONS: Lesson[] = [
     icon: 'i-gift',
     tone: 'accent',
     steps: [
-      'Earning means getting money for doing something useful. Grown-ups earn by doing a job.',
+      'Earning means getting money for doing something useful. Parents and guardians earn by doing a job.',
       'Children can earn too. You might wash the car, help in the garden or finish a lesson like this one.',
       'Before you start, agree on the job and the pay. "I wash the car and I get 1 CCD" is a clear deal.',
       'Bigger or harder jobs usually pay more than quick, easy ones.',
@@ -163,20 +163,20 @@ export const LESSONS: Lesson[] = [
   {
     id: 'safe-online',
     title: 'Keeping money safe online',
-    summary: 'Passwords, tricks and when to ask a grown-up.',
+    summary: 'Passwords, tricks and when to ask a parent or guardian.',
     icon: 'i-shield',
     tone: 'warn',
     steps: [
-      'A password is like the key to your jar. Only you and your grown-up should know it.',
+      'A password is like the key to your jar. Only you and your parent or guardian should know it.',
       'Real shops and real games never ask for your password in a message or a chat.',
       'Some messages are tricks. "You won a prize! Pay 1 CCD to get it" is a trick. Real prizes do not cost money.',
       'Tricksters like to rush you. "Hurry, only 2 minutes left!" is a sign to stop and think.',
-      'If something feels odd, do not tap and do not pay. Show a grown-up you trust. Asking is always okay.',
+      'If something feels odd, do not tap and do not pay. Show a parent or guardian you trust. Asking is always okay.',
     ],
     questions: [
       {
         ask: 'Who should know your password?',
-        options: ['You and your grown-up', 'Your whole class', 'Anyone who asks nicely'],
+        options: ['You and your parent or guardian', 'Your whole class', 'Anyone who asks nicely'],
         answer: 0,
         explanation: 'A password is like a key. Very few people should hold it.',
       },
@@ -188,7 +188,7 @@ export const LESSONS: Lesson[] = [
       },
       {
         ask: 'A pop-up says "Hurry! Pay now or lose your game forever!" What is the best thing to do?',
-        options: ['Pay fast', 'Type in your password', 'Stop and show a grown-up'],
+        options: ['Pay fast', 'Type in your password', 'Stop and show a parent or guardian'],
         answer: 2,
         explanation: 'Being rushed is a warning sign. Slowing down keeps you safe.',
       },

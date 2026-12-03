@@ -1,6 +1,6 @@
-// Weekly allowance, the family treasury, and revoking an agent.
+// Weekly allowance, the family jar, and revoking an agent.
 // The allowance amounts are private settings kept in .secrets/allowance.json; every payment is a memo
-// transfer from the treasury, so the payout history is read back from chain.
+// transfer from the family jar, so the payout history is read back from chain.
 import { randomBytes } from 'node:crypto';
 import { chmodSync, closeSync, existsSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -175,7 +175,7 @@ interface ProxyTx {
 }
 
 interface HistoryEntry {
-  /** A payment out of the treasury, or what a revoked agent's account sent back. */
+  /** A payment out of the family jar, or what a revoked agent's account sent back. */
   kind: 'payout' | 'returned';
   tokenId: string;
   profile: { child: string; agent: string; avatar: string };
@@ -187,7 +187,7 @@ interface HistoryEntry {
   explorerUrl: string;
 }
 
-/** Allowance transfers on the treasury account, newest first. Same source as the agent timeline: the public history service. */
+/** Allowance transfers on the family jar account, newest first. Same source as the agent timeline: the public history service. */
 async function treasuryHistory(treasuryAddress: string, maxPages = 3): Promise<HistoryEntry[]> {
   const entries: HistoryEntry[] = [];
   let from: number | undefined;
@@ -200,7 +200,7 @@ async function treasuryHistory(treasuryAddress: string, maxPages = 3): Promise<H
       const memo = decodeMemo(d.memo);
       if (!memo || memo.t !== 'allowance' || !/^\d+$/.test(memo.a)) continue;
       const out = d.transferSource === treasuryAddress;
-      // Money coming in only counts when it says it is a return; anyone can send the treasury a transfer.
+      // Money coming in only counts when it says it is a return; anyone can send the family jar a transfer.
       if (!out && !(d.transferDestination === treasuryAddress && memo.r === 'returned')) continue;
       entries.push({
         kind: out ? 'payout' : 'returned',
@@ -328,7 +328,7 @@ export function allowanceRoutes() {
       const sum = (list: typeof rows) => list.reduce((total, row) => total + BigInt(row.weeklyMicroCcd), 0n);
       const counted = rows.filter((row) => row.status !== 'revoked' && row.status !== 'off');
       const total = sum(counted);
-      // Each payout is its own transfer and the treasury pays that transfer's fee, so the fee is part of a week's cost.
+      // Each payout is its own transfer and the family jar pays that transfer's fee, so the fee is part of a week's cost.
       const weeklyCost = total + BigInt(counted.length) * (fee ?? 0n);
       const weeksCovered = weeklyCost > 0n ? Number(BigInt(balanceMicroCcd) / weeklyCost) : null;
       res.json({
@@ -478,7 +478,7 @@ export function allowanceRoutes() {
       }
 
       const [balance, fee] = await Promise.all([chainBalance(treasury.address), transferFee().catch(() => 0n)]);
-      if (balance < amount + fee) return { ...base, outcome: 'failed', reason: 'treasury_too_low', detail: 'The treasury does not hold enough for this allowance and its fee.' };
+      if (balance < amount + fee) return { ...base, outcome: 'failed', reason: 'treasury_too_low', detail: 'The family jar does not hold enough for this allowance and its fee.' };
 
       // Claim the week before sending. Only one run, in one process, gets past this for an agent and week.
       const claimed = update((settings) => {
@@ -612,7 +612,7 @@ export function allowanceRoutes() {
     }
     const amount = left - fee;
     const transaction = await inOrder(agent.address, () => withNonceRetry(() => transferWithMemo(agent, treasury.address, amount, memo)));
-    return { status: 'done', detail: 'The balance went back to the treasury, less the network fee.', transaction, sweptMicroCcd: amount.toString() };
+    return { status: 'done', detail: 'The balance went back to the family jar, less the network fee.', transaction, sweptMicroCcd: amount.toString() };
   }
 
   async function runRevoke(job: RevokeJob, record: RegistryRecord) {
@@ -711,7 +711,7 @@ export function allowanceRoutes() {
         at: Date.now(),
         steps: [
           { key: 'revoke', label: `Revoke ${name} in the registry`, status: 'pending' },
-          { key: 'sweep', label: 'Return its balance to the treasury', status: 'pending' },
+          { key: 'sweep', label: 'Return its balance to the family jar', status: 'pending' },
         ],
       };
       revokes.set(job.id, job);

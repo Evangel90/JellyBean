@@ -57,7 +57,7 @@ function LessonList({ tokenId }) {
             <div className="card sk" style={{ height: 92 }} aria-hidden="true"></div>
           </>
         ) : null}
-        {data && !lessons.length ? <p className="card t-2">There are no lessons switched on right now. Ask your grown-up.</p> : null}
+        {data && !lessons.length ? <p className="card t-2">There are no lessons switched on right now. Ask your parent or guardian.</p> : null}
         <ul className="col" style={{ gap: 12, listStyle: 'none', margin: 0, padding: 0 }}>
           {lessons.map((lesson) => {
             const done = lesson.status === 'done';
@@ -154,7 +154,7 @@ function Player({ tokenId, lessonId }) {
         <div style={FRAME}>
           <div className="card col" style={{ ...CARD, alignItems: 'flex-start' }}>
             <h1 className="t-h3">This lesson is switched off</h1>
-            <p className="t-2">Your grown-up has put it away for now. There are other lessons to try.</p>
+            <p className="t-2">Your parent or guardian has put it away for now. There are other lessons to try.</p>
             <Link className="btn btn-primary" href={moreLessons}>All lessons</Link>
           </div>
         </div>
@@ -361,8 +361,8 @@ function Player({ tokenId, lessonId }) {
           <section className="card col" style={{ ...CARD, alignItems: 'flex-start' }} role="alert">
             <h1 ref={heading} tabIndex={-1} className="t-h3" style={{ outline: 'none' }}>{problem?.unsure ? 'We are not sure the reward arrived' : 'That did not work'}</h1>
             <p className="t-2">
-              {problem?.code === 'agent_revoked' ? `${bean} has been switched off, so it cannot earn rewards. Ask your grown-up.`
-                : problem?.code === 'lesson_off' ? 'This lesson was switched off. Ask your grown-up.'
+              {problem?.code === 'agent_revoked' ? `${bean} has been switched off, so it cannot earn rewards. Ask your parent or guardian.`
+                : problem?.code === 'lesson_off' ? 'This lesson was switched off. Ask your parent or guardian.'
                 : problem?.code === 'reward_in_progress' ? 'Your reward is already on its way. Look in your jar in a minute.'
                 : problem?.code === 'not_your_agent' || problem?.code === 'not_found' ? 'This jar is not part of your family here, so it cannot earn rewards.'
                 : problem?.unsure ? 'Look in your jar in a minute. If the reward is not there, do the questions again. You will not be paid twice.'
