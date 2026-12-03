@@ -1,7 +1,6 @@
 'use client';
 import { createContext, createElement, useContext, useSyncExternalStore } from 'react';
 
-const QUERY = '(prefers-color-scheme: dark)';
 const KEY = 'jb-theme';
 const listeners = new Set();
 
@@ -17,11 +16,12 @@ export function ThemeProvider({ theme, children }) {
 function read() {
   try {
     const stored = window.localStorage.getItem(KEY);
-    if (stored === 'light' || stored === 'dark') return stored;
+    if (stored === 'dark') return 'dark';
   } catch {
-    // Storage can be blocked; fall back to the system setting.
+    // Storage can be blocked; the default applies.
   }
-  return window.matchMedia(QUERY).matches ? 'dark' : 'light';
+  // Light is the default on every device, whatever the system setting. Dark is a choice the person makes.
+  return 'light';
 }
 
 /** Tells the server which theme to render next time, and colours the page canvas to match. */
@@ -41,17 +41,14 @@ function subscribe(listener) {
     listener();
   };
   listeners.add(listener);
-  const media = window.matchMedia(QUERY);
-  media.addEventListener('change', changed);
   window.addEventListener('storage', changed);
   return () => {
     listeners.delete(listener);
-    media.removeEventListener('change', changed);
     window.removeEventListener('storage', changed);
   };
 }
 
-/** 'light' or 'dark'. Follows the system unless the person has chosen one. */
+/** 'light' or 'dark'. Light unless the person has chosen dark. */
 export function useTheme() {
   const server = useContext(ServerTheme);
   return useSyncExternalStore(subscribe, read, () => server);
