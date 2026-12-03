@@ -7,6 +7,7 @@ import { Banner } from '@/components/Bits';
 import { ChildShell } from '@/components/ChildShell';
 import { ChatCard } from '@/components/kid/ChatCards';
 import { sendChat } from '@/components/kid/chatApi';
+import { useListening, useReadAloud } from '@/components/kid/voice';
 import { ccd, useApi } from '@/lib/live';
 
 const MAX_CHARS = 500;
@@ -19,6 +20,20 @@ const SORRY = {
   lost: 'I lost track of what I was doing. Please ask your grown-up to check your jar before we try again.',
   failed: 'I could not answer just now. Nothing was bought. Please try again.',
 };
+
+// Why the microphone did not work, in the child's words.
+const MIC = {
+  blocked: 'I’m not allowed to use the microphone here. Ask your grown-up to switch it on, or type instead.',
+  no_mic: 'I can’t find a microphone. You can type instead.',
+  offline: 'I can’t hear without the internet. You can type instead.',
+  quiet: 'I didn’t hear anything. Tap the microphone and try again.',
+  failed: 'The microphone didn’t work that time. Try again, or type instead.',
+};
+
+/** The agent sometimes marks words as **bold**. Draw them bold instead of showing the stars. */
+function Words({ text }) {
+  return String(text).split(/\*\*(.+?)\*\*/g).map((part, n) => (n % 2 ? <strong key={n}>{part}</strong> : part));
+}
 
 const CSS = `
 .kc-log{flex:1;display:flex;flex-direction:column;gap:14px;width:100%;max-width:780px;margin:0 auto;padding-bottom:8px}
@@ -33,8 +48,15 @@ const CSS = `
 .kc-dots i{width:8px;height:8px;border-radius:50%;background:var(--text-3);animation:kc-dot 1.2s ease-in-out infinite}
 .kc-dots i:nth-child(2){animation-delay:.15s}.kc-dots i:nth-child(3){animation-delay:.3s}
 @keyframes kc-dot{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+.kc-mic{flex:none;width:44px;height:44px;margin-right:-8px;border-radius:50%;border:0;background:transparent;color:var(--text-2);display:grid;place-items:center;cursor:pointer}
+.kc-mic:hover{background:var(--surface-2);color:var(--text)}
+.kc-mic:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.kc-mic:disabled{opacity:.45;cursor:default}
+.kc-mic[aria-pressed="true"]{background:var(--neg);color:var(--surface);animation:kc-pulse 1.4s ease-in-out infinite}
+@keyframes kc-pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--neg) 45%,transparent)}50%{box-shadow:0 0 0 9px transparent}}
+.kc-aloud[aria-pressed="true"]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
 @media (min-width:1000px){.kc-bar{bottom:0}.kc-end{scroll-margin-bottom:170px}.kc-end.full{scroll-margin-bottom:230px}}
-@media (prefers-reduced-motion:reduce){.kc-dots i{animation:none}}
+@media (prefers-reduced-motion:reduce){.kc-dots i,.kc-mic[aria-pressed="true"]{animation:none}}
 `;
 
 export default function ChildChat({ tokenId = '1628' }) {
@@ -54,6 +76,9 @@ export default function ChildChat({ tokenId = '1628' }) {
   const inputRef = useRef(null);
   const sendingRef = useRef(false); // set at once on send, so a double tap or a fast Enter cannot start a second turn
 
+  const viaVoice = useRef(false); // the turn in progress was spoken, so its answer is spoken too
+  const [tapNote, setTapNote] = useState(false);
+
   const full = draft.length >= MAX_CHARS; // the composer grows by one line of help, so the talk scrolls up to stay in view
   const shownMode = mode ?? modeApi.data?.mode ?? null;
   const jar = jarAfter ?? agent?.balanceMicroCcd ?? null;
@@ -71,9 +96,14 @@ export default function ChildChat({ tokenId = '1628' }) {
     };
   }, [waiting]);
 
-  const send = async (text) => {
+  const aloud = useReadAloud();
+
+  const send = async (text, { voice = false } = {}) => {
     const content = text.trim();
     if (!content || waiting || sendingRef.current) return;
+    aloud.hush();
+    setTapNote(false);
+    viaVoice.current = voice;
     if (content.length > MAX_CHARS) {
       setMessages((list) => [...list, { role: 'assistant', content: SORRY.too_long, sorry: true }]);
       return;
@@ -89,6 +119,7 @@ export default function ChildChat({ tokenId = '1628' }) {
       const answer = await sendChat(tokenId, said);
       setMode(answer.mode);
       setMessages((list) => [...list, { role: 'assistant', content: answer.reply, cards: answer.cards }]);
+      if (viaVoice.current || aloud.on) aloud.say(answer.reply);
       const receipt = answer.cards.find((card) => card.type === 'receipt' && card.balanceMicroCcd);
       if (receipt) setJarAfter(receipt.balanceMicroCcd);
       else if (answer.cards.some((card) => card.type === 'goal' || card.type === 'receipt')) agentApi.reload();
@@ -97,9 +128,23 @@ export default function ChildChat({ tokenId = '1628' }) {
     } finally {
       sendingRef.current = false;
       setWaiting(null);
-      inputRef.current?.focus({ preventScroll: true });
+      if (!viaVoice.current) inputRef.current?.focus({ preventScroll: true });
     }
   };
+
+  // A spoken word never buys anything: while the agent is asking "shall I buy it?", what the child
+  // says is only written in the box, and the answer has to be a tap.
+  const lastMessage = messages[messages.length - 1];
+  const asking = lastMessage?.role === 'assistant' && (lastMessage.cards ?? []).some((card) => card.offer);
+  const ear = useListening({
+    onPartial: (text) => setDraft(text.slice(0, MAX_CHARS)),
+    onHeard: (text) => {
+      if (asking) {
+        setDraft(text.slice(0, MAX_CHARS));
+        setTapNote(true);
+      } else send(text.slice(0, MAX_CHARS), { voice: true });
+    },
+  });
 
   const submit = (event) => {
     event.preventDefault();
@@ -145,7 +190,7 @@ export default function ChildChat({ tokenId = '1628' }) {
             <div key={index} className="bubble me">{message.content}</div>
           ) : (
             <div key={index} className="col" style={{ gap: 12 }}>
-              <div className="bubble agent">{message.content}</div>
+              <div className="bubble agent"><Words text={message.content} /></div>
               {(message.cards ?? []).map((card, n) => (
                 <ChatCard key={n} card={card} agent={tokenId} onAnswer={index === last && !waiting ? send : undefined} />
               ))}
@@ -165,11 +210,19 @@ export default function ChildChat({ tokenId = '1628' }) {
       <div className="kc-bar">
         <div className="kc-bar-in">
           <div className="kc-chips" role="group" aria-label="Quick questions">
+            {aloud.supported ? (
+              <button type="button" className="btn btn-secondary btn-sm kc-aloud" aria-pressed={aloud.on} onClick={aloud.toggle}>
+                <span className="ic i-speaker sm" aria-hidden="true"></span>
+                {aloud.on ? 'Reading aloud' : 'Read aloud'}
+              </button>
+            ) : null}
             {CHIPS.map((chip) => (
               <button key={chip} type="button" className="btn btn-secondary btn-sm" disabled={Boolean(waiting)} onClick={() => send(chip)}>{chip}</button>
             ))}
           </div>
           {full ? <p className="t-sm t-2" role="status" style={{ margin: 0 }}>That is as long as one message can be. Send it, then write more.</p> : null}
+          {ear.problem ? <p className="t-sm t-2" role="status" style={{ margin: 0 }}>{MIC[ear.problem]}</p> : null}
+          {tapNote && asking ? <p className="t-sm t-2" role="status" style={{ margin: 0 }}>To answer, tap “Yes, buy it” or “Not now”. Buying always needs a tap.</p> : null}
           <form className="row" style={{ gap: 10 }} onSubmit={submit}>
             <label htmlFor="chat-in" style={{ position: 'absolute', left: -9999 }}>Message {bean}</label>
             <div className="input-group grow" style={{ borderRadius: 999, borderWidth: 2, minHeight: 56 }}>
@@ -180,10 +233,22 @@ export default function ChildChat({ tokenId = '1628' }) {
                 maxLength={MAX_CHARS}
                 autoComplete="off"
                 enterKeyHint="send"
-                placeholder={`Ask ${bean}…`}
+                placeholder={ear.listening ? 'Listening…' : `Ask ${bean}…`}
                 onChange={(event) => setDraft(event.target.value)}
                 style={{ fontFamily: 'var(--font-read)', fontSize: 18 }}
               />
+              {ear.supported ? (
+                <button
+                  type="button"
+                  className="kc-mic"
+                  aria-pressed={ear.listening}
+                  aria-label={ear.listening ? 'Stop listening' : `Talk to ${bean}`}
+                  disabled={Boolean(waiting)}
+                  onClick={ear.listening ? ear.stop : ear.start}
+                >
+                  <span className="ic i-mic lg" aria-hidden="true"></span>
+                </button>
+              ) : null}
             </div>
             <button type="submit" className="btn btn-primary btn-icon" aria-label="Send" disabled={Boolean(waiting) || !draft.trim()} style={{ width: 56, minHeight: 56, flex: 'none' }}>
               <span className="ic i-arrow lg" aria-hidden="true"></span>
