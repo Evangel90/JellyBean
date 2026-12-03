@@ -5,8 +5,9 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import Anthropic from '@anthropic-ai/sdk';
-import { account } from '@jellybean/concordium';
-import { devSigner } from './shared.ts';
+import { FAMILY_HEADER, currentFamily, stateFile } from './family-context.ts';
+import { findAgent } from './family.ts';
+import { canSign, fail, signing } from './shared.ts';
 import { claudeTurn } from './chat/claude.ts';
 import type { Card, ChatMessage } from './chat/confirm.ts';
 import { chatHistory } from './chat/history.ts';
@@ -44,10 +45,16 @@ export function readMessages(input: unknown): ChatMessage[] | string {
 
 export function chatRoutes() {
   const router = Router();
-  const parent = account('parent');
+  const parent = currentFamily().owner;
   const base = `http://localhost:${process.env.PORT ?? 4020}`;
+  // The agent's tools call this same API over HTTP. Each call says which family it is for.
+  // (When an API key is set, auth.ts adds it to every call this process makes to itself.)
+  const self = { [FAMILY_HEADER]: currentFamily().id };
 
-  const history = chatHistory();
+  const history = chatHistory(() => stateFile('chat.json'));
+
+  /** True when the agent is this family's own. A conversation is private to the family it belongs to. */
+  const mine = async (tokenId: string) => (await findAgent(tokenId))?.owner_account === parent.address;
   const busy = new Set<string>();
   const tickets = new Map<string, { at: number; tokenId: string; answer?: { status: number; body: Record<string, unknown> } }>();
   const sweep = () => {
@@ -58,13 +65,13 @@ export function chatRoutes() {
   async function turn(tokenId: string, messages: ChatMessage[]): Promise<{ status: number; body: Record<string, unknown> }> {
     try {
       // The agent's own public record: who owns it, what it is called and its age band.
-      const res = await fetch(`${base}/agents/${tokenId}`, { signal: AbortSignal.timeout(20_000) });
+      const res = await fetch(`${base}/agents/${tokenId}`, { headers: self, signal: AbortSignal.timeout(20_000) });
       const view = (await res.json().catch(() => null)) as { owner?: string; ageBand?: string | null; profile?: { agent?: string } } | null;
-      if (res.status === 404) return { status: 404, body: { error: 'not_found' } };
+      if (res.status === 404) return { status: 404, body: { error: view && (view as { error?: string }).error === 'not_your_agent' ? 'not_your_agent' : 'not_found' } };
       if (!res.ok || !view) return { status: 502, body: { error: 'The agent could not be read just now' } };
       if (view.owner !== parent.address) return { status: 403, body: { error: 'not_your_agent' } };
 
-      const tools = httpToolbox(base, tokenId);
+      const tools = httpToolbox(base, tokenId, self);
       const persona = { agent: view.profile?.agent ?? 'Bean', ageBand: view.ageBand ?? null };
       let answer: Answer | undefined;
       if (process.env.ANTHROPIC_API_KEY) {
@@ -92,14 +99,24 @@ export function chatRoutes() {
   }
 
   // The saved conversation, so the page can show it again and the agent can remember it.
-  router.get('/agents/:tokenId/chat/history', (req, res) => {
+  router.get('/agents/:tokenId/chat/history', async (req, res) => {
     if (!/^\d{1,12}$/.test(req.params.tokenId)) return void res.status(400).json({ error: 'invalid_token_id' });
-    res.json({ messages: history.load(req.params.tokenId) });
+    try {
+      if (!(await mine(req.params.tokenId))) return void res.status(404).json({ error: 'not_your_agent' });
+      res.json({ messages: history.load(req.params.tokenId) });
+    } catch (err) {
+      fail(res, err);
+    }
   });
 
   // Forgets the saved conversation. Nothing on chain changes.
-  router.delete('/agents/:tokenId/chat/history', (req, res) => {
+  router.delete('/agents/:tokenId/chat/history', async (req, res) => {
     if (!/^\d{1,12}$/.test(req.params.tokenId)) return void res.status(400).json({ error: 'invalid_token_id' });
+    try {
+      if (!(await mine(req.params.tokenId))) return void res.status(404).json({ error: 'not_your_agent' });
+    } catch (err) {
+      return void fail(res, err);
+    }
     if (busy.has(req.params.tokenId)) return void res.status(429).json({ error: 'one_turn_at_a_time' });
     history.clear(req.params.tokenId);
     res.json({ messages: [] });
@@ -109,7 +126,7 @@ export function chatRoutes() {
     const tokenId = req.params.tokenId;
     if (!/^\d{1,12}$/.test(tokenId)) return void res.status(400).json({ error: 'invalid_token_id' });
     // The agent can spend, and here the API holds its key. Without that there is no conversation.
-    if (!devSigner) return void res.status(403).json({ error: 'agent_keys_not_held_here' });
+    if (!canSign()) return void res.status(403).json({ error: 'agent_keys_not_held_here' });
     const messages = readMessages((req.body as { messages?: unknown } | undefined)?.messages);
     if (typeof messages === 'string') return void res.status(400).json({ error: messages });
     if (busy.has(tokenId)) return void res.status(429).json({ error: 'one_turn_at_a_time' });
@@ -145,7 +162,7 @@ export function chatRoutes() {
   });
 
   // Lets the screen say up front whether it is talking to the AI or the simple helper.
-  router.get('/chat/mode', (_req, res) => void res.json({ mode: process.env.ANTHROPIC_API_KEY ? 'claude' : 'simple', enabled: devSigner }));
+  router.get('/chat/mode', (_req, res) => void res.json({ mode: process.env.ANTHROPIC_API_KEY ? 'claude' : 'simple', enabled: canSign(), devSigner: canSign(), signing: signing() }));
 
   return router;
 }

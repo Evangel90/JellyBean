@@ -3,7 +3,7 @@
 // sent on Ethereum, and the agent's Concordium wallet is not changed.
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
-import { RULE_KEYS, account, explorerTx, getRule } from '@jellybean/concordium';
+import { RULE_KEYS, explorerTx, getRule } from '@jellybean/concordium';
 import {
   agentOfEthAddress,
   ethKeyOf,
@@ -14,8 +14,9 @@ import {
   type LinkProgress,
   type LinkedKey,
 } from '@jellybean/evm';
-import { cached, clearCache, findAgent } from './family.ts';
-import { devSigner, fail, inOrder } from './shared.ts';
+import { cached, clearCache, findAgent, profileOf } from './family.ts';
+import { currentFamily, describedAs } from './family-context.ts';
+import { canSign, fail, inOrder } from './shared.ts';
 
 interface LinkJob {
   id: string;
@@ -32,7 +33,9 @@ const validToken = (tokenId: string) => /^\d{1,12}$/.test(tokenId);
 
 export function evmRoutes() {
   const router = Router();
-  const parent = account('parent');
+  const parent = currentFamily().owner;
+  /** Each family's agents' Ethereum keys are kept in that family's own folder. */
+  const keysDir = currentFamily().dir;
   const jobs = new Map<string, LinkJob>();
   const sweep = () => {
     for (const [id, job] of jobs) if (job.status !== 'pending' && Date.now() - job.at > KEEP_MS) jobs.delete(id);
@@ -64,14 +67,14 @@ export function evmRoutes() {
     try {
       const record = await findAgent(tokenId);
       if (!record) return void res.status(404).json({ error: 'not_found' });
+      if (record.owner_account !== parent.address) return void res.status(404).json({ error: 'not_your_agent' });
       const linked = await cached(`evm:${tokenId}`, () => ethKeyOf(tokenId));
-      const mine = record.owner_account === parent.address;
       const running = runningFor(tokenId);
       res.json({
         tokenId,
         ...(await describe(tokenId, linked)),
-        // Whether this service can do the linking: it must hold the parent's key and the parent must own the agent.
-        canLink: devSigner && mine && record.status === 'Active' && !linked,
+        // Whether the linking can be done now: the parent's transactions can be signed (here, or in their wallet).
+        canLink: canSign() && record.status === 'Active' && !linked,
         linking: running ? { id: running.id, step: running.step } : null,
       });
     } catch (err) {
@@ -84,7 +87,7 @@ export function evmRoutes() {
   router.post('/agents/:tokenId/evm/link', async (req, res) => {
     const tokenId = req.params.tokenId;
     if (!validToken(tokenId)) return void res.status(400).json({ error: 'invalid_token_id' });
-    if (!devSigner) return void res.status(403).json({ error: 'parent_key_not_held_here' });
+    if (!canSign()) return void res.status(403).json({ error: 'parent_key_not_held_here' });
     try {
       const record = await findAgent(tokenId);
       if (!record) return void res.status(404).json({ error: 'not_found' });
@@ -100,7 +103,10 @@ export function evmRoutes() {
 
     const job: LinkJob = { id: randomUUID(), tokenId, at: Date.now(), status: 'pending', step: 'checking' };
     jobs.set(job.id, job);
-    void inOrder(parent.address, () => linkEthKey({ owner: parent, tokenId }, (progress) => void (job.step = progress.step)))
+    // Two transactions from the parent; in a wallet both prompts carry this label.
+    void inOrder(parent.address, () =>
+      describedAs(`Link an Ethereum key to ${profileOf(tokenId).agent}`, () => linkEthKey({ owner: parent, tokenId, keysDir }, (progress) => void (job.step = progress.step))),
+    )
       .then(async (result) => {
         clearCache();
         const transaction = result.transactions.linkAgent ?? (await linkTx(tokenId));

@@ -1,12 +1,13 @@
 // The agent's Ethereum key. In development this service holds it, like the agent's Concordium key.
-// Keys live in .secrets/evm-keys.json (gitignored, mode 0600) and are never returned or logged:
+// Keys live in evm-keys.json (gitignored, mode 0600) in .secrets, or in a family's own folder when a
+// caller names one, and are never returned or logged:
 // callers get the address and public key only, and ask this module to sign.
 import fs from 'node:fs';
 import path from 'node:path';
 import { SECRETS_DIR } from '@jellybean/concordium';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 
-const KEY_FILE = path.join(SECRETS_DIR, 'evm-keys.json');
+const keyFile = (dir: string) => path.join(dir, 'evm-keys.json');
 
 interface StoredKey {
   privateKey: `0x${string}`;
@@ -23,19 +24,19 @@ export interface EvmKey {
   publicKey: string;
 }
 
-function read(): KeyFile {
-  if (!fs.existsSync(KEY_FILE)) return { agents: {} };
-  const file = JSON.parse(fs.readFileSync(KEY_FILE, 'utf8')) as Partial<KeyFile>;
+function read(dir: string): KeyFile {
+  if (!fs.existsSync(keyFile(dir))) return { agents: {} };
+  const file = JSON.parse(fs.readFileSync(keyFile(dir), 'utf8')) as Partial<KeyFile>;
   return { agents: file.agents ?? {} };
 }
 
-function write(file: KeyFile): void {
-  fs.mkdirSync(SECRETS_DIR, { recursive: true, mode: 0o700 });
+function write(file: KeyFile, dir: string): void {
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   // Write beside the file and rename, so a reader never sees half a file.
-  const tmp = path.join(SECRETS_DIR, `.evm-keys.${process.pid}.tmp`);
+  const tmp = path.join(dir, `.evm-keys.${process.pid}.tmp`);
   fs.writeFileSync(tmp, JSON.stringify(file, null, 2), { mode: 0o600 });
   fs.chmodSync(tmp, 0o600);
-  fs.renameSync(tmp, KEY_FILE);
+  fs.renameSync(tmp, keyFile(dir));
 }
 
 const publicOf = (tokenId: string, stored: StoredKey): EvmKey => {
@@ -43,32 +44,32 @@ const publicOf = (tokenId: string, stored: StoredKey): EvmKey => {
   return { tokenId, address: signer.address, publicKey: signer.publicKey.slice(2) };
 };
 
-/** The agent's Ethereum key held here, if there is one. */
-export function evmKeyOf(tokenId: string): EvmKey | undefined {
-  const stored = read().agents[tokenId];
+/** The agent's Ethereum key held here, if there is one. `dir` is the folder holding the key file (default .secrets). */
+export function evmKeyOf(tokenId: string, dir = SECRETS_DIR): EvmKey | undefined {
+  const stored = read(dir).agents[tokenId];
   return stored ? publicOf(tokenId, stored) : undefined;
 }
 
 /** The agent's Ethereum key, created and saved on first use. */
-export function loadOrCreateEvmKey(tokenId: string): EvmKey {
+export function loadOrCreateEvmKey(tokenId: string, dir = SECRETS_DIR): EvmKey {
   if (!/^\d+$/.test(tokenId)) throw new Error('The agent number must be digits.');
-  const file = read();
+  const file = read(dir);
   if (!file.agents[tokenId]) {
     const privateKey = generatePrivateKey();
     file.agents[tokenId] = { privateKey, address: privateKeyToAccount(privateKey).address };
-    write(file);
+    write(file, dir);
   }
   return publicOf(tokenId, file.agents[tokenId]);
 }
 
 /** Saves an existing key for an agent (used once to keep the key the spike linked). Refuses to overwrite. */
-export function importEvmKey(tokenId: string, privateKey: `0x${string}`): EvmKey {
-  const file = read();
+export function importEvmKey(tokenId: string, privateKey: `0x${string}`, dir = SECRETS_DIR): EvmKey {
+  const file = read(dir);
   const next = { privateKey, address: privateKeyToAccount(privateKey).address };
   const held = file.agents[tokenId];
   if (held && held.address !== next.address) throw new Error(`Agent ${tokenId} already has a different Ethereum key here.`);
   file.agents[tokenId] = next;
-  write(file);
+  write(file, dir);
   return publicOf(tokenId, next);
 }
 
@@ -76,8 +77,8 @@ export function importEvmKey(tokenId: string, privateKey: `0x${string}`): EvmKey
  * Signs bytes with the agent's Ethereum key the way wallets do (EIP-191 personal sign).
  * Returns 65 bytes as hex without 0x: r, s, then v as 27 or 28.
  */
-export async function personalSign(tokenId: string, bytesHex: string): Promise<string> {
-  const stored = read().agents[tokenId];
+export async function personalSign(tokenId: string, bytesHex: string, dir = SECRETS_DIR): Promise<string> {
+  const stored = read(dir).agents[tokenId];
   if (!stored) throw new Error(`No Ethereum key is held for agent ${tokenId}.`);
   if (!/^([0-9a-f]{2})+$/i.test(bytesHex)) throw new Error('The bytes to sign must be hex.');
   const signature = await privateKeyToAccount(stored.privateKey).signMessage({ message: { raw: `0x${bytesHex}` } });

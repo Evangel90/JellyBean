@@ -9,7 +9,10 @@ import {
   AccountAddress,
   ContractAddress,
   ContractName,
+  Energy,
   EntrypointName,
+  Parameter,
+  ReceiveName,
   TransactionHash,
   deserializeTypeValue,
   getUpdateContractParameterSchema,
@@ -58,8 +61,45 @@ const exact = (bytes: Uint8Array): ArrayBuffer => bytes.buffer.slice(bytes.byteO
 // JSON has no big integers. Small ones become numbers, large ones strings; the schema accepts both.
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value, (_k, x) => (typeof x === 'bigint' ? (x <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(x) : x.toString()) : x)));
 
-/** Turns a built call into what the wallet needs. Throws if the JSON would not serialise to the same bytes. */
-export async function toWalletCall(built: BuiltCall): Promise<WalletCall> {
+/**
+ * 'wallet_declined' or 'wallet_not_answered' when an error is a parent's wallet saying no (or saying
+ * nothing in time). Null for any other error. Such a call must not be sent again by itself.
+ */
+export function walletRefusal(err: unknown): 'wallet_declined' | 'wallet_not_answered' | null {
+  const hit = String((err as Error)?.message ?? err).match(/^(wallet_declined|wallet_not_answered):/);
+  return hit ? (hit[1] as 'wallet_declined' | 'wallet_not_answered') : null;
+}
+
+/**
+ * The energy to offer for a call from `invoker`: what a dry run on a node used, plus a margin.
+ * The registry service suggests 30,000 for a registration that uses about 3,000. A wallet must hold
+ * the fee for the whole offer before it can send (about 250 CCD at testnet rates, against about 27
+ * actually charged), and shows that figure to the parent. If the dry run cannot be made or the call
+ * would be refused, the suggestion stands and the chain decides.
+ */
+async function energyFor(built: BuiltCall, invoker: string): Promise<number> {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result: any = await client.invokeContract({
+      invoker: AccountAddress.fromBase58(invoker),
+      contract: ContractAddress.create(built.contract_address.index, built.contract_address.subindex),
+      method: ReceiveName.fromString(built.receive_name),
+      parameter: Parameter.fromHexString(built.parameter_hex),
+      energy: Energy.create(built.suggested_energy),
+    });
+    const used = Number(result?.usedEnergy?.value ?? result?.usedEnergy);
+    if (result?.tag !== 'success' || !Number.isFinite(used) || used <= 0) return built.suggested_energy;
+    return Math.min(built.suggested_energy, Math.ceil(used * 1.3) + 300);
+  } catch {
+    return built.suggested_energy;
+  }
+}
+
+/**
+ * Turns a built call into what the wallet needs. Throws if the JSON would not serialise to the same bytes.
+ * With `invoker` (the account that will sign), the energy offered is measured rather than the registry's suggestion.
+ */
+export async function toWalletCall(built: BuiltCall, invoker?: string): Promise<WalletCall> {
   const { index, subindex } = built.contract_address;
   const [contract, entrypoint] = built.receive_name.split('.');
   if (!contract || !entrypoint) throw new Error(`Unexpected receive name "${built.receive_name}".`);
@@ -68,7 +108,8 @@ export async function toWalletCall(built: BuiltCall): Promise<WalletCall> {
   const parameters = plain(deserializeTypeValue(exact(Buffer.from(built.parameter_hex, 'hex')), schema));
   const again = Buffer.from(serializeTypeValue(parameters, schema).buffer).toString('hex');
   if (again !== built.parameter_hex.toLowerCase()) throw new Error(`${built.receive_name}: the wallet form of this call does not match what was built. Nothing was sent.`);
-  return { contract: { index, subindex }, receiveName: built.receive_name, maxEnergy: built.suggested_energy, parameters, parameterSchema: Buffer.from(schemaBytes).toString('base64') };
+  const maxEnergy = invoker ? await energyFor(built, invoker) : built.suggested_energy;
+  return { contract: { index, subindex }, receiveName: built.receive_name, maxEnergy, parameters, parameterSchema: Buffer.from(schemaBytes).toString('base64') };
 }
 
 /**

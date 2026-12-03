@@ -14,8 +14,11 @@ export interface SavedMessage extends ChatMessage {
 /** The most that is kept for one agent. Older messages fall off the start. */
 export const MAX_SAVED = 60;
 
-export function chatHistory(file = join(SECRETS_DIR, 'chat.json')) {
+/** `where` is the file, or a function that names it at each read and write (one file per family). */
+export function chatHistory(where: string | (() => string) = join(SECRETS_DIR, 'chat.json')) {
+  const path = () => (typeof where === 'string' ? where : where());
   const read = (): Record<string, SavedMessage[]> => {
+    const file = path();
     if (!existsSync(file)) return {};
     try {
       return JSON.parse(readFileSync(file, 'utf8')) as Record<string, SavedMessage[]>;
@@ -24,6 +27,7 @@ export function chatHistory(file = join(SECRETS_DIR, 'chat.json')) {
     }
   };
   const write = (all: Record<string, SavedMessage[]>) => {
+    const file = path();
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, JSON.stringify(all), { mode: 0o600 });
     renameSync(tmp, file);

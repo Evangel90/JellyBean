@@ -5,8 +5,9 @@ import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Router } from 'express';
-import { SECRETS_DIR, account, registry } from '@jellybean/concordium';
+import { SECRETS_DIR, registry } from '@jellybean/concordium';
 import { cached, profileOf } from './family.ts';
+import { currentFamily, stateFile } from './family-context.ts';
 import { fail } from './shared.ts';
 
 interface StoredPin {
@@ -21,8 +22,11 @@ export const LOCK_MS = 10 * 60_000;
 
 const hashOf = (pin: string, salt: string) => scryptSync(pin, Buffer.from(salt, 'hex'), 32);
 
-export function pinStore(file = join(SECRETS_DIR, 'child-pins.json')) {
+/** `where` is the file, or a function that names it at each read and write (one file per family). */
+export function pinStore(where: string | (() => string) = join(SECRETS_DIR, 'child-pins.json')) {
+  const path = () => (typeof where === 'string' ? where : where());
   const read = (): Record<string, StoredPin> => {
+    const file = path();
     if (!existsSync(file)) return {};
     try {
       return JSON.parse(readFileSync(file, 'utf8')) as Record<string, StoredPin>;
@@ -31,6 +35,7 @@ export function pinStore(file = join(SECRETS_DIR, 'child-pins.json')) {
     }
   };
   const write = (all: Record<string, StoredPin>) => {
+    const file = path();
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, JSON.stringify(all, null, 2), { mode: 0o600 });
     renameSync(tmp, file);
@@ -73,8 +78,8 @@ export function pinStore(file = join(SECRETS_DIR, 'child-pins.json')) {
 
 export function childPinRoutes() {
   const router = Router();
-  const parent = account('parent');
-  const pins = pinStore();
+  const parent = currentFamily().owner;
+  const pins = pinStore(() => stateFile('child-pins.json'));
   const valid = (id: string | undefined): id is string => typeof id === 'string' && /^\d{1,12}$/.test(id);
 
   const owned = async () =>
@@ -94,9 +99,17 @@ export function childPinRoutes() {
     }
   });
 
-  router.get('/agents/:tokenId/pin', (req, res) => {
+  /** True when the agent is one of this family's. Another family's agent has no PIN here. */
+  const mine = async (tokenId: string) => (await owned()).some((a) => String(a.token_id) === tokenId);
+
+  router.get('/agents/:tokenId/pin', async (req, res) => {
     if (!valid(req.params.tokenId)) return void res.status(400).json({ error: 'invalid_token_id' });
-    res.json(pins.status(req.params.tokenId));
+    try {
+      if (!(await mine(req.params.tokenId))) return void res.status(404).json({ error: 'not_your_agent' });
+      res.json(pins.status(req.params.tokenId));
+    } catch (err) {
+      fail(res, err);
+    }
   });
 
   // The parent sets or changes the PIN. Four digits.
@@ -106,7 +119,7 @@ export function childPinRoutes() {
     const pin = (req.body as { pin?: unknown } | undefined)?.pin;
     if (typeof pin !== 'string' || !PIN_PATTERN.test(pin)) return void res.status(400).json({ error: 'pin_must_be_four_digits' });
     try {
-      if (!(await owned()).some((a) => String(a.token_id) === tokenId)) return void res.status(404).json({ error: 'not_your_agent' });
+      if (!(await mine(tokenId))) return void res.status(404).json({ error: 'not_your_agent' });
       pins.set(tokenId, pin);
       res.json(pins.status(tokenId));
     } catch (err) {
@@ -114,15 +127,25 @@ export function childPinRoutes() {
     }
   });
 
-  router.delete('/agents/:tokenId/pin', (req, res) => {
+  router.delete('/agents/:tokenId/pin', async (req, res) => {
     if (!valid(req.params.tokenId)) return void res.status(400).json({ error: 'invalid_token_id' });
-    pins.remove(req.params.tokenId);
-    res.json(pins.status(req.params.tokenId));
+    try {
+      if (!(await mine(req.params.tokenId))) return void res.status(404).json({ error: 'not_your_agent' });
+      pins.remove(req.params.tokenId);
+      res.json(pins.status(req.params.tokenId));
+    } catch (err) {
+      fail(res, err);
+    }
   });
 
   // One try at the PIN. Five wrong tries lock that child for ten minutes.
-  router.post('/agents/:tokenId/pin/check', (req, res) => {
+  router.post('/agents/:tokenId/pin/check', async (req, res) => {
     if (!valid(req.params.tokenId)) return void res.status(400).json({ error: 'invalid_token_id' });
+    try {
+      if (!(await mine(req.params.tokenId))) return void res.status(404).json({ error: 'not_your_agent' });
+    } catch (err) {
+      return void fail(res, err);
+    }
     const result = pins.check(req.params.tokenId, (req.body as { pin?: unknown } | undefined)?.pin);
     if (result.ok) return void res.json(result);
     res.status(result.error === 'locked' ? 429 : 401).json(result);

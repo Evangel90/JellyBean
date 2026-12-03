@@ -68,14 +68,11 @@ interface Answer {
   body: Record<string, unknown> | null;
 }
 
-async function call(url: string, init?: RequestInit, timeoutMs = 20_000): Promise<Answer> {
+async function send(url: string, init?: RequestInit, timeoutMs = 20_000): Promise<Answer> {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
   return { status: res.status, body: body && typeof body === 'object' ? body : null };
 }
-
-const post = (url: string, body: unknown, headers: Record<string, string> = {}, timeoutMs?: number) =>
-  call(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }, timeoutMs);
 
 function readItems(body: Record<string, unknown> | null, shop: ShopId, fallbackName: string): ShopItem[] {
   const shopName = text((body?.shop as { name?: unknown } | undefined)?.name) ?? fallbackName;
@@ -119,9 +116,15 @@ function readGoal(g: Record<string, unknown>): Goal {
 const isGoal = (g: unknown): g is Record<string, unknown> =>
   Boolean(g) && typeof (g as Record<string, unknown>).id === 'string' && typeof (g as Record<string, unknown>).name === 'string' && isAmount((g as Record<string, unknown>).targetMicroCcd);
 
-/** The tools for one agent, talking to the API at `base` (for example http://localhost:4020). */
-export function httpToolbox(base: string, tokenId: string): Toolbox {
+/**
+ * The tools for one agent, talking to the API at `base` (for example http://localhost:4020).
+ * `headers` go on every call: the API needs them to know which family the agent belongs to.
+ */
+export function httpToolbox(base: string, tokenId: string, headers: Record<string, string> = {}): Toolbox {
   const agentUrl = `${base}/agents/${encodeURIComponent(tokenId)}`;
+  const call = (url: string, init?: RequestInit, timeoutMs?: number) => send(url, { ...init, headers: { ...headers, ...(init?.headers as Record<string, string> | undefined) } }, timeoutMs);
+  const post = (url: string, body: unknown, extra: Record<string, string> = {}, timeoutMs?: number) =>
+    call(url, { method: 'POST', headers: { 'content-type': 'application/json', ...extra }, body: JSON.stringify(body) }, timeoutMs);
 
   return {
     async getBalance() {

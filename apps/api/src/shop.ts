@@ -6,7 +6,8 @@ import { Router } from 'express';
 import { account, balanceOf, buyItem, explorerTx, loadState, registry } from '@jellybean/concordium';
 import { clearCache } from './family.ts';
 import { familyItems } from './familyshop.ts';
-import { devSigner, inOrder } from './shared.ts';
+import { currentFamily } from './family-context.ts';
+import { canSign, inOrder } from './shared.ts';
 
 interface ShopItem {
   id: string;
@@ -42,7 +43,7 @@ export function shopRoutes() {
   // The family shop is served by this same API. The agent still reaches it over HTTP with its badge,
   // exactly as it reaches an outside shop, so the shop's guard makes the decision.
   const familyUrl = `http://localhost:${Number(process.env.PORT ?? 4020)}/familyshop`;
-  const parent = account('parent');
+  const parent = currentFamily().owner;
 
   const fail = (res: import('express').Response, err: unknown) => {
     console.error('upstream failure:', err);
@@ -112,9 +113,10 @@ export function shopRoutes() {
       const agent = heldAccount(record.agent_wallet);
       if (!agent) return { status: 409, body: { error: 'agent_key_not_held' } };
 
-      const shopUrl = shopId === 'family' ? familyUrl : merchantUrl;
+      // Every family has its own shelf in the family shop, so the agent says whose shop it is buying from.
+      const url = shopId === 'family' ? `${familyUrl}/items/${encodeURIComponent(item.id)}?family=${encodeURIComponent(currentFamily().id)}` : `${merchantUrl}/items/${encodeURIComponent(item.id)}`;
       const result = await inOrder(agent.address, () =>
-        buyItem({ url: `${shopUrl}/items/${encodeURIComponent(item.id)}`, agent, badge: record.token_address!, tokenId }),
+        buyItem({ url, agent, badge: record.token_address!, tokenId }),
       );
       // A sale moved money and a refusal wrote a record: either way the jar and the timeline are stale.
       if (result.outcome !== 'error') clearCache();
@@ -166,7 +168,7 @@ export function shopRoutes() {
       return void res.status(400).json({ error: 'invalid_request' });
     }
     if (shopId !== 'outside' && shopId !== 'family') return void res.status(400).json({ error: 'unknown_shop' });
-    if (!devSigner) return void res.status(403).json({ error: 'agent_keys_not_held_here' });
+    if (!canSign()) return void res.status(403).json({ error: 'agent_keys_not_held_here' });
 
     if (/\brespond-async\b/i.test(req.header('prefer') ?? '')) {
       sweep();

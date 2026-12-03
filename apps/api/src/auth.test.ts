@@ -74,6 +74,13 @@ const PROTECTED: [string, string][] = [
   ['POST', '/agents/1628/evm/link'],
   ['GET', '/agents/1628/evm/link/abc'],
   ['GET', '/evm/not-an-address'],
+  // Families: sign-in is called by the web server with the key; the rest carry the family header it sets.
+  ['POST', '/auth/verify-signature'],
+  ['GET', '/auth/verify-signature'],
+  ['GET', '/families/me'],
+  ['GET', '/wallet/pending'],
+  ['POST', '/wallet/pending/3f0c'],
+  ['POST', '/wallet/pending/3f0c/extra'],
   // The family shop's own management routes sit next to its public storefront.
   ['GET', '/familyshop/manage'],
   ['POST', '/familyshop/items'],
@@ -90,6 +97,8 @@ const PROTECTED: [string, string][] = [
   ['GET', '/familyshop/items/a/b'],
   ['GET', '/shops/outside/items/extra'],
   ['GET', '/shops/items'],
+  ['POST', '/shops/family/items'],
+  ['POST', '/familyshop/items/sticker-pack'],
   ['GET', '/facilitator'],
   ['GET', '/facilitator/../family'],
   ['GET', '/facilitator/%2e%2e/family'],
@@ -174,6 +183,13 @@ describe('the guard in front of an Express app', () => {
   });
 
   it('ignores a query string when deciding, and lets the key in', async () => {
+    // Naming a family on the public family-shop routes does not open anything else.
+    expect((await fetch(`${locked.base()}/familyshop/items?family=demo`)).status).toBe(200);
+    expect((await fetch(`${locked.base()}/shops/family/items?family=demo`)).status).toBe(200);
+    expect((await fetch(`${locked.base()}/family?family=demo`)).status).toBe(401);
+    expect((await fetch(`${locked.base()}/families/me?family=demo`)).status).toBe(401);
+    expect((await fetch(`${locked.base()}/wallet/pending`)).status).toBe(401);
+    expect((await fetch(`${locked.base()}/auth/verify-signature`, { method: 'POST' })).status).toBe(401);
     expect((await fetch(`${locked.base()}/family?x=/health`)).status).toBe(401);
     expect((await fetch(`${locked.base()}/Family`)).status).toBe(401);
     expect((await fetch(`${locked.base()}/family`, { headers: { [API_KEY_HEADER]: KEY } })).status).toBe(200);

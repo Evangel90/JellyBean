@@ -3,11 +3,9 @@
 // transfer from the family jar, so the payout history is read back from chain.
 import { randomBytes } from 'node:crypto';
 import { chmodSync, closeSync, existsSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Router } from 'express';
 import {
   RULE_KEYS,
-  SECRETS_DIR,
   WALLET_PROXY,
   account,
   accountByAddress,
@@ -25,11 +23,13 @@ import {
   registry,
   sendBuilt,
   transferWithMemo,
+  walletRefusal,
   type BuiltCall,
   type JellyMemo,
 } from '@jellybean/concordium';
 import { balanceOf, cached, clearCache, findAgent, profileOf, viewOf } from './family.ts';
-import { devSigner, fail, inOrder } from './shared.ts';
+import { currentFamily, describedAs, stateFile } from './family-context.ts';
+import { canSign, fail, inOrder, signing } from './shared.ts';
 
 interface RegistryRecord {
   token_id: string | number;
@@ -65,7 +65,8 @@ interface Settings {
   revoked: Record<string, RevokedEntry>;
 }
 
-const FILE = join(SECRETS_DIR, 'allowance.json');
+/** The current family's settings file. */
+const settingsFile = () => stateFile('allowance.json');
 /** Largest weekly allowance: 100 CCD. */
 const MAX_WEEKLY = 100_000_000n;
 const CHECK_EVERY_MS = 10 * 60_000;
@@ -78,12 +79,12 @@ const ATTEMPT_DEAD_MS = 6 * 60_000;
 const TRANSFER_ENERGY = 560n;
 
 function load(): Settings {
-  if (!existsSync(FILE)) return { agents: {}, revoked: {} };
-  const raw = JSON.parse(readFileSync(FILE, 'utf8')) as Partial<Settings>;
+  const file = settingsFile();
+  if (!existsSync(file)) return { agents: {}, revoked: {} };
+  const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<Settings>;
   return { agents: raw.agents ?? {}, revoked: raw.revoked ?? {} };
 }
 
-const LOCK = `${FILE}.lock`;
 const pause = (ms: number) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /**
@@ -92,6 +93,8 @@ const pause = (ms: number) => void Atomics.wait(new Int32Array(new SharedArrayBu
  * from writing in between, which is what makes "claim this week's payout" safe across processes.
  */
 function update<T>(change: (settings: Settings) => T): T {
+  const FILE = settingsFile();
+  const LOCK = `${FILE}.lock`;
   let held = false;
   for (let attempt = 0; attempt < 150 && !held; attempt++) {
     try {
@@ -152,7 +155,8 @@ async function withNonceRetry<T>(send: () => Promise<T>): Promise<T> {
   try {
     return await send();
   } catch (err) {
-    if (!/nonce|duplicate/i.test(message(err))) throw err;
+    // A parent who said no in their wallet is not asked again.
+    if (walletRefusal(err) || !/nonce|duplicate/i.test(message(err))) throw err;
     await sleep(4000);
     return send();
   }
@@ -262,8 +266,8 @@ interface RevokeJob {
 
 export function allowanceRoutes() {
   const router = Router();
-  const parent = account('parent');
-  const treasury = account('treasury');
+  const parent = currentFamily().owner;
+  const treasury = currentFamily().jar;
   const asParent = <T>(job: () => Promise<T>) => inOrder(parent.address, job);
   const asTreasury = <T>(job: () => Promise<T>) => inOrder(treasury.address, job);
 
@@ -349,7 +353,8 @@ export function allowanceRoutes() {
         automatic: schedulerOn,
         history: (entries ?? []).slice(0, 50),
         historyUnavailable: entries === null,
-        devSigner,
+        devSigner: canSign(),
+        signing: signing(),
       });
     } catch (err) {
       fail(res, err);
@@ -357,10 +362,13 @@ export function allowanceRoutes() {
   });
 
   // One agent's allowance, with no chain call: the agent page reads this next to the agent itself.
-  router.get('/agents/:tokenId/allowance', (req, res) => {
+  router.get('/agents/:tokenId/allowance', async (req, res) => {
     const tokenId = req.params.tokenId;
     if (!/^\d{1,12}$/.test(tokenId)) return void res.status(400).json({ error: 'invalid_token_id' });
     try {
+      // Normally answered from the cache. Another family's agent is not found here.
+      const record = await findAgent(tokenId);
+      if (!record || record.owner_account !== parent.address) return void res.status(404).json({ error: record ? 'not_your_agent' : 'not_found' });
       const settings = load();
       const entry = allowanceOf(settings, tokenId);
       const now = new Date();
@@ -402,7 +410,7 @@ export function allowanceRoutes() {
     }
     const weekly = BigInt(body.weeklyMicroCcd);
     if (weekly > MAX_WEEKLY) return void res.status(400).json({ error: 'amount_out_of_range' });
-    if (!devSigner) return void res.status(403).json({ error: 'sign_in_your_wallet' });
+    if (!canSign()) return void res.status(403).json({ error: 'sign_in_your_wallet' });
     try {
       const record = await findAgent(tokenId);
       if (!record) return void res.status(404).json({ error: 'not_found' });
@@ -541,7 +549,7 @@ export function allowanceRoutes() {
   };
 
   router.post('/treasury/payout', (_req, res) => {
-    if (!devSigner) return void res.status(403).json({ error: 'sign_in_your_wallet' });
+    if (!canSign()) return void res.status(403).json({ error: 'sign_in_your_wallet' });
     try {
       const job = startPayout('manual');
       res.status(202).json({ status: 'pending', id: job.id, week: job.week });
@@ -558,7 +566,8 @@ export function allowanceRoutes() {
 
   // The weekly job. It only reads the settings file until something is actually due, then runs the
   // same payout as the button. Paused agents stay "due" and are looked at again on each check.
-  const schedulerOn = devSigner && process.env.JB_ALLOWANCE_JOB !== '0' && !process.env.VITEST;
+  // It is started once per family, inside that family's context, and its timers keep that context.
+  const schedulerOn = canSign() && process.env.JB_ALLOWANCE_JOB !== '0' && !process.env.VITEST;
   const check = () => {
     try {
       const now = new Date();
@@ -626,7 +635,9 @@ export function allowanceRoutes() {
           settings.revoked[tokenId] = { ...settings.revoked[tokenId], wallet: record.agent_wallet ?? settings.revoked[tokenId]?.wallet ?? null, at: new Date().toISOString() };
         });
         const transaction = await asParent(() =>
-          withNonceRetry(async () => sendBuilt(await registry<BuiltCall>('build_revoke', { token_id: tokenId, sender: parent.address }), parent)),
+          describedAs(`Revoke ${profileOf(tokenId).agent}`, () =>
+            withNonceRetry(async () => sendBuilt(await registry<BuiltCall>('build_revoke', { token_id: tokenId, sender: parent.address }), parent)),
+          ),
         );
         revokeStep.transaction = transaction;
         revokeStep.explorerUrl = explorerTx(transaction);
@@ -671,6 +682,12 @@ export function allowanceRoutes() {
       for (const step of job.steps) if (step.status === 'running') step.status = 'failed';
       job.status = 'failed';
       job.error = message(err);
+      // The parent said no in their wallet, so nothing was sent: the agent is not on its way out.
+      if (walletRefusal(err)) {
+        update((settings) => {
+          if (!settings.revoked[tokenId]?.revokeTransaction) delete settings.revoked[tokenId];
+        });
+      }
       clearCache();
     }
   }
@@ -689,7 +706,7 @@ export function allowanceRoutes() {
   router.post('/agents/:tokenId/revoke', async (req, res) => {
     const tokenId = req.params.tokenId;
     if (!/^\d{1,12}$/.test(tokenId)) return void res.status(400).json({ error: 'invalid_token_id' });
-    if (!devSigner) return void res.status(403).json({ error: 'sign_in_your_wallet' });
+    if (!canSign()) return void res.status(403).json({ error: 'sign_in_your_wallet' });
     const busy = [...revokes.values()].find((job) => job.tokenId === tokenId && job.status === 'pending');
     if (busy) return void res.status(202).json({ status: 'pending', id: busy.id });
     try {

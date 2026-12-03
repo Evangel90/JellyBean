@@ -2,13 +2,11 @@
 // Everything a merchant could need comes from chain; the only off-chain data here is the child's
 // first name and avatar, which never leave this service.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Router } from 'express';
-import { devSigner, fail, inOrder } from './shared.ts';
+import { currentFamily, describedAs, stateFile } from './family-context.ts';
+import { canSign, fail, inOrder, signing } from './shared.ts';
 import {
   RULE_KEYS,
-  SECRETS_DIR,
-  account,
   agentTimeline,
   balanceOf as chainBalance,
   explorerAccount,
@@ -40,20 +38,21 @@ interface Profile {
 /** Largest single top-up the API will send: 100 CCD. */
 const MAX_TOPUP = 100_000_000n;
 
-const PROFILE_FILE = join(SECRETS_DIR, 'family.json');
 const DEFAULT_PROFILES: Record<string, Profile> = { '1628': { child: 'Maya', agent: 'Bean', avatar: 'tangerine' } };
 
+// Each family has its own profiles. Only the demo family starts with the demo child.
 function profiles(): Record<string, Profile> {
-  if (!existsSync(PROFILE_FILE)) writeFileSync(PROFILE_FILE, JSON.stringify(DEFAULT_PROFILES, null, 2), { mode: 0o600 });
-  return JSON.parse(readFileSync(PROFILE_FILE, 'utf8')) as Record<string, Profile>;
+  const file = stateFile('family.json');
+  if (!existsSync(file)) writeFileSync(file, JSON.stringify(currentFamily().demo ? DEFAULT_PROFILES : {}, null, 2), { mode: 0o600 });
+  return JSON.parse(readFileSync(file, 'utf8')) as Record<string, Profile>;
 }
 
 /** Saves a child's private profile for an agent and drops cached views so the name shows at once. */
 export function saveProfile(tokenId: string, profile: Profile): void {
   const all = profiles();
   all[tokenId] = { child: profile.child, agent: profile.agent, avatar: profile.avatar };
-  writeFileSync(PROFILE_FILE, JSON.stringify(all, null, 2), { mode: 0o600 });
-  cache.clear();
+  writeFileSync(stateFile('family.json'), JSON.stringify(all, null, 2), { mode: 0o600 });
+  familyCache().clear();
 }
 
 export const profileOf = (tokenId: string): Profile => profiles()[tokenId] ?? { child: 'Child', agent: `Agent #${tokenId}`, avatar: 'grape' };
@@ -63,20 +62,23 @@ export const balanceOf = async (address: string) => (await chainBalance(address)
 // Chain and registry reads take seconds, so results are held briefly and shared between requests.
 // Anything this service writes clears the cache, so a parent's own change shows at once.
 const FRESH_MS = 15_000;
-/** Drops every cached read. Call it after anything this service writes to chain. */
-export const clearCache = () => cache.clear();
+/** Drops the current family's cached reads. Call it after anything this service writes to chain. */
+export const clearCache = () => familyCache().clear();
 /**
  * For this service's own rule changes and top-ups. The registry and balance reads can trail a confirmed
  * transaction by a few seconds, and a read in that window would be cached as if it were current, so the
  * cache is dropped again shortly after.
  */
 function clearCacheNowAndSoon(): void {
-  cache.clear();
-  for (const ms of [4000, 10000]) setTimeout(() => cache.clear(), ms).unref();
+  const mine = familyCache();
+  mine.clear();
+  for (const ms of [4000, 10000]) setTimeout(() => mine.clear(), ms).unref();
 }
 
-const cache = new Map<string, { at: number; value: Promise<unknown>; refreshing?: boolean }>();
+// One cache per family: a view holds the child's name, and one family's write must not wait on another's read.
+const familyCache = () => currentFamily().cache as Map<string, { at: number; value: Promise<unknown>; refreshing?: boolean }>;
 export function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const cache = familyCache();
   const hit = cache.get(key);
   if (!hit) {
     const value = load();
@@ -163,8 +165,8 @@ async function lookUp(id: string): Promise<RegistryRecord | null> {
 
 export function familyRoutes(deps: { sponsor: Account; shopNames: Record<string, string>; itemNames: () => Promise<Record<string, string>> }) {
   const router = Router();
-  const parent = account('parent');
-  const treasury = account('treasury');
+  const parent = currentFamily().owner;
+  const treasury = currentFamily().jar;
 
   const asParent = <T>(job: () => Promise<T>) => inOrder(parent.address, job);
   const asTreasury = <T>(job: () => Promise<T>) => inOrder(treasury.address, job);
@@ -186,7 +188,7 @@ export function familyRoutes(deps: { sponsor: Account; shopNames: Record<string,
     return events.map((e) => ({
       ...e,
       itemName: e.itemId ? names[e.itemId] : undefined,
-      shop: e.counterparty ? deps.shopNames[e.counterparty] : undefined,
+      shop: e.counterparty ? (e.counterparty === treasury.address ? 'Family jar' : deps.shopNames[e.counterparty]) : undefined,
     }));
   }
 
@@ -219,7 +221,8 @@ export function familyRoutes(deps: { sponsor: Account; shopNames: Record<string,
         agents: views,
         recent,
         timelineUnavailable: timelines.some((events) => events === null),
-        devSigner,
+        devSigner: canSign(),
+        signing: signing(),
       });
     } catch (err) {
       fail(res, err);
@@ -231,11 +234,13 @@ export function familyRoutes(deps: { sponsor: Account; shopNames: Record<string,
     try {
       const record = await findAgent(req.params.tokenId);
       if (!record) return void res.status(404).json({ error: 'not_found' });
+      // The private view holds a child's name and balance: only for the family that owns the agent.
+      if (record.owner_account !== parent.address) return void res.status(404).json({ error: 'not_your_agent' });
       const [view, events] = await Promise.all([
         viewOf(record),
         record.agent_wallet ? timelineFor(String(record.token_id), record.agent_wallet) : [],
       ]);
-      res.json({ ...view, events: events ?? [], timelineUnavailable: events === null, devSigner });
+      res.json({ ...view, events: events ?? [], timelineUnavailable: events === null, devSigner: canSign(), signing: signing() });
     } catch (err) {
       fail(res, err);
     }
@@ -251,13 +256,17 @@ export function familyRoutes(deps: { sponsor: Account; shopNames: Record<string,
     if (!/^\d+$/.test(req.params.tokenId) || changes.length !== Object.keys(req.body ?? {}).length || !changes.length) {
       return void res.status(400).json({ error: 'invalid_request' });
     }
-    if (!devSigner) return void res.status(403).json({ error: 'sign_in_your_wallet' });
+    if (!canSign()) return void res.status(403).json({ error: 'sign_in_your_wallet' });
     try {
       const record = await findAgent(req.params.tokenId);
       if (!record) return void res.status(404).json({ error: 'not_found' });
       if (record.owner_account !== parent.address) return void res.status(403).json({ error: 'not_your_agent' });
+      const name = profileOf(req.params.tokenId).agent;
+      // What a parent's wallet shows for each change.
+      const label = (key: string, value: string) =>
+        key === RULE_KEYS.paused ? `${value === '1' ? 'Pause' : 'Resume'} ${name}` : key === RULE_KEYS.maxPerPurchase ? `Change ${name}'s limit` : `Change ${name}'s age band`;
       const transactions: string[] = [];
-      for (const [key, value] of changes) transactions.push(await asParent(() => setRule(parent, req.params.tokenId, key, value)));
+      for (const [key, value] of changes) transactions.push(await asParent(() => describedAs(label(key, value), () => setRule(parent, req.params.tokenId, key, value))));
       clearCacheNowAndSoon();
       res.json({ transactions, explorerUrls: transactions.map(explorerTx) });
     } catch (err) {
@@ -273,7 +282,7 @@ export function familyRoutes(deps: { sponsor: Account; shopNames: Record<string,
     }
     const amount = BigInt(amountMicroCcd);
     if (amount <= 0n || amount > MAX_TOPUP) return void res.status(400).json({ error: 'amount_out_of_range' });
-    if (!devSigner) return void res.status(403).json({ error: 'sign_in_your_wallet' });
+    if (!canSign()) return void res.status(403).json({ error: 'sign_in_your_wallet' });
     try {
       const record = await findAgent(req.params.tokenId);
       if (!record) return void res.status(404).json({ error: 'not_found' });

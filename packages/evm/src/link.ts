@@ -5,7 +5,7 @@
 //   2. CIS-8004 setExternalReference: the parent points the agent's record at that key.
 // The agent's Concordium paying wallet is a different field and stays as it is.
 import { ContractAddress, Energy, Parameter, ReceiveName } from '@concordium/web-sdk';
-import { client, registry, sendBuilt, type Account, type BuiltCall } from '@jellybean/concordium';
+import { client, registry, sendBuilt, walletRefusal, type Account, type BuiltCall } from '@jellybean/concordium';
 import { loadOrCreateEvmKey, personalSign } from './keys.ts';
 import {
   EVM_KEY_TYPE,
@@ -53,7 +53,8 @@ async function send(build: () => Promise<BuiltCall>, sender: Account): Promise<s
   try {
     return await once();
   } catch (err) {
-    if (!/nonce|duplicate/i.test(String((err as Error).message ?? err))) throw err;
+    // A parent who said no in their wallet is not asked again.
+    if (walletRefusal(err) || !/nonce|duplicate/i.test(String((err as Error).message ?? err))) throw err;
     await sleep(4000);
     return once();
   }
@@ -83,7 +84,7 @@ export interface LinkResult {
  * Safe to run again after a failure: each step first reads the chain and skips what is already done.
  * Never replaces a link to a different key, and never touches the Concordium wallet.
  */
-export async function linkEthKey(input: { owner: Account; tokenId: string }, onProgress: (progress: LinkProgress) => void = () => {}): Promise<LinkResult> {
+export async function linkEthKey(input: { owner: Account; tokenId: string; /** Folder holding the family's Ethereum keys (default .secrets). */ keysDir?: string }, onProgress: (progress: LinkProgress) => void = () => {}): Promise<LinkResult> {
   const { owner, tokenId } = input;
   const progress: LinkProgress = { step: 'checking' };
   const report = (change: Partial<LinkProgress>) => onProgress({ ...Object.assign(progress, change) });
@@ -95,7 +96,7 @@ export async function linkEthKey(input: { owner: Account; tokenId: string }, onP
   if (record.status !== 'Active') throw new Error('This agent has been revoked, so nothing can be linked to it.');
   const walletBefore = record.agent_wallet;
 
-  const key = loadOrCreateEvmKey(tokenId);
+  const key = loadOrCreateEvmKey(tokenId, input.keysDir);
   report({ address: key.address });
   const transactions: LinkResult['transactions'] = {};
   const result = (changed: boolean): LinkResult => ({ tokenId, address: key.address, publicKey: key.publicKey, namespace: EVM_NAMESPACE, changed, transactions });
@@ -122,7 +123,7 @@ export async function linkEthKey(input: { owner: Account; tokenId: string }, onP
       if (!canonical.bytes_hex) throw new Error('The registry did not return the bytes for the Ethereum key to sign.');
       return registry<BuiltCall>('build_cis8_register', {
         external_key: externalKey(key.publicKey),
-        proof: { scheme: EVM_PROOF_SCHEME, signature_hex: await personalSign(tokenId, canonical.bytes_hex) },
+        proof: { scheme: EVM_PROOF_SCHEME, signature_hex: await personalSign(tokenId, canonical.bytes_hex, input.keysDir) },
         sender: owner.address,
       });
     }, owner);

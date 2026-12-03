@@ -10,7 +10,6 @@ import { AccountAddress, CcdAmount, TransactionExpiry, convertEnergyToMicroCcd }
 import { Transaction } from '@concordium/web-sdk/transactions';
 import {
   RULE_KEYS,
-  SECRETS_DIR,
   WALLET_PROXY,
   account,
   accountByAddress,
@@ -29,7 +28,8 @@ import {
   type JellyMemo,
 } from '@jellybean/concordium';
 import { cached, clearCache, findAgent, viewOf } from './family.ts';
-import { devSigner, fail, inOrder } from './shared.ts';
+import { currentFamily, stateFile } from './family-context.ts';
+import { canSign, fail, inOrder, signing } from './shared.ts';
 
 /** Icon keys a goal's picture can be. Each one is an icon in apps/web/public/icons. */
 export const GOAL_PICTURES = ['target', 'gift', 'home', 'book', 'bag', 'calendar'] as const;
@@ -59,7 +59,8 @@ interface Goal {
 
 /** Largest target: 100,000 CCD. */
 const MAX_TARGET = 100_000_000_000n;
-const GOALS_FILE = join(SECRETS_DIR, 'goals.json');
+/** The current family's goals. */
+const goalsFile = () => stateFile('goals.json');
 const TREASURY_MEMBER = '0';
 
 // A transfer costs several CCD in fees on testnet, more than a child usually holds. By default the
@@ -69,14 +70,14 @@ const TREASURY_MEMBER = '0';
 const SENDER_PAYS_FEE = process.env.JB_GOAL_FEES === 'sender';
 
 function loadGoals(): Goal[] {
-  if (!existsSync(GOALS_FILE)) return [];
-  return JSON.parse(readFileSync(GOALS_FILE, 'utf8')) as Goal[];
+  if (!existsSync(goalsFile())) return [];
+  return JSON.parse(readFileSync(goalsFile(), 'utf8')) as Goal[];
 }
 
 function saveGoals(goals: Goal[]): void {
-  const tmp = join(SECRETS_DIR, `.goals.${process.pid}.tmp`);
+  const tmp = join(currentFamily().dir, `.goals.${process.pid}.tmp`);
   writeFileSync(tmp, JSON.stringify(goals, null, 2), { mode: 0o600 });
-  renameSync(tmp, GOALS_FILE);
+  renameSync(tmp, goalsFile());
 }
 
 /** Reads the file again, changes one goal and writes it back, so two writers do not undo each other. */
@@ -135,8 +136,8 @@ interface Member {
 
 export function goalRoutes() {
   const router = Router();
-  const parent = account('parent');
-  const treasury = account('treasury');
+  const parent = currentFamily().owner;
+  const treasury = currentFamily().jar;
   /** Pays the fee for transfers out of agent and goal accounts, as it does for purchases. */
   const sponsor = account('sponsor');
 
@@ -357,7 +358,8 @@ export function goalRoutes() {
         pictures: GOAL_PICTURES,
         // Who pays the network fee when a child adds to a goal or a goal is paid out.
         feePaidBy: SENDER_PAYS_FEE ? 'sender' : 'sponsor',
-        devSigner,
+        devSigner: canSign(),
+        signing: signing(),
       });
     } catch (err) {
       fail(res, err);
@@ -381,14 +383,15 @@ export function goalRoutes() {
       }
       canAdd = body.canAdd as string[];
     }
-    if (!devSigner) return void res.status(403).json({ error: 'sign_in_your_wallet', message: 'Creating a goal needs your wallet.' });
+    if (!canSign()) return void res.status(403).json({ error: 'sign_in_your_wallet', message: 'Creating a goal needs your wallet.' });
 
     const id = `${slug(name)}-${randomBytes(3).toString('hex').slice(0, 4)}`;
     const picture = body.picture as Picture;
     const targetMicroCcd = BigInt(body.targetMicroCcd).toString();
     const answer = start(async () => {
       // The account comes first: a goal is only saved once it has somewhere to hold money.
-      const created = await createAgentAccount(`goal-${id}`);
+      // Account names are shared by every family on this server, so a real family's goal carries part of its id.
+      const created = await createAgentAccount(currentFamily().demo ? `goal-${id}` : `goal-${id}-${currentFamily().id.slice(0, 8)}`);
       const goal: Goal = {
         id,
         name,
@@ -463,7 +466,7 @@ export function goalRoutes() {
     if (!isAmount(body.amountMicroCcd) || BigInt(body.amountMicroCcd) <= 0n || Object.keys(body).length !== 1) {
       return void res.status(400).json({ error: 'invalid_request', message: 'Send { amountMicroCcd } as a whole number of microCCD above 0.' });
     }
-    if (!devSigner) return void res.status(403).json({ error: 'agent_keys_not_held_here', message: 'This service does not hold the agent’s key.' });
+    if (!canSign()) return void res.status(403).json({ error: 'agent_keys_not_held_here', message: 'This service does not hold the agent’s key.' });
     const amount = BigInt(body.amountMicroCcd);
     const memo: JellyMemo = { v: 1, t: 'goal', a: tokenId, i: goalId };
 
@@ -524,7 +527,7 @@ export function goalRoutes() {
     if (!isAmount(body.amountMicroCcd) || BigInt(body.amountMicroCcd) <= 0n || Object.keys(body).length !== 1) {
       return void res.status(400).json({ error: 'invalid_request', message: 'Send { amountMicroCcd } as a whole number of microCCD above 0.' });
     }
-    if (!devSigner) return void res.status(403).json({ error: 'sign_in_your_wallet', message: 'Adding from the family jar needs your wallet.' });
+    if (!canSign()) return void res.status(403).json({ error: 'sign_in_your_wallet', message: 'Adding from the family jar needs your wallet.' });
     const amount = BigInt(body.amountMicroCcd);
     const memo: JellyMemo = { v: 1, t: 'goal', a: TREASURY_MEMBER, i: goalId };
 
@@ -569,7 +572,7 @@ export function goalRoutes() {
     const closedAs: Status = kind === 'payout' ? 'paid' : 'cancelled';
     return async (req: import('express').Request, res: import('express').Response) => {
       const goalId = String(req.params.goalId);
-      if (!devSigner) return void res.status(403).json({ error: 'sign_in_your_wallet', message: 'This needs your wallet.' });
+      if (!canSign()) return void res.status(403).json({ error: 'sign_in_your_wallet', message: 'This needs your wallet.' });
 
       const check = (): { goal: Goal; holder: Account } | Answer => {
         const goal = loadGoals().find((g) => g.id === goalId);

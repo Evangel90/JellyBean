@@ -7,9 +7,10 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Router, type Request } from 'express';
 import type { PaymentPayload } from '@x402/core/types';
-import { SECRETS_DIR, account, decodeHeader, explorerTx, memoFromPayment, simulatedProofAllowed } from '@jellybean/concordium';
+import { account, decodeHeader, explorerTx, memoFromPayment, simulatedProofAllowed } from '@jellybean/concordium';
 import { sell, type Item } from '@jellybean/guard';
 import { clearCache, profileOf } from './family.ts';
+import { currentFamily, stateFile } from './family-context.ts';
 import { fail } from './shared.ts';
 
 export type FamilyItemKind = 'thing' | 'treat';
@@ -46,7 +47,8 @@ interface Store {
   orders: StoredOrder[];
 }
 
-const FILE = join(SECRETS_DIR, 'familyshop.json');
+/** The current family's catalogue and orders. The shop's account is shared; the shelf is not. */
+const shopFile = () => stateFile('familyshop.json');
 /** The most one item may cost: 100 CCD. */
 const MAX_PRICE = 100_000_000n;
 const MAX_ITEMS = 200;
@@ -60,14 +62,14 @@ const SEED: StoredItem[] = [
 ];
 
 function save(store: Store): void {
-  const tmp = join(SECRETS_DIR, `.familyshop.${process.pid}.tmp`);
+  const tmp = join(currentFamily().dir, `.familyshop.${process.pid}.tmp`);
   writeFileSync(tmp, JSON.stringify(store, null, 2), { mode: 0o600 });
-  renameSync(tmp, FILE);
+  renameSync(tmp, shopFile());
 }
 
 function load(): Store {
-  if (!existsSync(FILE)) save({ items: SEED, orders: [] });
-  const raw = JSON.parse(readFileSync(FILE, 'utf8')) as Partial<Store>;
+  if (!existsSync(shopFile())) save({ items: SEED, orders: [] });
+  const raw = JSON.parse(readFileSync(shopFile(), 'utf8')) as Partial<Store>;
   return { items: Array.isArray(raw.items) ? raw.items : [], orders: Array.isArray(raw.orders) ? raw.orders : [] };
 }
 

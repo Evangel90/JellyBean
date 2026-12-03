@@ -34,7 +34,7 @@ import { apiKeyGuard } from './auth.ts';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { SECRETS_DIR } from '@jellybean/concordium';
-import { DEMO, family, familyIdOf, runAs, type Family } from './family-context.ts';
+import { DEMO, FAMILY_HEADER, currentFamily, family, familyIdOf, knownFamily, runAs, type Family } from './family-context.ts';
 import { walletAuthRoutes, walletRoutes } from './walletroutes.ts';
 
 // Refusal reports cost the sponsor a transaction each, so one merchant may only record this many per agent per window.
@@ -151,20 +151,21 @@ export function createApi() {
   // Names for the timeline. Item names come from the shops' public catalogues; shop names from their accounts.
   const merchantUrl = process.env.OUTSIDE_MERCHANT_URL ?? 'http://localhost:4021';
   let itemCache: { at: number; names: Record<string, string> } | undefined;
-  const itemNames = async () => {
+  // The outside shop's catalogue is fetched and may be down. It is the same for every family, so it is kept for a minute.
+  const outsideNames = async () => {
     if (itemCache && Date.now() - itemCache.at < 60_000) return itemCache.names;
-    // Lesson titles and family shop items are local; the outside shop's catalogue is fetched and may be down.
     const outside = await fetch(`${merchantUrl}/items`, { signal: AbortSignal.timeout(5_000) })
       .then(async (res) => (await res.json()) as { id: string; name: string }[])
       .catch(() => []);
-    const names = { ...Object.fromEntries(outside.map((i) => [i.id, i.name])), ...familyItemNames(), ...lessonNames(), ...goalNames() };
-    itemCache = { at: Date.now(), names };
-    return names;
+    itemCache = { at: Date.now(), names: Object.fromEntries(outside.map((i) => [i.id, i.name])) };
+    return itemCache.names;
   };
+  // Lesson titles are shared; family shop items and goals are the current family's own, read each time.
+  const itemNames = async () => ({ ...(await outsideNames()), ...familyItemNames(), ...lessonNames(), ...goalNames() });
+  // The family jar is added per family, in family.ts.
   const shopNames = {
     [account('merchantOutside').address]: 'Kite & Pebble',
     [account('merchantFamily').address]: 'Family shop',
-    [account('treasury').address]: 'Family jar',
   };
   // Signing in with a wallet is how a family comes to exist, so it sits outside any family.
   app.use(walletAuthRoutes());
@@ -205,9 +206,21 @@ export function createApi() {
   const familiesDir = join(SECRETS_DIR, 'families');
   if (existsSync(familiesDir)) for (const id of readdirSync(familiesDir)) if (familyIdOf({ headers: { 'x-jb-family': id } }) === id) void routersFor(id).catch((err) => console.error(`family ${id} could not be set up:`, (err as Error).message));
 
+  // The family shop's storefront and its paid route are called by agents, with no session and so no
+  // family header. On those paths alone the family may be named in the query (?family=demo|<address>).
+  // Only a family that already exists can be named this way: a stranger's URL never creates one.
+  const PUBLIC_SHELF = /^\/(?:familyshop\/items(?:\/[^/]+)?|shops\/family\/items)$/;
+  const familyNamed = (req: express.Request): string | null | 'unknown' => {
+    const named = req.query.family;
+    if (req.headers[FAMILY_HEADER] !== undefined || req.method !== 'GET' || named === undefined || !PUBLIC_SHELF.test(req.path)) return familyIdOf(req);
+    const id = typeof named === 'string' ? familyIdOf({ headers: { [FAMILY_HEADER]: named } }) : null;
+    return id && !knownFamily(id) ? 'unknown' : id;
+  };
+
   app.use(async (req, res, next) => {
-    const id = familyIdOf(req);
+    const id = familyNamed(req);
     if (!id) return void res.status(400).json({ error: 'invalid_family' });
+    if (id === 'unknown') return void res.status(404).json({ error: 'unknown_family' });
     try {
       const [who, router] = await Promise.all([family(id), routersFor(id)]);
       runAs(who, () => router(req, res, next));
@@ -222,7 +235,11 @@ export function createApi() {
     const tokenId = req.params.tokenId;
     if (!/^\d+$/.test(tokenId)) return void res.status(400).json({ error: 'invalid_token_id' });
     try {
-      const { agent_wallet } = await registry<{ agent_wallet: string | null }>('get_agent_wallet', { token_id: tokenId });
+      // Still inside the family the dispatcher above set: a timeline is only for the family that owns the agent.
+      const record = await registry<{ owner_account: string; agent_wallet: string | null } | null>('agent_of', { token_id: tokenId });
+      if (!record) return void res.status(404).json({ error: 'not_found' });
+      if (record.owner_account !== currentFamily().owner.address) return void res.status(404).json({ error: 'not_your_agent' });
+      const agent_wallet = record.agent_wallet;
       if (!agent_wallet) return void res.status(404).json({ error: 'agent_has_no_wallet' });
       res.json({ tokenId, wallet: agent_wallet, events: await agentTimeline({ tokenId, agentAddress: agent_wallet, auditAddress: sponsor.address }) });
     } catch (err) {

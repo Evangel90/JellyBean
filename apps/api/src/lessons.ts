@@ -5,12 +5,12 @@
 // .secrets/lessons.json; the payments themselves are on chain.
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Router } from 'express';
-import { SECRETS_DIR, account, agentTimeline, balanceOf as chainBalance, explorerTx, registry, transferWithMemo } from '@jellybean/concordium';
+import { account, agentTimeline, balanceOf as chainBalance, explorerTx, registry, transferWithMemo } from '@jellybean/concordium';
 import { cached, clearCache, viewOf } from './family.ts';
 import { LESSONS, lessonById, markAnswers, publicLesson, type Lesson } from './lessons-content.ts';
-import { devSigner, fail, inOrder } from './shared.ts';
+import { currentFamily, stateFile } from './family-context.ts';
+import { canSign, fail, inOrder } from './shared.ts';
 
 /** Reward for a lesson the parent has not priced: 0.5 CCD. */
 export const DEFAULT_REWARD = 500_000n;
@@ -103,18 +103,19 @@ export function release(state: LessonState, tokenId: string, lessonId: string): 
 
 // --- Storage ---
 
-const STATE_FILE = join(SECRETS_DIR, 'lessons.json');
+/** The current family's progress and settings. */
+const stateFileNow = () => stateFile('lessons.json');
 
 function load(): LessonState {
-  if (!existsSync(STATE_FILE)) return emptyState();
-  const raw = JSON.parse(readFileSync(STATE_FILE, 'utf8')) as Partial<LessonState>;
+  if (!existsSync(stateFileNow())) return emptyState();
+  const raw = JSON.parse(readFileSync(stateFileNow(), 'utf8')) as Partial<LessonState>;
   return { lessons: raw.lessons ?? {}, agents: raw.agents ?? {} };
 }
 
 function save(state: LessonState): void {
-  const tmp = `${STATE_FILE}.${process.pid}.tmp`;
+  const tmp = `${stateFileNow()}.${process.pid}.tmp`;
   writeFileSync(tmp, JSON.stringify(state, null, 2), { mode: 0o600 });
-  renameSync(tmp, STATE_FILE);
+  renameSync(tmp, stateFileNow());
 }
 
 /** Read, change and write in one synchronous step, so two requests cannot interleave. */
@@ -169,8 +170,8 @@ function row(state: LessonState, lesson: Lesson, tokenId: string | undefined, no
 
 export function lessonRoutes() {
   const router = Router();
-  const parent = account('parent');
-  const treasury = account('treasury');
+  const parent = currentFamily().owner;
+  const treasury = currentFamily().jar;
 
   // The child's list. Without `agent` every lesson is "todo".
   router.get('/lessons', (req, res) => {
@@ -373,7 +374,7 @@ export function lessonRoutes() {
     }
     const entry = completionOf(state, tokenId, lesson.id, new Date());
     if (entry && !entry.pending) return void res.json(alreadyDone(tokenId, lesson));
-    if (!devSigner) return void res.status(403).json({ error: 'treasury_key_not_held_here' });
+    if (!canSign()) return void res.status(403).json({ error: 'treasury_key_not_held_here' });
 
     sweep();
     if (tickets.size >= MAX_TICKETS) return void res.status(503).json({ error: 'too_many_rewards_in_progress' });

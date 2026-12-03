@@ -9,7 +9,7 @@
 // AsyncLocalStorage, so code deep inside a route, or a job a route started, can ask for it.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Request } from 'express';
 import { AccountAddress } from '@concordium/web-sdk';
@@ -100,6 +100,9 @@ export function family(id: string): Promise<Family> {
   return hit;
 }
 
+/** True for the demo family and for a family that has signed in before. Looking does not create anything. */
+export const knownFamily = (id: string): boolean => id === DEMO || families.has(id) || existsSync(join(SECRETS_DIR, 'families', id));
+
 /** Runs `work` as a family. Everything it awaits, and every job it starts, sees that family as current. */
 export function runAs<T>(who: Family, work: () => T): T {
   return store.run(who, work);
@@ -124,7 +127,7 @@ export function describedAs<T>(label: string, work: () => T): T {
  * once the wallet has sent it and the chain has finalized exactly that call.
  */
 async function askWallet(who: Family, built: BuiltCall): Promise<string> {
-  const call = await toWalletCall(built);
+  const call = await toWalletCall(built, who.owner.address);
   const id = randomUUID();
   return new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => {

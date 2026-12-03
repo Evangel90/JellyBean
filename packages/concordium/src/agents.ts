@@ -14,6 +14,7 @@ import {
 } from '@concordium/web-sdk';
 import { WALLET_PROXY, client, getJson } from './chain.ts';
 import { RULE_KEYS, registry, sendBuilt, signRaw, textHex, type BuiltCall } from './registry.ts';
+import { walletRefusal } from './walletcall.ts';
 import { CODE_URI_FILE, SECRETS_DIR, WALLET_FILE, account, hdWallet, loadState, type Account, type WalletState } from './wallet.ts';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -160,7 +161,8 @@ async function sendWithRetry(build: () => Promise<BuiltCall>, sender: Account): 
   try {
     return await sendBuilt(await build(), sender);
   } catch (err) {
-    if (!/nonce|duplicate/i.test(String((err as Error).message ?? err))) throw err;
+    // A parent who said no in their wallet is not asked again.
+    if (walletRefusal(err) || !/nonce|duplicate/i.test(String((err as Error).message ?? err))) throw err;
     await sleep(4000);
     return sendBuilt(await build(), sender);
   }
@@ -179,29 +181,37 @@ export async function registerAgent(
     /** Transaction hash of the owner's 18+ attestation. With it, the agent is verified from its first transaction. */
     adultProof?: string;
   },
-  opts: { resume?: RegisterProgress; onProgress?: (progress: RegisterProgress) => void } = {},
+  opts: {
+    resume?: RegisterProgress;
+    onProgress?: (progress: RegisterProgress) => void;
+    /** Wraps each of the owner's two transactions, so a caller can name them (for a wallet prompt). */
+    around?: (step: 'register' | 'wallet', send: () => Promise<string>) => Promise<string>;
+  } = {},
 ): Promise<RegisteredAgent> {
   const { owner, agentAccount } = input;
   const progress: RegisterProgress = { ...opts.resume };
   const report = () => opts.onProgress?.({ ...progress });
+  const around = opts.around ?? ((_step, send) => send());
   const ownedIds = async () =>
     ((await registry<any>('agents_by_owner', { owner_account: owner.address })).agents ?? []).map((a: any) => String(a.token_id)) as string[];
 
   if (!progress.tokenId) {
     if (!progress.registerTx) {
       progress.before = await ownedIds();
-      progress.registerTx = await sendWithRetry(
-        () =>
-          registry<BuiltCall>('build_register', {
-            sender: owner.address,
-            initial_metadata: [
-              { key: RULE_KEYS.ageBand, value_hex: textHex(input.ageBand) },
-              { key: RULE_KEYS.maxPerPurchase, value_hex: textHex(input.maxPerPurchaseMicroCcd) },
-              { key: RULE_KEYS.paused, value_hex: textHex('0') },
-              ...(input.adultProof ? [{ key: RULE_KEYS.adultProof, value_hex: textHex(input.adultProof) }] : []),
-            ],
-          }),
-        owner,
+      progress.registerTx = await around('register', () =>
+        sendWithRetry(
+          () =>
+            registry<BuiltCall>('build_register', {
+              sender: owner.address,
+              initial_metadata: [
+                { key: RULE_KEYS.ageBand, value_hex: textHex(input.ageBand) },
+                { key: RULE_KEYS.maxPerPurchase, value_hex: textHex(input.maxPerPurchaseMicroCcd) },
+                { key: RULE_KEYS.paused, value_hex: textHex('0') },
+                ...(input.adultProof ? [{ key: RULE_KEYS.adultProof, value_hex: textHex(input.adultProof) }] : []),
+              ],
+            }),
+          owner,
+        ),
       );
       report();
     }
@@ -219,7 +229,7 @@ export async function registerAgent(
   if (!progress.walletTx) {
     const current = await registry<{ agent_wallet: string | null }>('get_agent_wallet', { token_id: tokenId });
     if (current.agent_wallet !== agentAccount.address) {
-      progress.walletTx = await sendWithRetry(async () => {
+      progress.walletTx = await around('wallet', () => sendWithRetry(async () => {
         const deadline = Date.now() + 10 * 60_000;
         const canonical = await registry<any>('set_agent_wallet_canonical_bytes', {
           token_id: tokenId,
@@ -235,7 +245,7 @@ export async function registerAgent(
           signature_hex: signRaw(agentAccount.signingKey, Buffer.from(hex, 'hex')),
           sender: owner.address,
         });
-      }, owner);
+      }, owner));
       report();
     }
   }

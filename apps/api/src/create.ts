@@ -2,10 +2,8 @@
 // transactions from the parent), so it runs as a job the web app polls.
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Router } from 'express';
 import {
-  SECRETS_DIR,
   account,
   createAgentAccount,
   explorerAccount,
@@ -15,6 +13,8 @@ import {
   type RegisterProgress,
 } from '@jellybean/concordium';
 import { saveProfile } from './family.ts';
+import { currentFamily, describedAs, stateFile } from './family-context.ts';
+import { canSign } from './shared.ts';
 
 const AVATARS = ['grape', 'tangerine', 'mint', 'cherry', 'honey', 'sky'];
 const AGE_BANDS = ['5-7', '8-12', '13-15', '16-17'];
@@ -59,15 +59,15 @@ interface Job {
 }
 
 // Jobs are kept on disk so a restart mid-creation can be retried from the step that stopped,
-// instead of creating a second account and a second token.
-const JOBS_FILE = join(SECRETS_DIR, 'create-jobs.json');
+// instead of creating a second account and a second token. Each family has its own list.
+const jobsFile = () => stateFile('create-jobs.json');
 const KEEP = 20;
 
 function loadJobs(): Map<string, Job> {
   const jobs = new Map<string, Job>();
-  if (!existsSync(JOBS_FILE)) return jobs;
+  if (!existsSync(jobsFile())) return jobs;
   try {
-    for (const job of JSON.parse(readFileSync(JOBS_FILE, 'utf8')) as Job[]) {
+    for (const job of JSON.parse(readFileSync(jobsFile(), 'utf8')) as Job[]) {
       // Anything still marked running belonged to a process that has gone.
       if (job.status === 'running') {
         job.status = 'failed';
@@ -108,17 +108,15 @@ type Attestation = () => Promise<{ ok: true; transaction: string; simulated: boo
 
 export function createAgentRoutes(opts: { attestation?: Attestation } = {}) {
   const router = Router();
-  const parent = account('parent');
-  const treasury = account('treasury');
-  // Same rule as the rule-change routes: in development the API signs as the parent.
-  const devSigner = process.env.NODE_ENV !== 'production' && process.env.JB_DEV_SIGNER !== '0';
+  const parent = currentFamily().owner;
+  const treasury = currentFamily().jar;
   const jobs = loadJobs();
 
   const persist = () => {
     const list = [...jobs.values()].slice(-KEEP);
-    const tmp = `${JOBS_FILE}.${process.pid}.tmp`;
+    const tmp = `${jobsFile()}.${process.pid}.tmp`;
     writeFileSync(tmp, JSON.stringify(list, null, 2), { mode: 0o600 });
-    renameSync(tmp, JOBS_FILE);
+    renameSync(tmp, jobsFile());
   };
 
   const view = (job: Job) => ({
@@ -173,6 +171,8 @@ export function createAgentRoutes(opts: { attestation?: Attestation } = {}) {
           { owner: parent, agentAccount: account(job.accountName), ageBand: input.ageBand, maxPerPurchaseMicroCcd: input.maxPerPurchaseMicroCcd, adultProof: job.adultProof },
           {
             resume: job.progress,
+            // What a parent's wallet shows for each of the two transactions.
+            around: (which, send) => describedAs(which === 'register' ? `Register ${input.agent}` : `Link ${input.agent}'s wallet`, send),
             onProgress: (progress) => {
               job.progress = progress;
               if (progress.registerTx && !register.transaction) {
@@ -227,7 +227,7 @@ export function createAgentRoutes(opts: { attestation?: Attestation } = {}) {
   router.post('/agents', async (req, res) => {
     const input = parseInput(req.body);
     if (typeof input === 'string') return void res.status(400).json({ error: input });
-    if (!devSigner) return void res.status(403).json({ error: 'sign_in_your_wallet' });
+    if (!canSign()) return void res.status(403).json({ error: 'sign_in_your_wallet' });
     // The parent account's transactions must go out in nonce order, so one creation at a time.
     const busy = running();
     if (busy) return void res.status(409).json({ error: 'creation_in_progress', jobId: busy.id });
@@ -267,7 +267,7 @@ export function createAgentRoutes(opts: { attestation?: Attestation } = {}) {
     const job = jobs.get(req.params.jobId);
     if (!job) return void res.status(404).json({ error: 'not_found' });
     if (job.status === 'done') return void res.status(409).json({ error: 'already_done' });
-    if (!devSigner) return void res.status(403).json({ error: 'sign_in_your_wallet' });
+    if (!canSign()) return void res.status(403).json({ error: 'sign_in_your_wallet' });
     const busy = running();
     if (busy) return void res.status(409).json({ error: 'creation_in_progress', jobId: busy.id });
     job.status = 'running';

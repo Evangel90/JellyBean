@@ -20,7 +20,6 @@ import {
   JELLYBEAN_VERIFIER,
   REGISTRY_NETWORK,
   RULE_KEYS,
-  SECRETS_DIR,
   SIMULATED_PROOF,
   account,
   checkAdultProof,
@@ -31,12 +30,14 @@ import {
   registry,
   setRule,
   simulatedProofAllowed,
+  walletRefusal,
   writeAttestation,
   type Account,
   type AdultProofCheck,
 } from '@jellybean/concordium';
 import { cached, clearCache, profileOf } from './family.ts';
-import { devSigner, fail, inOrder } from './shared.ts';
+import { currentFamily, describedAs, stateFile } from './family-context.ts';
+import { canSign, devSigner, fail, inOrder, signing } from './shared.ts';
 
 interface RegistryRecord {
   token_id: string | number;
@@ -51,14 +52,15 @@ interface StoredAttestation {
   at: string;
 }
 
-const STATE_FILE = join(SECRETS_DIR, 'proof.json');
+/** Where the current family's attestation is remembered. */
+const proofFile = () => stateFile('proof.json');
 const SIMULATED_NOTICE =
   'Simulated proof for testing on testnet. No 18+ proof was made: the attestation is marked "dev-simulated" on chain and only shops that allow simulated proofs accept it.';
 
 function readState(): Record<string, StoredAttestation> {
-  if (!existsSync(STATE_FILE)) return {};
+  if (!existsSync(proofFile())) return {};
   try {
-    return JSON.parse(readFileSync(STATE_FILE, 'utf8')) as Record<string, StoredAttestation>;
+    return JSON.parse(readFileSync(proofFile(), 'utf8')) as Record<string, StoredAttestation>;
   } catch {
     return {};
   }
@@ -66,9 +68,9 @@ function readState(): Record<string, StoredAttestation> {
 
 function remember(owner: string, entry: StoredAttestation): void {
   const all = { ...readState(), [owner]: entry };
-  const tmp = join(SECRETS_DIR, `.proof.${process.pid}.tmp`);
+  const tmp = join(currentFamily().dir, `.proof.${process.pid}.tmp`);
   writeFileSync(tmp, JSON.stringify(all, null, 2), { mode: 0o600 });
-  renameSync(tmp, STATE_FILE);
+  renameSync(tmp, proofFile());
 }
 
 // ---- Concordium verifier service (Verify & Access) ----
@@ -192,7 +194,7 @@ type JobResult = { status: number; body: Record<string, unknown> };
 
 export function proofRoutes() {
   const router = Router();
-  const parent = account('parent');
+  const parent = currentFamily().owner;
   const allowSimulated = simulatedProofAllowed();
   const check = (value: string | null, owner: string) => checkAdultProof(value, owner, { allowSimulatedProof: allowSimulated });
 
@@ -273,7 +275,10 @@ export function proofRoutes() {
         // An agent still pointing at a simulated record needs moving once a real proof exists.
         needsApply: attestation.ok ? agents.filter((a) => !a.revoked && (!a.proof.ok || (a.proof.simulated && !attestation.simulated))).map((a) => a.tokenId) : [],
         allowSimulatedProof: allowSimulated,
-        devSigner,
+        devSigner: canSign(),
+        signing: signing(),
+        /** The simulated proof (`/proof/dev-attest`) exists for the demo family only. */
+        simulatedProofAvailable: currentFamily().demo && devSigner,
         /** The wallet step (request + verify below) is written but no wallet is wired to it in this build. */
         walletProof: { connected: false, verifierService: VERIFIER_SERVICE_URL },
       });
@@ -340,7 +345,7 @@ export function proofRoutes() {
   // Sets jb.adultProof on every agent the parent owns that is not revoked and lacks a valid one.
   // One transaction per agent, signed by the parent.
   router.post('/proof/apply', async (_req, res) => {
-    if (!devSigner) return void res.status(403).json({ error: 'sign_in_your_wallet' });
+    if (!canSign()) return void res.status(403).json({ error: 'sign_in_your_wallet' });
     if (busy.has('apply')) return void res.status(409).json({ error: 'already_in_progress' });
     start(
       res,
@@ -352,13 +357,16 @@ export function proofRoutes() {
         const failed: { tokenId: string; error: string }[] = [];
         const outOfDate = (a: (typeof agents)[number]) => !a.proof.ok || (a.proof.simulated && !attestation.simulated);
         for (const agent of agents.filter((a) => !a.revoked && outOfDate(a))) {
-          const send = () => inOrder(parent.address, () => setRule(parent, agent.tokenId, RULE_KEYS.adultProof, attestation.transaction));
+          const send = () =>
+            inOrder(parent.address, () =>
+              describedAs(`Attach your 18+ proof to ${profileOf(agent.tokenId).agent}`, () => setRule(parent, agent.tokenId, RULE_KEYS.adultProof, attestation.transaction)),
+            );
           try {
             let transaction: string;
             try {
               transaction = await send();
             } catch (err) {
-              if (!/nonce|duplicate/i.test(String((err as Error).message ?? err))) throw err;
+              if (walletRefusal(err) || !/nonce|duplicate/i.test(String((err as Error).message ?? err))) throw err;
               await new Promise((resolve) => setTimeout(resolve, 4000));
               transaction = await send();
             }
@@ -385,8 +393,9 @@ export function proofRoutes() {
 
   // DEVELOPMENT ONLY. Writes an attestation for the dev parent WITHOUT any proof, marked
   // `dev-simulated` on chain. It exists so the rest of the flow can be shown before a wallet is connected.
+  // A family that signed in with a wallet never gets one: its parent makes the real proof.
   router.post('/proof/dev-attest', async (_req, res) => {
-    if (!devSigner) return void res.status(404).json({ error: 'not_available' });
+    if (!devSigner || !currentFamily().demo) return void res.status(404).json({ error: 'not_available' });
     if (busy.has('attest')) return void res.status(409).json({ error: 'already_in_progress' });
     start(
       res,
