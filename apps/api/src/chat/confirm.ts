@@ -15,7 +15,12 @@ export type Card =
   /** `detail` is a sentence for the child. `unsure` is true when a payment may have gone out anyway. */
   | { type: 'refusal'; reason: string; detail: string; item: ShopItem; auditUrl: string | null; unsure?: boolean }
   | ({ type: 'lesson' } & Lesson)
-  | ({ type: 'goal' } & Goal);
+  | ({ type: 'goal' } & Goal)
+  /** The agent is taking the child to one of their pages. `lessonId` is set when `page` is 'lesson'. */
+  | { type: 'go'; page: GoPage; lessonId?: string; label: string };
+
+export const GO_PAGES = ['home', 'lessons', 'lesson', 'shop', 'goals', 'jar'] as const;
+export type GoPage = (typeof GO_PAGES)[number];
 
 export const plain = (value: string) =>
   value

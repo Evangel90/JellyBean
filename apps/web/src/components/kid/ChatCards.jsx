@@ -139,13 +139,41 @@ function GoalCard({ card, agent }) {
  * @param agent     agent token id, kept in links
  * @param onAnswer  given only for the newest reply: called with the child's answer to an offer
  */
-export function ChatCard({ card, agent, onAnswer }) {
+const GO_PATHS = { home: '/kid', lessons: '/kid/lesson', shop: '/kid/shop', goals: '/kid/goals', jar: '/kid/activity' };
+const GO_ICONS = { home: 'i-home', lessons: 'i-book', lesson: 'i-book', shop: 'i-store', goals: 'i-target', jar: 'i-clock' };
+
+/** Where a "go" card leads, or null when it names a page this app does not have. */
+export function goHref(card, agent) {
+  if (card?.type !== 'go') return null;
+  if (card.page === 'lesson') return card.lessonId ? kidHref(`/kid/lesson?lesson=${encodeURIComponent(card.lessonId)}`, agent) : null;
+  return GO_PATHS[card.page] ? kidHref(GO_PATHS[card.page], agent) : null;
+}
+
+function GoCard({ card, agent, opening }) {
+  const href = goHref(card, agent);
+  if (!href) return null;
+  return (
+    <Link className="lesson" href={href} style={{ ...WIDE, textDecoration: 'none', color: 'inherit' }}>
+      <span className="art" style={{ background: 'var(--brand-soft)', color: 'var(--brand-ink)' }}>
+        <span className={`ic ${GO_ICONS[card.page] ?? 'i-chevron'} lg`} aria-hidden="true"></span>
+      </span>
+      <div className="grow">
+        <span className="t-sm t-3" role={opening ? 'status' : undefined}>{opening ? 'Opening…' : card.page === 'lesson' ? 'Open the lesson' : 'Open'}</span>
+        <div><strong style={{ overflowWrap: 'anywhere' }}>{card.label}</strong></div>
+      </div>
+      <span className="ic i-chevron lg" aria-hidden="true"></span>
+    </Link>
+  );
+}
+
+export function ChatCard({ card, agent, onAnswer, opening }) {
   switch (card?.type) {
     case 'item': return <ItemCard card={card} onAnswer={onAnswer} />;
     case 'receipt': return <ReceiptCard card={card} />;
     case 'refusal': return <RefusalCard card={card} agent={agent} />;
     case 'lesson': return <LessonCard card={card} agent={agent} />;
     case 'goal': return <GoalCard card={card} agent={agent} />;
+    case 'go': return <GoCard card={card} agent={agent} opening={opening} />;
     default: return null;
   }
 }

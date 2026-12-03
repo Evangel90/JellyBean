@@ -2,7 +2,7 @@
 // The model decides what to say and which tool to call; the rules that matter (ask before buying,
 // one purchase per turn) are enforced here in code, so a mistake by the model cannot spend money.
 import Anthropic from '@anthropic-ai/sdk';
-import { cardForPurchase, ccd, isYes, plain, purchaseConfirmed, type Card, type ChatMessage } from './confirm.ts';
+import { GO_PAGES, cardForPurchase, ccd, isYes, plain, purchaseConfirmed, type Card, type ChatMessage, type GoPage } from './confirm.ts';
 import type { Turn } from './simple.ts';
 import type { Goal, Lesson, ShopItem, Toolbox } from './tools.ts';
 
@@ -25,6 +25,9 @@ The child is ${ages}. Write for a reading age of about 8: short sentences, every
 
 How you name the adult
 Always say "your parent or guardian" for the adult who looks after the child's money. Never say "grown-up".
+
+Moving around
+You can take the child to their pages with open_page: home, the list of lessons, one lesson, the shop, their goals, or their jar. When the child asks to open, start, do, go to or see one of these, call open_page and say in one short sentence that you are opening it. To start a lesson, use list_lessons first and pass its id. Do not open a page the child did not ask for, and never open the shop to suggest buying.
 
 What you help with
 Money, the shop, lessons and savings goals. If the child talks about something else, answer in one kind sentence and gently bring the talk back to those. When it fits naturally, teach one small money idea (needs and wants, saving up, comparing prices, waiting before buying). Do not lecture.
@@ -90,7 +93,24 @@ const TOOLS: Anthropic.Tool[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'open_page',
+    description:
+      "Take the child to one of their pages. It opens on their screen a moment after your reply. Use it only when the child asks to open, start or go somewhere. For page 'lesson', lesson_id is the id from list_lessons; for every other page pass null.",
+    strict: true,
+    input_schema: {
+      type: 'object',
+      properties: {
+        page: { type: 'string', enum: [...GO_PAGES], description: "'home', 'lessons' (the list), 'lesson' (one lesson), 'shop', 'goals' or 'jar'." },
+        lesson_id: { type: ['string', 'null'], description: "The lesson to open when page is 'lesson'; otherwise null." },
+      },
+      required: ['page', 'lesson_id'],
+      additionalProperties: false,
+    },
+  },
 ];
+
+const GO_LABELS: Record<Exclude<GoPage, 'lesson'>, string> = { home: 'Home', lessons: 'Lessons', shop: 'The shop', goals: 'My goals', jar: 'My jar' };
 
 /** "0.50" -> "500000". Null when it is not a positive amount with at most six decimals. */
 export function toMicro(amount: unknown): string | null {
@@ -171,6 +191,22 @@ export async function claudeTurn(conversation: ChatMessage[], tools: Toolbox, pe
         if (result.outcome === 'saved') return { outcome: 'saved', amount: `${ccd(amount)} CCD`, jar_now: result.balanceMicroCcd ? `${ccd(result.balanceMicroCcd)} CCD` : 'unknown' };
         return result;
       }
+      case 'open_page': {
+        const page = input.page as GoPage;
+        if (!GO_PAGES.includes(page)) return { error: 'unknown_page' };
+        let card: Card;
+        if (page === 'lesson') {
+          lessons ??= await tools.listLessons();
+          const lesson = (lessons ?? []).find((l) => l.id === input.lesson_id);
+          if (!lesson) return { error: 'unknown_lesson', hint: 'Use list_lessons and pass a lesson id exactly as listed.' };
+          card = { type: 'go', page, lessonId: lesson.id, label: lesson.title };
+        } else card = { type: 'go', page, label: GO_LABELS[page] };
+        // One place at a time: a second call in the same message replaces the first.
+        const earlier = cards.findIndex((c) => c.type === 'go');
+        if (earlier >= 0) cards.splice(earlier, 1);
+        cards.push(card);
+        return { opening: card.label, note: 'It opens on the child’s screen in a moment. Say so in one short sentence.' };
+      }
       default:
         return { error: 'unknown_tool' };
     }
@@ -231,7 +267,7 @@ export async function claudeTurn(conversation: ChatMessage[], tools: Toolbox, pe
   if (!reply) reply = attempted ? 'I’m done. Have a look at the card below.' : 'Sorry, I got muddled. Can you ask me again?';
 
   // Cards for what the reply talks about, so the screen can draw them instead of plain text.
-  if (!attempted) cards.push(...mentioned(reply, await items().catch(() => []), lessons ?? [], goals ?? []));
+  if (!attempted && !cards.some((c) => c.type === 'go')) cards.push(...mentioned(reply, await items().catch(() => []), lessons ?? [], goals ?? []));
   return { reply, cards };
 }
 

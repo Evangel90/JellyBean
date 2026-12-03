@@ -3,6 +3,7 @@
 // microphone turns speech into text, and replies can be read aloud. Nothing here talks to a server
 // of ours. In Chrome the browser sends the sound to its own speech service to recognise it.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { duckMusic } from '@/lib/music';
 
 const KEY = 'jb-read-aloud';
 
@@ -95,16 +96,19 @@ export function useListening({ onHeard, onPartial, lang }) {
     rec.onend = () => {
       active.current = null;
       setListening(false);
+      duckMusic(false);
       if (heard) handlers.current.onHeard?.(heard);
     };
     active.current = rec;
     setProblem(null);
     setListening(true);
+    duckMusic(true);
     try {
       rec.start();
     } catch {
       active.current = null;
       setListening(false);
+      duckMusic(false);
       setProblem('failed');
     }
   }, [lang]);
@@ -144,6 +148,7 @@ export function useReadAloud({ lang } = {}) {
   const hush = useCallback(() => {
     synth()?.cancel();
     setSpeaking(false);
+    duckMusic(false);
   }, []);
 
   const say = useCallback(
@@ -153,6 +158,11 @@ export function useReadAloud({ lang } = {}) {
       if (!engine || !parts.length) return;
       engine.cancel();
       setSpeaking(true);
+      duckMusic(true);
+      const done = () => {
+        setSpeaking(false);
+        duckMusic(false);
+      };
       parts.forEach((part, n) => {
         const speech = new SpeechSynthesisUtterance(part);
         if (voice.current) {
@@ -161,8 +171,8 @@ export function useReadAloud({ lang } = {}) {
         } else speech.lang = lang || navigator.language || 'en-US';
         speech.rate = 1;
         speech.pitch = 1.05;
-        if (n === parts.length - 1) speech.onend = () => setSpeaking(false);
-        speech.onerror = () => setSpeaking(false);
+        if (n === parts.length - 1) speech.onend = done;
+        speech.onerror = done;
         engine.speak(speech);
       });
     },

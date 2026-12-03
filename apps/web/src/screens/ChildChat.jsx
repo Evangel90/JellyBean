@@ -1,11 +1,12 @@
 'use client';
 // The child's conversation with their agent. The API keeps the talk, so it is still here on the next
 // visit and the agent remembers it; "Start a new chat" forgets it. The agent buys only after a clear yes.
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Bean } from '@/components/art/Bean';
 import { Banner } from '@/components/Bits';
 import { ChildShell } from '@/components/ChildShell';
-import { ChatCard } from '@/components/kid/ChatCards';
+import { ChatCard, goHref } from '@/components/kid/ChatCards';
 import { sendChat } from '@/components/kid/chatApi';
 import { useListening, useReadAloud } from '@/components/kid/voice';
 import { ccd, useApi } from '@/lib/live';
@@ -68,6 +69,10 @@ export default function ChildChat({ tokenId = '1628' }) {
 
   const [messages, setMessages] = useState([]); // { role, content, cards?, sorry? }; the API keeps all but the "sorry" notes
   const [forgetting, setForgetting] = useState(false);
+  const [opening, setOpening] = useState(null); // index of the message whose page is about to open
+  const router = useRouter();
+  const goTimer = useRef(null);
+  useEffect(() => () => clearTimeout(goTimer.current), []);
   const [draft, setDraft] = useState('');
   const [waiting, setWaiting] = useState(null); // null | { since }
   const [slow, setSlow] = useState(false);
@@ -135,6 +140,8 @@ export default function ChildChat({ tokenId = '1628' }) {
     const content = text.trim();
     if (!content || waiting || sendingRef.current) return;
     aloud.hush();
+    clearTimeout(goTimer.current); // saying something new cancels a page that was about to open
+    setOpening(null);
     setTapNote(false);
     viaVoice.current = voice;
     if (content.length > MAX_CHARS) {
@@ -152,7 +159,20 @@ export default function ChildChat({ tokenId = '1628' }) {
       const answer = await sendChat(tokenId, said);
       setMode(answer.mode);
       setMessages((list) => [...list, { role: 'assistant', content: answer.reply, cards: answer.cards }]);
-      if (viaVoice.current || aloud.on) aloud.say(answer.reply);
+      const speaking = viaVoice.current || aloud.on;
+      if (speaking) aloud.say(answer.reply);
+      // The agent is taking the child somewhere: let them read (or hear) the reply first, then go.
+      const href = answer.cards.map((card) => goHref(card, tokenId)).find(Boolean);
+      if (href) {
+        setOpening(history.length);
+        const started = Date.now();
+        const go = () => {
+          const stillTalking = speaking && window.speechSynthesis?.speaking && Date.now() - started < 12_000;
+          if (stillTalking) goTimer.current = setTimeout(go, 400);
+          else router.push(href);
+        };
+        goTimer.current = setTimeout(go, 1800);
+      }
       const receipt = answer.cards.find((card) => card.type === 'receipt' && card.balanceMicroCcd);
       if (receipt) setJarAfter(receipt.balanceMicroCcd);
       else if (answer.cards.some((card) => card.type === 'goal' || card.type === 'receipt')) agentApi.reload();
@@ -231,7 +251,7 @@ export default function ChildChat({ tokenId = '1628' }) {
             <div key={index} className="col" style={{ gap: 12 }}>
               <div className="bubble agent"><Words text={message.content} /></div>
               {(message.cards ?? []).map((card, n) => (
-                <ChatCard key={n} card={card} agent={tokenId} onAnswer={index === last && !waiting ? send : undefined} />
+                <ChatCard key={n} card={card} agent={tokenId} onAnswer={index === last && !waiting ? send : undefined} opening={opening === index} />
               ))}
             </div>
           ),

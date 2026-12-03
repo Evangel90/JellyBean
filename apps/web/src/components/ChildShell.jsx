@@ -4,6 +4,7 @@
 import Link from 'next/link';
 import { useTheme } from '@/lib/theme';
 import { BeanFace } from './BeanFace';
+import { MusicToggle } from '@/components/kid/MusicToggle';
 import { ThemeToggle } from './ThemeToggle';
 
 const TABS = [
@@ -53,6 +54,7 @@ export function ChildShell({ current, agent = DEFAULT_AGENT, title, avatar = 'ta
           <span className="kid-top-right">
             {aside}
             <span className="testnet hide-phone">Testnet</span>
+            <MusicToggle />
             <ThemeToggle />
           </span>
         </header>
