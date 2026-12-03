@@ -78,6 +78,8 @@ export interface BuiltCall {
 
 /** Signs and submits a contract call built by the registry service. Returns the transaction hash. */
 export async function sendBuilt(built: BuiltCall, sender: Account): Promise<string> {
+  // A parent's own wallet signs this one; we wait for it.
+  if (sender.external) return sender.external(built);
   const { nonce } = await client.getNextAccountNonce(sender.accountAddress);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const tx = (Transaction.updateContract as any)(

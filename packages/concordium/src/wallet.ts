@@ -24,6 +24,31 @@ export interface Account {
   accountAddress: AccountAddress.Type;
   signingKey: string;
   signer: AccountSigner;
+  /**
+   * Set when this service does not hold the account's key (a parent's own wallet). A contract call
+   * for this account is handed to `external`, which resolves with the transaction hash once the
+   * wallet has signed and sent it and the chain has finalized it.
+   */
+  external?: (built: { contract_address: { index: number; subindex: number }; receive_name: string; parameter_hex: string; suggested_energy: number }) => Promise<string>;
+}
+
+/** An account whose key lives in someone's wallet. `send` gets every contract call it has to sign. */
+export function externalAccount(address: string, send: NonNullable<Account['external']>): Account {
+  const refuse = () => {
+    throw new Error('This account signs in its own wallet; the server holds no key for it.');
+  };
+  return {
+    name: `wallet:${address}`,
+    address,
+    accountAddress: AccountAddress.fromBase58(address),
+    get signingKey(): string {
+      return refuse();
+    },
+    get signer(): AccountSigner {
+      return refuse();
+    },
+    external: send,
+  };
 }
 
 export function loadState(): WalletState | undefined {

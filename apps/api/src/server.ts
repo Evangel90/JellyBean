@@ -31,6 +31,11 @@ import { childPinRoutes } from './childpin.ts';
 import { evmRoutes } from './evm.ts';
 import { proofRoutes } from './proof.ts';
 import { apiKeyGuard } from './auth.ts';
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { SECRETS_DIR } from '@jellybean/concordium';
+import { DEMO, family, familyIdOf, runAs, type Family } from './family-context.ts';
+import { walletAuthRoutes, walletRoutes } from './walletroutes.ts';
 
 // Refusal reports cost the sponsor a transaction each, so one merchant may only record this many per agent per window.
 const REFUSAL_LIMIT = 10;
@@ -161,18 +166,56 @@ export function createApi() {
     [account('merchantFamily').address]: 'Family shop',
     [account('treasury').address]: 'Family jar',
   };
-  app.use(familyRoutes({ sponsor, shopNames, itemNames }));
-  app.use(shopRoutes());
-  const proof = proofRoutes();
-  app.use(createAgentRoutes({ attestation: proof.parentAttestation }));
-  app.use(allowanceRoutes());
-  app.use(lessonRoutes());
-  app.use(goalRoutes());
-  app.use(familyShopRoutes());
-  app.use(chatRoutes());
-  app.use(childPinRoutes());
-  app.use(proof);
-  app.use(evmRoutes());
+  // Signing in with a wallet is how a family comes to exist, so it sits outside any family.
+  app.use(walletAuthRoutes());
+
+  // Everything below belongs to one family. Each family gets its own set of routers, built while
+  // that family is "current", so the accounts and state files they hold are that family's own.
+  const buildRouters = (who: Family) =>
+    runAs(who, () => {
+      const router = express.Router();
+      router.use(walletRoutes());
+      router.use(familyRoutes({ sponsor, shopNames, itemNames }));
+      router.use(shopRoutes());
+      const proof = proofRoutes();
+      router.use(createAgentRoutes({ attestation: proof.parentAttestation }));
+      router.use(allowanceRoutes());
+      router.use(lessonRoutes());
+      router.use(goalRoutes());
+      router.use(familyShopRoutes());
+      router.use(chatRoutes());
+      router.use(childPinRoutes());
+      router.use(proof);
+      router.use(evmRoutes());
+      return router;
+    });
+  const routers = new Map<string, Promise<express.Router>>();
+  const routersFor = (id: string) => {
+    let hit = routers.get(id);
+    if (!hit) {
+      hit = family(id).then(buildRouters);
+      routers.set(id, hit);
+      hit.catch(() => routers.delete(id));
+    }
+    return hit;
+  };
+  // The demo family and every family that has signed in before are set up at start, so their
+  // weekly allowances run without waiting for someone to open a page.
+  void routersFor(DEMO);
+  const familiesDir = join(SECRETS_DIR, 'families');
+  if (existsSync(familiesDir)) for (const id of readdirSync(familiesDir)) if (familyIdOf({ headers: { 'x-jb-family': id } }) === id) void routersFor(id).catch((err) => console.error(`family ${id} could not be set up:`, (err as Error).message));
+
+  app.use(async (req, res, next) => {
+    const id = familyIdOf(req);
+    if (!id) return void res.status(400).json({ error: 'invalid_family' });
+    try {
+      const [who, router] = await Promise.all([family(id), routersFor(id)]);
+      runAs(who, () => router(req, res, next));
+    } catch (err) {
+      console.error('family could not be set up:', err);
+      res.status(502).json({ error: String((err as Error).message ?? err) });
+    }
+  });
 
   // What the parent sees: every payment, allowance, reward and refusal for one agent, read from chain.
   app.get('/agents/:tokenId/timeline', async (req, res) => {

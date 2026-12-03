@@ -9,3 +9,4 @@ export * from './buyer.ts';
 export * from './timeline.ts';
 export * from './refusal.ts';
 export * from './attest.ts';
+export * from './walletcall.ts';
