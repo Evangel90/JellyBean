@@ -381,10 +381,12 @@ button.tl-row:hover{background:var(--surface-2) !important}
 .tabbar{display:none}
 .logo{display:inline-flex;align-items:center;gap:10px;font:800 22px/1 var(--font-display);letter-spacing:-.025em;color:var(--text);text-decoration:none}
 .jb .logo{color:var(--text);text-decoration:none}
-/* The logo's mark, picked for the surface it sits on. On a light page: a purple disc with a white bean.
-   On anything dark (dark mode, the side menu, the landing page's purple bar): a white disc with a purple bean. */
-.jb .logo .avatar{--av-bg:var(--brand);color:#fff}
-.jb[data-theme="dark"] .logo .avatar,.jb .side .logo .avatar,.jb .lp-nav .logo .avatar{--av-bg:#fff;color:#6B3BFF}
+/* The logo's mark is a bean on its own, with no disc behind it. It is white wherever the logo sits on
+   something dark or coloured (dark mode, the side menu, the landing page's purple bar). On a pale page
+   a white bean would vanish, so there it is purple. */
+.logo-mark{display:inline-grid;flex:none;color:var(--brand)}
+.logo-mark svg{display:block;width:100%;height:auto}
+.jb[data-theme="dark"] .logo-mark,.jb .side .logo-mark,.jb .lp-nav .logo-mark{color:#fff;filter:drop-shadow(0 2px 0 rgba(20,10,70,.28))}
 .jb[data-theme="dark"] .logo{color:#fff}
 
 /* Theme switch */
