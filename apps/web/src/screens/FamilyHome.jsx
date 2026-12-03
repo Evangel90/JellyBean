@@ -5,6 +5,8 @@ import { BeanFace } from '@/components/BeanFace';
 import { Amount, Banner, StatusPill, TimelineRow } from '@/components/Bits';
 import { ParentShell } from '@/components/ParentShell';
 import { AdultProofStrip, useAdultProof } from '@/components/proof/AdultProof';
+import { startTour } from '@/components/tour/Tour';
+import { useFamily } from '@/lib/familyme';
 import { band, ccd, toRow, useApi } from '@/lib/live';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -68,6 +70,7 @@ export default function FamilyHome() {
   const revokedCount = everyAgent.length - agents.length;
   const goals = useApi('/goals');
   const proof = useAdultProof();
+  const { family } = useFamily();
   const openGoals = (goals.data?.goals ?? []).filter((g) => g.status === 'open' || g.status === 'reached');
   const byId = Object.fromEntries(everyAgent.map((a) => [a.tokenId, a]));
   const recent = data?.recent ?? [];
@@ -79,13 +82,14 @@ export default function FamilyHome() {
 
   const summary = loading && !data ? 'Reading your family’s agents from Concordium…'
     : !data ? 'Nothing to show yet'
-    : `${agents.length} ${agents.length === 1 ? 'agent' : 'agents'} · treasury ${ccd(data.treasury.balanceMicroCcd)} CCD`;
+    : `${agents.length} ${agents.length === 1 ? 'agent' : 'agents'} · family jar ${ccd(data.treasury.balanceMicroCcd)} CCD`;
 
   return (
     <ParentShell current="family" title="JellyBean" crumbs={[{ label: 'Family' }]}>
       <div className="section-head">
         <div className="col" style={{ gap: 4 }}><h1 className="t-h2">{greeting()}</h1><p className="t-2">{summary}</p></div>
         <div className="row wrap">
+          {family?.demo ? <button type="button" className="btn btn-ghost" onClick={startTour}><span className="ic i-play" aria-hidden="true"></span>Take the tour</button> : null}
           <Link className="btn btn-secondary" href="/parent/treasury"><span className="ic i-plus" aria-hidden="true"></span>Fund the family jar</Link>
           <Link className="btn btn-primary" href="/parent/agents/new"><span className="ic i-plus" aria-hidden="true"></span>Add a child</Link>
         </div>
@@ -99,7 +103,7 @@ export default function FamilyHome() {
         </Banner>
       ) : null}
 
-      <AdultProofStrip proof={proof} />
+      <div data-tour="proof"><AdultProofStrip proof={proof} /></div>
 
       {refusedToday.length ? (
         <div className="banner neg" role="status">
@@ -113,7 +117,7 @@ export default function FamilyHome() {
 
       <div className="split">
         <div className="col" style={{ gap: 20, minWidth: 0 }}>
-          <div className="g2">
+          <div className="g2" data-tour="children">
             {loading && !data ? (
               <>
                 <div className="card sk" style={{ height: 210 }} aria-hidden="true"></div>

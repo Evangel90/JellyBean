@@ -274,7 +274,7 @@ function CreateGoal({ pictures, canSign, busy, onCreate, nameRef }) {
           <span className="unit">CCD</span>
         </div>
       </div>
-      <p className="t-xs t-3">Every child’s agent in your family can add to it, and so can you from the treasury.</p>
+      <p className="t-xs t-3">Every child’s agent in your family can add to it, and so can you from the family jar.</p>
       {problem ? <span className="t-sm" role="alert" style={{ color: 'var(--neg)', fontWeight: 600 }}>{problem}</span> : null}
       <button type="submit" className="btn btn-primary" disabled={Boolean(busy) || !canSign}>
         <span className="ic i-target" aria-hidden="true"></span>
@@ -355,7 +355,7 @@ export default function Goals() {
     run({ kind: 'add', goalId: goal.id, label: 'Sending…' }, () => goalAction(`/goals/${goal.id}/contribute`, { amountMicroCcd: micro }), (r) => ({
       kind: 'pos',
       text: r.goal?.status === 'reached'
-        ? `Added ${ccd(micro)} CCD from the treasury. “${goal.name}” has reached its target and can be paid out.`
+        ? `Added ${ccd(micro)} CCD from the family jar. “${goal.name}” has reached its target and can be paid out.`
         : `Added ${ccd(micro)} CCD from the family jar to “${goal.name}”.`,
       url: r.explorerUrl,
       link: 'See the transfer',

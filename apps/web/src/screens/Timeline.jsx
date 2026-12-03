@@ -145,7 +145,7 @@ export default function Timeline() {
       </div>
 
       <div className="split">
-        <section className="card" style={{ padding: '4px clamp(8px, 2cqi, 20px)' }} aria-label="Activity">
+        <section className="card" data-tour="activity" style={{ padding: '4px clamp(8px, 2cqi, 20px)' }} aria-label="Activity">
           {rows.length === 0 ? (
             <div className="col" style={{ alignItems: 'center', textAlign: 'center', padding: '48px 12px', gap: 10 }} role="status">
               <span className="ic i-clock xl" aria-hidden="true" style={{ color: 'var(--text-3)' }}></span>

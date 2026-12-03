@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
+import Tour from '@/components/tour/Tour';
 import { ThemeProvider } from '@/lib/theme';
 import '@/styles/jellybean.css';
 import '@/styles/app.css';
@@ -39,7 +40,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <link rel="stylesheet" href={FONTS} />
       </head>
       <body>
-        <ThemeProvider theme={theme}>{children}</ThemeProvider>
+        <ThemeProvider theme={theme}>
+          {children}
+          {/* The demo tour. Shows nothing unless a tour is open. */}
+          <Tour />
+        </ThemeProvider>
       </body>
     </html>
   );

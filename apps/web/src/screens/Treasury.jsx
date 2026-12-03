@@ -210,7 +210,7 @@ export default function Treasury() {
             </div>
           </section>
 
-          <section className="card" style={{ padding: '20px 24px 8px' }}>
+          <section className="card" data-tour="allowance" style={{ padding: '20px 24px 8px' }}>
             <div className="section-head">
               <h2 className="t-h4">Weekly allowance</h2>
               <span className="t-xs t-3">Private · the amounts are not on chain</span>

@@ -80,7 +80,7 @@ export function RevokeDialog({ agent, resume = false, onClose, onDone }) {
             {job.status === 'done' ? (
               <p className="t-sm t-2">
                 {resume ? '' : `${name} is revoked and can never pay again. `}
-                {job.sweptMicroCcd ? `${ccd(job.sweptMicroCcd)} CCD went back to the treasury.` : ''}
+                {job.sweptMicroCcd ? `${ccd(job.sweptMicroCcd)} CCD went back to the family jar.` : ''}
               </p>
             ) : null}
             {job.status === 'failed' ? <p className="t-sm" style={{ color: 'var(--neg)', overflowWrap: 'anywhere' }} role="alert">{job.error}</p> : null}

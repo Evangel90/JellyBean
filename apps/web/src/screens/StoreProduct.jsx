@@ -52,13 +52,14 @@ function Frame({ children }) {
   );
 }
 
-export default function StoreProduct({ itemId = '' }) {
+export default function StoreProduct({ itemId = '', agentId = '' }) {
   const catalogue = useApi('/shops/outside/items');
   const item = catalogue.data?.items?.find((i) => i.id === itemId);
 
   // The demo family's agent is filled in for a visitor trying the shop. Someone signed in as their own
   // family gets their own first agent instead (or an empty box), never the demo's.
-  const [agentInput, setAgentInput] = useState('1628');
+  // A link can name the agent (the demo tour does), which then stays as given.
+  const [agentInput, setAgentInput] = useState(agentId || '1628');
   useEffect(() => {
     let live = true;
     // Asked first, so a visitor who is not signed in never makes a call the API would refuse.
@@ -149,7 +150,7 @@ export default function StoreProduct({ itemId = '' }) {
           <span style={{ font: "700 12px/1 'Work Sans', sans-serif", letterSpacing: '.08em', textTransform: 'uppercase', border: '1px dashed var(--kp-edge)', padding: '4px 6px', borderRadius: 4, color: SOFT }}>Testnet</span>
         </div>
 
-        <section style={{ background: 'var(--kp-card)', border: `1px solid ${LINE}`, borderRadius: 14, padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }} aria-live="polite">
+        <section style={{ background: 'var(--kp-card)', border: `1px solid ${LINE}`, borderRadius: 14, padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }} aria-live="polite" data-tour="pay">
           {state.phase === 'pay' || paying ? (
             <form onSubmit={pay} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <strong style={{ fontSize: 17 }}>Pay with your agent</strong>

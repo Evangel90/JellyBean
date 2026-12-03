@@ -152,7 +152,7 @@ export default function AgentDetail({ tokenId }) {
     if (micro === '0') return setProblem('Enter an amount above zero.');
     if (BigInt(micro) > MAX_TOPUP_MICRO) return setProblem('One top-up can be at most 100 CCD.');
     if (treasury && BigInt(micro) > BigInt(treasury.balanceMicroCcd)) return setProblem(`The family jar only holds ${ccd(treasury.balanceMicroCcd)} CCD.`);
-    return send('Topping up', `/agents/${tokenId}/topup`, { amountMicroCcd: micro }, `Sent ${ccd(micro)} CCD to ${profile.agent} from the treasury.`, postApi, (() => {
+    return send('Topping up', `/agents/${tokenId}/topup`, { amountMicroCcd: micro }, `Sent ${ccd(micro)} CCD to ${profile.agent} from the family jar.`, postApi, (() => {
       const after = (BigInt(agent.balanceMicroCcd) + BigInt(micro)).toString();
       return { patch: { balanceMicroCcd: after }, agrees: (a) => BigInt(a.balanceMicroCcd) >= BigInt(after) };
     })());
@@ -230,6 +230,7 @@ export default function AgentDetail({ tokenId }) {
         {revoked ? null : (
           <button
             className="card flat row"
+            data-tour="pause"
             style={{ gap: 14, padding: '14px 18px', cursor: locked ? 'not-allowed' : 'pointer', background: paused ? 'var(--warn-soft)' : 'var(--surface-2)', borderColor: 'transparent', font: 'inherit', color: 'inherit', textAlign: 'left' }}
             onClick={togglePause}
             disabled={locked}
@@ -257,7 +258,7 @@ export default function AgentDetail({ tokenId }) {
       {revoked ? (
         <Banner kind="neg" icon="i-x">
           <strong>{profile.agent} has been revoked.</strong> It can never pay again, and no shop will accept its badge.{' '}
-          {gone?.sweptMicroCcd ? <>{ccd(gone.sweptMicroCcd)} CCD from its account went back to the treasury. </> : null}
+          {gone?.sweptMicroCcd ? <>{ccd(gone.sweptMicroCcd)} CCD from its account went back to the family jar. </> : null}
           {gone?.revokeUrl ? <ExplorerLink href={gone.revokeUrl}>See the revocation</ExplorerLink> : null}
         </Banner>
       ) : null}
@@ -271,7 +272,7 @@ export default function AgentDetail({ tokenId }) {
 
       <div className="split">
         <div className="col" style={{ gap: 20, minWidth: 0 }}>
-          <section className="card" style={{ padding: '20px 24px 8px' }}>
+          <section className="card" data-tour="rules" style={{ padding: '20px 24px 8px' }}>
             <div className="section-head"><h2 className="t-h4">Rules</h2><span className="t-xs t-3 row" style={{ gap: 6 }}>{revoked ? 'Revoked · these can no longer change' : <><span className="ic i-wallet sm" aria-hidden="true"></span>Each change needs a signature</>}</span></div>
 
             {editing === 'band' ? editor(
@@ -394,14 +395,14 @@ export default function AgentDetail({ tokenId }) {
 
           {revoked ? null : <ChildPin tokenId={agent.tokenId} child={profile.child} disabled={Boolean(busy)} />}
 
-          <section className="card col" style={{ gap: 12, alignItems: 'center' }}>
+          <section className="card col" data-tour="badge" style={{ gap: 12, alignItems: 'center' }}>
             <h2 className="t-label" style={{ alignSelf: 'flex-start' }}>Badge</h2>
             <BadgeQr badge={agent.badge} label={`QR code for ${profile.agent}’s badge`} />
             <span className="hash">{agent.badge} <CopyButton value={agent.badge} label="Copy badge id" /></span>
             <Link href={`/check?badge=${agent.badge}`} className="t-sm" style={{ fontWeight: 600 }}>See what shops see</Link>
           </section>
 
-          <section className="card col" style={{ gap: 12 }}>
+          <section className="card col" data-tour="wallets" style={{ gap: 12 }}>
             <h2 className="t-label">Linked wallets</h2>
             <div className="row between">
               <span className="chain chain-ccd"><span className="glyph" aria-hidden="true"></span>Concordium</span>
@@ -426,7 +427,7 @@ export default function AgentDetail({ tokenId }) {
           ) : (
             <section className="card col" style={{ gap: 12, borderColor: 'var(--neg)' }}>
               <h2 className="t-label" style={{ color: 'var(--neg)' }}>Danger zone</h2>
-              <p className="t-sm t-2">Revoking is permanent. {profile.agent} can never pay again; the balance returns to the treasury. Use pause if you only need a break.</p>
+              <p className="t-sm t-2">Revoking is permanent. {profile.agent} can never pay again; the balance returns to the family jar. Use pause if you only need a break.</p>
               <button ref={revokeButton} className="btn btn-danger-outline btn-sm" style={{ alignSelf: 'flex-start' }} disabled={locked} onClick={() => setRevoking(true)}>
                 <span className="ic i-trash sm" aria-hidden="true"></span>Revoke {profile.agent}…
               </button>
