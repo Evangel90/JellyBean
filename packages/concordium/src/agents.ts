@@ -171,7 +171,14 @@ async function sendWithRetry(build: () => Promise<BuiltCall>, sender: Account): 
  * `agentAccount` as the paying wallet: the agent key signs the wallet proof, the owner submits it.
  */
 export async function registerAgent(
-  input: { owner: Account; agentAccount: Account; ageBand: string; maxPerPurchaseMicroCcd: string },
+  input: {
+    owner: Account;
+    agentAccount: Account;
+    ageBand: string;
+    maxPerPurchaseMicroCcd: string;
+    /** Transaction hash of the owner's 18+ attestation. With it, the agent is verified from its first transaction. */
+    adultProof?: string;
+  },
   opts: { resume?: RegisterProgress; onProgress?: (progress: RegisterProgress) => void } = {},
 ): Promise<RegisteredAgent> {
   const { owner, agentAccount } = input;
@@ -191,6 +198,7 @@ export async function registerAgent(
               { key: RULE_KEYS.ageBand, value_hex: textHex(input.ageBand) },
               { key: RULE_KEYS.maxPerPurchase, value_hex: textHex(input.maxPerPurchaseMicroCcd) },
               { key: RULE_KEYS.paused, value_hex: textHex('0') },
+              ...(input.adultProof ? [{ key: RULE_KEYS.adultProof, value_hex: textHex(input.adultProof) }] : []),
             ],
           }),
         owner,

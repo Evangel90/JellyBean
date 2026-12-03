@@ -51,6 +51,8 @@ interface Job {
   accountName: string;
   wallet?: string;
   progress: RegisterProgress;
+  /** The parent's 18+ attestation, written into the registration. */
+  adultProof?: string;
   tokenId?: string;
   badge?: string | null;
   error?: string;
@@ -101,7 +103,10 @@ function parseInput(body: unknown): Input | string {
   return input;
 }
 
-export function createAgentRoutes() {
+/** Where the parent's 18+ proof stands. Given by the proof routes; without it, creation does not ask for a proof. */
+type Attestation = () => Promise<{ ok: true; transaction: string; simulated: boolean } | { ok: false; unreadable: boolean }>;
+
+export function createAgentRoutes(opts: { attestation?: Attestation } = {}) {
   const router = Router();
   const parent = account('parent');
   const treasury = account('treasury');
@@ -125,6 +130,7 @@ export function createAgentRoutes() {
     maxPerPurchaseMicroCcd: job.input.maxPerPurchaseMicroCcd,
     wallet: job.wallet,
     tokenId: job.tokenId,
+    verifiedAdult: Boolean(job.adultProof),
     badge: job.badge ?? undefined,
     error: job.error,
   });
@@ -164,7 +170,7 @@ export function createAgentRoutes() {
       if (link.status !== 'done') {
         start(register.status === 'done' ? link : register);
         const result = await registerAgent(
-          { owner: parent, agentAccount: account(job.accountName), ageBand: input.ageBand, maxPerPurchaseMicroCcd: input.maxPerPurchaseMicroCcd },
+          { owner: parent, agentAccount: account(job.accountName), ageBand: input.ageBand, maxPerPurchaseMicroCcd: input.maxPerPurchaseMicroCcd, adultProof: job.adultProof },
           {
             resume: job.progress,
             onProgress: (progress) => {
@@ -218,7 +224,7 @@ export function createAgentRoutes() {
     persist();
   }
 
-  router.post('/agents', (req, res) => {
+  router.post('/agents', async (req, res) => {
     const input = parseInput(req.body);
     if (typeof input === 'string') return void res.status(400).json({ error: input });
     if (!devSigner) return void res.status(403).json({ error: 'sign_in_your_wallet' });
@@ -226,14 +232,24 @@ export function createAgentRoutes() {
     const busy = running();
     if (busy) return void res.status(409).json({ error: 'creation_in_progress', jobId: busy.id });
 
+    // An agent is registered with its adult's 18+ proof or not at all: shops refuse an agent without one.
+    let adultProof: string | undefined;
+    if (opts.attestation) {
+      const proof = await opts.attestation().catch(() => ({ ok: false as const, unreadable: true }));
+      if (proof.ok) adultProof = proof.transaction;
+      else return void res.status(proof.unreadable ? 502 : 409).json({ error: proof.unreadable ? 'proof_unreadable' : 'adult_proof_required' });
+      const now = running();
+      if (now) return void res.status(409).json({ error: 'creation_in_progress', jobId: now.id });
+    }
+
     const id = randomBytes(8).toString('hex');
     const steps: Step[] = [
       { key: 'account', label: `Create ${input.agent}’s account`, status: 'pending' },
-      { key: 'register', label: 'Register the agent with its rules', status: 'pending' },
+      { key: 'register', label: adultProof ? 'Register the agent with its rules and your 18+ proof' : 'Register the agent with its rules', status: 'pending' },
       { key: 'wallet', label: 'Link its wallet', status: 'pending' },
     ];
     if (input.initialTopUpMicroCcd) steps.push({ key: 'topup', label: 'First top-up from the treasury', status: 'pending' });
-    const job: Job = { id, status: 'running', createdAt: new Date().toISOString(), input, steps, accountName: `agent-${id}`, progress: {} };
+    const job: Job = { id, status: 'running', createdAt: new Date().toISOString(), input, steps, accountName: `agent-${id}`, progress: {}, adultProof };
     jobs.set(id, job);
     persist();
     void run(job);

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { BeanFace } from '@/components/BeanFace';
 import { Amount, Banner, StatusPill, TimelineRow } from '@/components/Bits';
 import { ParentShell } from '@/components/ParentShell';
+import { AdultProofStrip, useAdultProof } from '@/components/proof/AdultProof';
 import { band, ccd, toRow, useApi } from '@/lib/live';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -66,6 +67,7 @@ export default function FamilyHome() {
   const agents = everyAgent.filter((a) => a.status !== 'revoked');
   const revokedCount = everyAgent.length - agents.length;
   const goals = useApi('/goals');
+  const proof = useAdultProof();
   const openGoals = (goals.data?.goals ?? []).filter((g) => g.status === 'open' || g.status === 'reached');
   const byId = Object.fromEntries(everyAgent.map((a) => [a.tokenId, a]));
   const recent = data?.recent ?? [];
@@ -96,6 +98,8 @@ export default function FamilyHome() {
           <button type="button" className="btn btn-ghost btn-sm" onClick={reload} disabled={loading}>{loading ? 'Trying…' : 'Try again'}</button>
         </Banner>
       ) : null}
+
+      <AdultProofStrip proof={proof} />
 
       {refusedToday.length ? (
         <div className="banner neg" role="status">

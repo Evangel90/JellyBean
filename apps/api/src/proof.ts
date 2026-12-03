@@ -497,5 +497,7 @@ export function proofRoutes() {
     });
   });
 
-  return router;
+  /** The parent's valid attestation, if there is one. Agent creation writes it into the new agent's registration. */
+  const parentAttestation = async () => currentAttestation(await agentProofs());
+  return Object.assign(router, { parentAttestation });
 }

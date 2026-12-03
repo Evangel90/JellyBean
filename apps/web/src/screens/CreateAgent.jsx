@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BadgeQr } from '@/components/BadgeQr';
 import { BeanFace } from '@/components/BeanFace';
 import { Banner, CopyButton, ExplorerLink } from '@/components/Bits';
+import { AdultProofStrip, useAdultProof } from '@/components/proof/AdultProof';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { band, ccd, shortHash, useApi } from '@/lib/live';
 import { useTheme } from '@/lib/theme';
@@ -39,6 +40,8 @@ const PROBLEMS = {
   top_up_out_of_range: 'The first top-up can be at most 100 CCD.',
   creation_in_progress: 'Another agent is being created right now. Wait for it to finish, then try again.',
   sign_in_your_wallet: 'Creating an agent needs your signature, and wallet signing is not connected on this server.',
+  adult_proof_required: 'An agent is registered with your 18+ proof, and there is none on record yet. Prove you are over 18, then come back.',
+  proof_unreadable: 'Your 18+ proof could not be read from the chain just now. Nothing was sent. Try again in a moment.',
   not_found: 'This setup could not be found. It may have been started on a different server.',
   already_done: 'This agent has already been created.',
   'HTTP 404': 'The JellyBean API does not offer agent creation yet. Restart the API and try again.',
@@ -82,6 +85,8 @@ async function call(path, method = 'GET', body) {
 export default function CreateAgent() {
   const theme = useTheme();
   const family = useApi('/family');
+  const proof = useAdultProof();
+  const noProof = proof.state === 'missing';
   const [step, setStep] = useState('child');
   const [form, setForm] = useState(BLANK);
   const [problem, setProblem] = useState(null);
@@ -206,7 +211,7 @@ export default function CreateAgent() {
   };
 
   async function sign() {
-    if (sending || devSigner === false) return undefined;
+    if (sending || devSigner === false || noProof) return undefined;
     const issue = check('child') ?? check('limit');
     if (issue) return setProblem(issue);
     setSending(true);
@@ -272,6 +277,7 @@ export default function CreateAgent() {
           {step === 'child' ? (
             <div className="col" style={{ gap: 20 }}>
               <h1 className="t-h2" ref={heading} tabIndex={-1} style={{ outline: 'none' }}>Who is this agent for?</h1>
+              {noProof ? <AdultProofStrip proof={proof} context="create" /> : null}
               <div className="field">
                 <label htmlFor="w-name">Child’s first name</label>
                 <input id="w-name" className="input" value={form.child} maxLength={20} autoComplete="off" autoFocus onChange={(e) => set('child')(e.target.value)} />
@@ -349,6 +355,7 @@ export default function CreateAgent() {
             <div className="col" style={{ gap: 18 }}>
               <h1 className="t-h2" ref={heading} tabIndex={-1} style={{ outline: 'none' }}>Check and sign</h1>
               <p className="t-2">These rules go on a public chain. Only the band, the limit and the status are public, not {child}’s name.</p>
+              <AdultProofStrip proof={proof} context="create" />
               <div className="card flat" style={{ padding: '4px 18px' }}>
                 <div className="rule">
                   <div><div className="name">Child</div><div className="desc">Private · stays in JellyBean</div></div>
@@ -377,7 +384,7 @@ export default function CreateAgent() {
                 </div>
               </div>
               <dl className="sig-preview" style={{ margin: 0 }}>
-                <dt>You’ll sign</dt><dd>Register agent with rules, then link its wallet</dd>
+                <dt>You’ll sign</dt><dd>Register agent with its rules and your 18+ proof, then link its wallet</dd>
                 <dt>From</dt><dd className="t-mono">{family.data ? shortHash(family.data.parent.address) : '…'}</dd>
                 <dt>Network fee</dt><dd>Paid in test CCD by your parent account{topUpMicro && topUpMicro !== '0' ? ', and by the treasury for the top-up' : ''}</dd>
               </dl>
@@ -486,7 +493,7 @@ export default function CreateAgent() {
             {step === 'progress' && (failed || lost) ? <Link className="btn btn-ghost" href="/parent">Back to family</Link> : <span></span>}
             {i < 3 ? <button type="submit" className="btn btn-primary">{step === 'limit' ? 'Review' : 'Continue'}</button> : null}
             {step === 'review' ? (
-              <button type="submit" className="btn btn-primary" disabled={sending || devSigner === false}>
+              <button type="submit" className="btn btn-primary" disabled={sending || devSigner === false || noProof}>
                 <span className="ic i-wallet" aria-hidden="true"></span>{sending ? 'Sending…' : 'Sign and create'}
               </button>
             ) : null}
@@ -505,12 +512,12 @@ export default function CreateAgent() {
               <span className="badge-chip"><span className="ic i-shield sm" aria-hidden="true"></span>{job?.tokenId ? `Agent #${job.tokenId}` : 'New agent'}</span>
               <span className="pill pill-active"><span className="ic i-check" aria-hidden="true"></span>Active</span>
             </div>
-            <div className="row between t-sm"><span className="t-2">Verified adult</span><strong>Not yet</strong></div>
+            <div className="row between t-sm"><span className="t-2">Verified adult</span><strong>{job ? (job.verifiedAdult ? 'Yes' : 'Not yet') : proof.state === 'verified' ? 'Yes' : proof.state === 'simulated' ? 'Simulated for testing' : proof.state === 'missing' ? 'Not yet' : '…'}</strong></div>
             <div className="row between t-sm"><span className="t-2">Age band</span><strong>{band(ageBand)}</strong></div>
             <div className="row between t-sm"><span className="t-2">Limit</span><strong>{limitText}</strong></div>
           </div>
           <p className="t-xs t-3">Not shown anywhere public: {child || 'your child'}’s name, bean, balance or activity.</p>
-          <p className="t-xs t-3">“Verified adult” turns to Yes once your 18+ proof is recorded for this agent. Shops that require it refuse until then.</p>
+          <p className="t-xs t-3">“Verified adult” comes from your 18+ proof. It is written into the agent’s registration, and shops that require it refuse an agent without one.</p>
         </aside>
       </main>
     </div>

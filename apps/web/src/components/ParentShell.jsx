@@ -13,6 +13,7 @@ const NAV = [
   ['goals', '/parent/goals', 'i-target', 'Goals'],
   ['shop', '/parent/shop', 'i-store', 'Family shop'],
   ['lessons', '/parent/lessons', 'i-book', 'Lessons'],
+  ['proof', '/parent/onboarding', 'i-shield', 'Adult proof'],
   ['settings', '/parent/settings', 'i-settings', 'Settings'],
 ];
 const TABS = ['family', 'timeline', 'treasury', 'goals', 'settings'];

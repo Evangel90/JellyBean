@@ -105,7 +105,7 @@ export default function Onboarding() {
   const step3 = !attested ? '' : allCovered ? 'done' : 'current';
 
   return (
-    <ParentShell current="family" title="Prove 18+" back="/parent" crumbs={[{ label: 'Family', href: '/parent' }, { label: 'Prove you are over 18' }]}>
+    <ParentShell current="proof" title="Prove 18+" back="/parent" crumbs={[{ label: 'Family', href: '/parent' }, { label: 'Prove you are over 18' }]}>
       <div className="col" style={{ gap: 8, maxWidth: 720 }}>
         <h1 className="t-h2">Prove you’re over 18, without sharing your birthdate</h1>
         <p className="t-2">

@@ -162,13 +162,14 @@ export function createApi() {
   };
   app.use(familyRoutes({ sponsor, shopNames, itemNames }));
   app.use(shopRoutes());
-  app.use(createAgentRoutes());
+  const proof = proofRoutes();
+  app.use(createAgentRoutes({ attestation: proof.parentAttestation }));
   app.use(allowanceRoutes());
   app.use(lessonRoutes());
   app.use(goalRoutes());
   app.use(familyShopRoutes());
   app.use(chatRoutes());
-  app.use(proofRoutes());
+  app.use(proof);
   app.use(evmRoutes());
 
   // What the parent sees: every payment, allowance, reward and refusal for one agent, read from chain.
