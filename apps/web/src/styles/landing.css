@@ -153,3 +153,134 @@
   .lp-ledger{transform:none;padding:6px 12px}
 }
 @media (prefers-reduced-motion: reduce){ .lp-item,.lp-item:hover{transition:none;transform:none} }
+
+/* ---------------------------------------------------------------------------------------------
+   Glass and gloss. Saturated colour underneath, frosted panels on top, a hard highlight along
+   every top edge. Kept as one layer of overrides so the layout rules above stay as they were.
+   --------------------------------------------------------------------------------------------- */
+.lp{
+  --lp-nav-h:72px;
+  --lp-glass:rgba(255,255,255,.62); --lp-glass-strong:rgba(255,255,255,.8); --lp-glass-edge:rgba(255,255,255,.9);
+  --lp-glass-shadow:0 1px 0 rgba(255,255,255,.95) inset,0 -1px 0 rgba(43,22,120,.06) inset,0 18px 40px -16px rgba(43,22,120,.32),0 2px 6px rgba(43,22,120,.08);
+  --lp-frost:blur(18px) saturate(180%);
+  --lp-sheen:linear-gradient(135deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,.14) 22%,rgba(255,255,255,0) 46%);
+  /* pools of colour behind the page, so the glass has something to bend */
+  background:
+    radial-gradient(46% 26% at 4% 34%,rgba(107,59,255,.26),transparent 70%),
+    radial-gradient(40% 22% at 98% 44%,rgba(255,79,123,.2),transparent 70%),
+    radial-gradient(42% 22% at 10% 62%,rgba(20,200,160,.22),transparent 70%),
+    radial-gradient(44% 22% at 94% 76%,rgba(47,168,255,.24),transparent 70%),
+    radial-gradient(40% 16% at 40% 90%,rgba(255,196,46,.2),transparent 70%),
+    var(--bg);
+}
+.lp[data-theme="dark"]{
+  --lp-glass:rgba(40,28,104,.5); --lp-glass-strong:rgba(48,34,120,.72); --lp-glass-edge:rgba(255,255,255,.2);
+  --lp-glass-shadow:0 1px 0 rgba(255,255,255,.22) inset,0 18px 44px -14px rgba(0,0,0,.6);
+  --lp-sheen:linear-gradient(135deg,rgba(255,255,255,.2) 0%,rgba(255,255,255,.05) 22%,rgba(255,255,255,0) 46%);
+  background:
+    radial-gradient(46% 26% at 4% 34%,rgba(124,77,255,.4),transparent 70%),
+    radial-gradient(40% 22% at 98% 44%,rgba(255,79,123,.24),transparent 70%),
+    radial-gradient(42% 22% at 10% 62%,rgba(20,200,160,.22),transparent 70%),
+    radial-gradient(44% 22% at 94% 76%,rgba(47,168,255,.28),transparent 70%),
+    radial-gradient(40% 16% at 40% 90%,rgba(255,196,46,.14),transparent 70%),
+    var(--bg);
+}
+
+/* nav: a frosted bar the hero runs underneath */
+.lp-nav{background:linear-gradient(180deg,rgba(116,66,255,.84),rgba(84,40,240,.78));-webkit-backdrop-filter:var(--lp-frost);backdrop-filter:var(--lp-frost);border-bottom:1px solid rgba(255,255,255,.28);box-shadow:0 1px 0 rgba(255,255,255,.22) inset,0 10px 30px -12px rgba(30,10,120,.45)}
+.lp[data-theme="dark"] .lp-nav{background:linear-gradient(180deg,rgba(52,32,160,.6),rgba(30,17,104,.55))}
+.lp-nav .theme-toggle{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.5);box-shadow:0 1px 0 rgba(255,255,255,.5) inset}
+
+/* hero: vivid, lit from the top left, with pink and cyan light spilling in from the corners */
+.lp-hero{
+  margin-top:calc(var(--lp-nav-h) * -1);padding-top:var(--lp-nav-h);
+  background:
+    radial-gradient(52% 60% at 88% 4%,rgba(255,92,205,.75),transparent 62%),
+    radial-gradient(46% 56% at 2% 100%,rgba(38,208,255,.6),transparent 60%),
+    radial-gradient(40% 44% at 46% 110%,rgba(255,123,58,.45),transparent 62%),
+    linear-gradient(140deg,#8A4BFF 0%,#5B2BFF 42%,#3414D6 100%);
+  box-shadow:0 -2px 0 rgba(255,255,255,.35) inset,0 40px 80px -40px rgba(60,20,214,.7);
+}
+.lp[data-theme="dark"] .lp-hero{
+  background:
+    radial-gradient(52% 60% at 88% 4%,rgba(214,60,190,.55),transparent 62%),
+    radial-gradient(46% 56% at 2% 100%,rgba(20,150,230,.5),transparent 60%),
+    radial-gradient(40% 44% at 46% 110%,rgba(255,123,58,.3),transparent 62%),
+    linear-gradient(140deg,#4526C4 0%,#2A1596 45%,#170A63 100%);
+}
+/* one long reflection across the whole panel */
+.lp-hero::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,.06) 24%,transparent 38%,transparent 62%,rgba(255,255,255,.08) 78%,transparent 90%)}
+/* the two discs become glass spheres */
+.lp-blob{background:radial-gradient(circle at 30% 26%,rgba(255,255,255,.5) 0%,rgba(255,255,255,.14) 22%,rgba(255,255,255,.04) 55%,rgba(20,6,110,.22) 100%);border:1px solid rgba(255,255,255,.34);box-shadow:0 2px 0 rgba(255,255,255,.4) inset,0 -30px 60px rgba(20,6,110,.3) inset,0 30px 70px rgba(20,6,110,.3);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.lp-hero h1{text-shadow:0 1px 0 rgba(255,255,255,.25),0 14px 40px rgba(20,6,110,.45)}
+.lp-hero p.lead,.lp-fine{color:rgba(255,255,255,.9)}
+
+/* buttons: a polished white key and a clear glass one */
+.jb .lp-nav .btn-light,.jb .lp-hero .btn-light,.jb .lp-close .btn-light{background:linear-gradient(180deg,#FFFFFF 0%,#FFFFFF 46%,#E9E2FF 100%);color:#1B1340;border:1px solid rgba(255,255,255,.95);box-shadow:0 1px 0 #fff inset,0 -2px 0 rgba(107,59,255,.16) inset,0 3px 0 rgba(20,10,70,.4),0 14px 28px -8px rgba(20,6,110,.55)}
+.jb .lp-nav .btn-light:hover,.jb .lp-hero .btn-light:hover{background:linear-gradient(180deg,#FFFFFF 0%,#F4EFFF 46%,#DCD1FF 100%)}
+.jb .lp-hero .btn-clear{background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.1));border-color:rgba(255,255,255,.7);-webkit-backdrop-filter:var(--lp-frost);backdrop-filter:var(--lp-frost);box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 12px 26px -10px rgba(20,6,110,.5)}
+.jb .lp-hero .btn-clear:hover{background:linear-gradient(180deg,rgba(255,255,255,.36),rgba(255,255,255,.16))}
+.jb .lp .btn-primary{background:linear-gradient(180deg,#8A5CFF 0%,#6B3BFF 48%,#5222E6 100%);box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 3px 0 var(--brand-edge),0 14px 26px -10px rgba(107,59,255,.7)}
+
+/* phone: a polished case with a strip of light across the glass */
+.lp-phone{background:linear-gradient(150deg,#3A3F7E 0%,#14183D 30%,#0B0E2B 70%,#2B2F68 100%);box-shadow:0 50px 90px -20px rgba(15,5,70,.7),0 0 0 1.5px rgba(255,255,255,.35) inset,0 2px 0 rgba(255,255,255,.5) inset,0 0 0 1px rgba(10,5,50,.6)}
+.lp-phone::after{content:"";position:absolute;inset:10px;border-radius:36px;pointer-events:none;background:linear-gradient(112deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.08) 18%,transparent 32%,transparent 70%,rgba(255,255,255,.1) 100%);mix-blend-mode:screen}
+
+/* floating chips: frosted glass */
+.lp-chip{background:linear-gradient(180deg,rgba(255,255,255,.86),rgba(255,255,255,.66));-webkit-backdrop-filter:var(--lp-frost);backdrop-filter:var(--lp-frost);border:1px solid rgba(255,255,255,.95);box-shadow:0 1px 0 #fff inset,0 22px 44px -12px rgba(15,5,70,.55),0 2px 6px rgba(15,5,70,.18)}
+.lp-chip .dot{box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 4px 10px -4px rgba(15,5,70,.3)}
+
+/* sharper headings */
+.lp-sec h2{letter-spacing:-.035em}
+
+/* frosted panels: the items, the ticks, the ledger, the facts */
+.lp-item,.lp-checks li,.lp-ledger,.lp-fact:not(.no){background:var(--lp-glass);-webkit-backdrop-filter:var(--lp-frost);backdrop-filter:var(--lp-frost);border:1px solid var(--lp-glass-edge);box-shadow:var(--lp-glass-shadow)}
+.lp-item{border-width:1.5px;transition:border-color var(--dur-1) var(--ease-out),transform var(--dur-2) var(--ease-spring),box-shadow var(--dur-2) var(--ease-out)}
+.lp-item[aria-pressed="true"]{background:var(--lp-glass-strong);border-color:var(--brand);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 0 0 4px color-mix(in srgb,var(--brand) 26%,transparent),0 22px 44px -16px rgba(107,59,255,.6)}
+.lp-item .art{box-shadow:0 1px 0 rgba(255,255,255,.85) inset,0 -6px 12px -6px rgba(27,19,64,.18) inset,0 8px 16px -8px rgba(27,19,64,.3);border:1px solid rgba(255,255,255,.7)}
+.lp-checks li{background:var(--lp-glass-strong)}
+.lp-ledger{background:var(--lp-glass-strong);box-shadow:0 1px 0 rgba(255,255,255,.95) inset,0 40px 70px -28px rgba(43,22,120,.5),0 4px 10px rgba(43,22,120,.08)}
+.lp[data-theme="dark"] .lp-ledger{box-shadow:var(--lp-glass-shadow)}
+
+/* the verdict: a slab of coloured glass */
+.lp-verdict{border:1px solid var(--lp-glass-edge);-webkit-backdrop-filter:var(--lp-frost);backdrop-filter:var(--lp-frost)}
+.lp-verdict.yes{background:linear-gradient(150deg,rgba(20,200,160,.5),rgba(20,200,160,.2) 60%,rgba(47,168,255,.22));box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 34px 60px -28px rgba(10,122,92,.65)}
+.lp-verdict.no{background:linear-gradient(150deg,rgba(255,79,123,.46),rgba(255,79,123,.18) 60%,rgba(255,123,58,.22));box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 34px 60px -28px rgba(192,31,74,.6)}
+.lp[data-theme="dark"] .lp-verdict.yes,.lp[data-theme="dark"] .lp-verdict.no{box-shadow:0 1px 0 rgba(255,255,255,.22) inset,0 34px 60px -28px rgba(0,0,0,.7)}
+.lp-verdict::before,.lp-step::before,.lp-close::before,.lp-night::before{content:"";position:absolute;inset:0;pointer-events:none;background:var(--lp-sheen);border-radius:inherit}
+.lp-verdict > *,.lp-step > *{position:relative}
+
+/* steps: three candy-coloured blocks, glossy as the beans */
+.lp-step{border:1px solid rgba(255,255,255,.75)}
+.lp-step.s1{background:linear-gradient(150deg,#A6FBE2 0%,#4DE6C0 55%,#17C8A0 100%);box-shadow:0 2px 0 rgba(255,255,255,.85) inset,0 -10px 30px -10px rgba(6,110,84,.35) inset,0 34px 60px -26px rgba(12,160,124,.8)}
+.lp-step.s2{background:linear-gradient(150deg,#FFF0A8 0%,#FFD64A 55%,#FFB81C 100%);box-shadow:0 2px 0 rgba(255,255,255,.85) inset,0 -10px 30px -10px rgba(170,104,0,.3) inset,0 34px 60px -26px rgba(232,159,0,.8)}
+.lp-step.s3{background:linear-gradient(150deg,#C4E9FF 0%,#6CC3FF 55%,#2FA0FF 100%);box-shadow:0 2px 0 rgba(255,255,255,.85) inset,0 -10px 30px -10px rgba(10,84,160,.3) inset,0 34px 60px -26px rgba(15,131,219,.8)}
+.lp-step .n{color:#fff;opacity:1;text-shadow:0 2px 0 rgba(27,19,64,.18),0 10px 22px rgba(27,19,64,.28)}
+.lp-step p{color:rgba(27,19,64,.9)}
+.lp-tag{background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.62));-webkit-backdrop-filter:blur(10px) saturate(160%);backdrop-filter:blur(10px) saturate(160%);border:1px solid rgba(255,255,255,.95);box-shadow:0 1px 0 #fff inset,0 8px 16px -8px rgba(27,19,64,.4)}
+
+/* shops: deep glass at night, lit by two lamps */
+.lp-night{position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.14);
+  background:radial-gradient(44% 70% at 96% 0%,rgba(124,77,255,.7),transparent 62%),radial-gradient(40% 60% at 0% 100%,rgba(20,200,160,.34),transparent 60%),linear-gradient(160deg,#24186A 0%,#150C3D 55%,#0C0726 100%);
+  box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 50px 90px -40px rgba(27,19,64,.85)}
+.lp-night > .lp-wrap{position:relative}
+.lp-code{background:rgba(10,6,34,.62);-webkit-backdrop-filter:var(--lp-frost);backdrop-filter:var(--lp-frost);border:1px solid rgba(255,255,255,.22);box-shadow:0 1px 0 rgba(255,255,255,.22) inset,0 30px 60px -24px rgba(0,0,0,.8)}
+.lp-code .k{color:#C3B2FF} .lp-code .s{color:#6DF5D0} .lp-code .c{color:#9E95CC}
+.jb .lp-night .btn-secondary{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.06));border-color:rgba(255,255,255,.5);-webkit-backdrop-filter:var(--lp-frost);backdrop-filter:var(--lp-frost);box-shadow:0 1px 0 rgba(255,255,255,.4) inset}
+
+/* closing: molten orange with a hot edge */
+.lp-close{border:1px solid rgba(255,255,255,.55);
+  background:radial-gradient(50% 80% at 100% 0%,rgba(255,79,123,.7),transparent 60%),radial-gradient(46% 70% at 0% 100%,rgba(255,196,46,.85),transparent 60%),linear-gradient(140deg,#FF9A4D 0%,#FF7B3A 45%,#FF5A1F 100%);
+  box-shadow:0 2px 0 rgba(255,255,255,.7) inset,0 -14px 40px -14px rgba(150,40,0,.35) inset,0 50px 90px -40px rgba(255,90,31,.9)}
+.lp-close > :not(svg){position:relative}
+.jb .lp-close .btn-dark{background:linear-gradient(180deg,#3A2C86 0%,#1B1340 60%,#120B30 100%);box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 3px 0 rgba(0,0,0,.4),0 16px 30px -10px rgba(27,19,64,.7)}
+
+@media (max-width: 380px){ .lp{--lp-nav-h:64px} }
+/* Without backdrop blur the panels must stand on their own. */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .lp{--lp-glass:var(--surface);--lp-glass-strong:var(--surface)}
+  .lp-nav{background:var(--lp-hero)}
+  .lp-chip{background:#fff}
+}
+.lp-night::before{opacity:.4}
+.lp-fine{margin-top:26px}
