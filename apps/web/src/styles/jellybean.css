@@ -381,6 +381,11 @@ button.tl-row:hover{background:var(--surface-2) !important}
 .tabbar{display:none}
 .logo{display:inline-flex;align-items:center;gap:10px;font:800 22px/1 var(--font-display);letter-spacing:-.025em;color:var(--text);text-decoration:none}
 .jb .logo{color:var(--text);text-decoration:none}
+/* The logo's mark, picked for the surface it sits on. On a light page: a purple disc with a white bean.
+   On anything dark (dark mode, the side menu, the landing page's purple bar): a white disc with a purple bean. */
+.jb .logo .avatar{--av-bg:var(--brand);color:#fff}
+.jb[data-theme="dark"] .logo .avatar,.jb .side .logo .avatar,.jb .lp-nav .logo .avatar{--av-bg:#fff;color:#6B3BFF}
+.jb[data-theme="dark"] .logo{color:#fff}
 
 /* Theme switch */
 .theme-toggle{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--border-strong);background:var(--surface);color:var(--text);cursor:pointer;flex:none;transition:transform var(--dur-2) var(--ease-spring),border-color var(--dur-1) var(--ease-out)}
