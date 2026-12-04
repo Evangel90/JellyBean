@@ -15,7 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Router } from 'express';
-import { CredentialRegistrationId } from '@concordium/web-sdk';
+import { AccountAddress, CredentialRegistrationId } from '@concordium/web-sdk';
 import {
   JELLYBEAN_VERIFIER,
   REGISTRY_NETWORK,
@@ -121,7 +121,18 @@ async function verifierService<T>(path: string, body: unknown): Promise<T> {
   } catch {
     json = undefined;
   }
-  if (!res.ok) throw new VerifierServiceError(`The verifier service answered HTTP ${res.status}: ${json?.error?.message ?? text.slice(0, 200)}`);
+  if (!res.ok) {
+    // The service hides its reason behind a plain 500. The usual one: its account cannot pay for the anchor.
+    if (res.status >= 500) {
+      const left = await client
+        .getAccountInfo(AccountAddress.fromBase58(JELLYBEAN_VERIFIER))
+        .then((info) => info.accountAmount.microCcdAmount, () => null);
+      if (left !== null && left < 20_000_000n) {
+        throw new VerifierServiceError(`The verifier account ${JELLYBEAN_VERIFIER} has ${Number(left) / 1e6} CCD left, too little to anchor a proof (about 15 CCD each). Send it test CCD and try again.`);
+      }
+    }
+    throw new VerifierServiceError(`The verifier service answered HTTP ${res.status}: ${json?.error?.message ?? text.slice(0, 200)}`);
+  }
   return json as T;
 }
 
