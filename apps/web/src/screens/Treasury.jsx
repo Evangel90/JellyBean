@@ -46,7 +46,7 @@ function PayoutResults({ run }) {
           {run.results.map((r) => (
             <div key={r.tokenId} className="row between wrap t-sm" style={{ gap: 8 }}>
               <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                <strong>{r.profile.child} · {r.profile.agent}</strong>{' '}
+                <strong>{r.profile.agent} · {r.profile.child}</strong>{' '}
                 {r.outcome === 'paid' ? <span style={{ color: 'var(--pos)', fontWeight: 650 }}>paid {ccd(r.amountMicroCcd)} CCD</span>
                   : r.outcome === 'failed' ? <span style={{ color: 'var(--neg)', fontWeight: 650 }}>not paid — {payoutReason(r)}</span>
                   : <span className="t-2">{r.reason === 'already_paid' ? payoutReason(r) : `skipped — ${payoutReason(r)}`}</span>}
@@ -221,7 +221,7 @@ export default function Treasury() {
             {data.agents.map((row) =>
               editing === row.tokenId ? (
                 <form key={row.tokenId} className="rule editing" noValidate onSubmit={(e) => { e.preventDefault(); save(row, toMicro(draft)); }}>
-                  <div className="name">{row.profile.child} · {row.profile.agent}</div>
+                  <div className="name">{row.profile.agent} · {row.profile.child}</div>
                   <div className="row wrap" style={{ gap: 10 }}>
                     <div className="input-group" style={{ maxWidth: 200 }}>
                       <input aria-label={`Weekly allowance for ${row.profile.child}`} inputMode="decimal" autoComplete="off" value={draft} onChange={(e) => { setDraft(e.target.value); setProblem(null); }} disabled={saving} aria-invalid={Boolean(problem)} autoFocus />
@@ -241,7 +241,7 @@ export default function Treasury() {
                   <div className="row" style={{ gap: 12, minWidth: 0 }}>
                     <BeanFace className={`sm av-${row.profile.avatar}`} />
                     <div style={{ minWidth: 0 }}>
-                      <div className="name"><Link href={`/parent/agents/${row.tokenId}`} style={{ color: 'inherit', textDecoration: 'none' }}>{row.profile.child} · {row.profile.agent}</Link></div>
+                      <div className="name"><Link href={`/parent/agents/${row.tokenId}`} style={{ color: 'inherit', textDecoration: 'none' }}>{row.profile.agent} · {row.profile.child}</Link></div>
                       <div className="desc">{rowStatus(row, data)}</div>
                     </div>
                   </div>
@@ -264,7 +264,7 @@ export default function Treasury() {
                 {data.history.map((h) => (
                   <div key={h.transaction} className="tl-row">
                     <span className={`tl-ico ${h.kind === 'returned' ? 'goal' : 'in'}`}><span className={`ic ${h.kind === 'returned' ? 'i-wallet' : 'i-calendar'}`} aria-hidden="true"></span></span>
-                    <span className="tl-what">{h.kind === 'returned' ? `Returned · ${h.profile.agent} revoked` : `Sent to ${h.profile.child} · ${h.profile.agent}`}</span>
+                    <span className="tl-what">{h.kind === 'returned' ? `Returned · ${h.profile.agent} revoked` : `Sent to ${h.profile.agent} · ${h.profile.child}`}</span>
                     <span className="tl-meta">{clock(h.time)}</span>
                     <span className="tl-right">
                       <Amount value={h.kind === 'returned' ? `+${ccd(h.amountMicroCcd)}` : ccd(h.amountMicroCcd)} className={h.kind === 'returned' ? 'pos' : ''} />

@@ -24,13 +24,13 @@ function ChildCard({ agent, last }) {
   const { profile } = agent;
   return (
     <article className="card col" style={{ gap: 16 }}>
-      <div className="row between">
-        <div className="row">
+      <div className="row between wrap" style={{ gap: 10 }}>
+        <div className="row" style={{ minWidth: 0 }}>
           <BeanFace className={`lg av-${profile.avatar}`} />
-          <div>
-            <h2 className="t-h4">{profile.child}</h2>
-            <span className="t-xs t-3" style={{ display: 'block' }}>Agent {profile.agent} · #{agent.tokenId}</span>
-            <span className="t-xs t-3" style={{ display: 'block' }}>Ages {band(agent.ageBand)}</span>
+          <div style={{ minWidth: 0 }}>
+            <h2 className="t-h4" style={{ overflowWrap: 'anywhere' }}>{profile.agent}</h2>
+            <span className="t-sm t-2" style={{ display: 'block', overflowWrap: 'anywhere' }}>{profile.child}’s agent</span>
+            <span className="t-xs t-3" style={{ display: 'block', whiteSpace: 'nowrap' }}>#{agent.tokenId} · ages {band(agent.ageBand)}</span>
           </div>
         </div>
         <StatusPill status={agent.status} />

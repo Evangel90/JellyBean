@@ -71,7 +71,7 @@ export default function AgentDetail({ tokenId }) {
     if (notice) noticeRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [notice]);
 
-  const crumbs = [{ label: 'Family', href: '/parent' }, { label: agent ? `${agent.profile.child} · ${agent.profile.agent}` : `Agent #${tokenId}` }];
+  const crumbs = [{ label: 'Family', href: '/parent' }, { label: agent ? agent.profile.agent : `Agent #${tokenId}` }];
 
   if (loading && !agent) {
     return (

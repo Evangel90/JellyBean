@@ -19,8 +19,9 @@ function ChildCard({ child }) {
         <div className="row" style={{ minWidth: 0 }}>
           <BeanFace className={`av-${profile.avatar}`} />
           <div style={{ minWidth: 0 }}>
-            <h2 className="t-h4">{profile.child} · {profile.agent}</h2>
-            <span className="t-xs t-3">Ages {band(child.ageBand)}</span>
+            <h2 className="t-h4">{profile.agent}</h2>
+            <span className="t-sm t-2" style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{profile.child}’s agent</span>
+            <span className="t-xs t-3" style={{ display: 'block', whiteSpace: 'nowrap' }}>Ages {band(child.ageBand)}</span>
           </div>
         </div>
         {child.status === 'active' ? null : <StatusPill status={child.status} />}

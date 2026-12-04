@@ -312,8 +312,8 @@ export default function Onboarding() {
               <div key={agent.tokenId} className="row wrap" style={{ gap: 12 }}>
                 <BeanFace className={`av-${agent.profile.avatar}`} />
                 <div className="grow" style={{ minWidth: 0 }}>
-                  <div className="t-sm" style={{ fontWeight: 650 }}>{agent.profile.child} · {agent.profile.agent}</div>
-                  <div className="t-xs t-3">Agent #{agent.tokenId}</div>
+                  <div className="t-sm" style={{ fontWeight: 650 }}>{agent.profile.agent}</div>
+                  <div className="t-xs t-3">{agent.profile.child}’s agent · #{agent.tokenId}</div>
                 </div>
                 <AgentPill agent={agent} />
               </div>
