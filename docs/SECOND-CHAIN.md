@@ -198,18 +198,18 @@ The facilitator's and the demo shop's Ethereum keys are made on first use and ke
   the record is missing. A retry queue is not built.
 - **Our own facilitator.** It follows the x402 `exact` payload for EVM chains but is not the stock `@x402/evm` one.
 
-**Fallback: Base Sepolia.** The public x402 test facilitator is known to serve Base Sepolia, which removes the
-need for our own facilitator and its ETH; Circle's faucet also serves Base Sepolia (USDC
-`0x036CbD53842c5426634e7929541eC2318d3F5dCF`). The same key gives the same address on every EVM chain, and the
-guard accepts a link under any `eip155:*` namespace, so the existing links already identify the agents there.
-If we want the registry entry itself to name Base Sepolia, set `JB_EVM_NAMESPACE=eip155:84532` before linking
-(the key must then be bound again under that namespace, and an agent holds only one external reference).
+**Fallback: Base Sepolia.** Set `JB_EVM_CHAIN=base-sepolia` on the API and the shop. Circle's faucet also serves
+Base Sepolia (USDC `0x036CbD53842c5426634e7929541eC2318d3F5dCF`), and our facilitator then needs Base Sepolia ETH
+instead. The same key gives the same address on every EVM chain, and the guard accepts a link under any `eip155:*`
+namespace, so the existing links already identify the agents there. Not run.
 
 ## Where the code is
 
 - `packages/evm` (`@jellybean/evm`): `loadOrCreateEvmKey`, `personalSign`, `linkEthKey`, `ethAddressOf`, `ethKeyOf`,
   `agentOfEthKey`, `agentOfEthAddress`, `publicKeyFromSignature`, `linkTransactionOf`. One dependency: `viem`.
-- `packages/guard/src/evm.ts`: `checkEvmPayer`.
+- `packages/evm/src/pay.ts` and `buyer.ts`: `signEvmPayment`, `payerOf`, `verifyEvmPayment`, `settleEvmPayment`, `buyItemEvm`.
+- `packages/guard/src/evm.ts`: `checkEvmPayer`, `sellEvm`.
+- `apps/api/src/evmpay.ts`: the facilitator routes under `/facilitator/evm`.
 - `apps/api/src/evm.ts`: `GET /agents/:tokenId/evm`, `POST /agents/:tokenId/evm/link` (202, then
   `GET /agents/:tokenId/evm/link/:id`), public `GET /evm/:address`.
 - `apps/web/src/components/evm/LinkedEthereum.jsx`: the Ethereum row for the "Linked wallets" card.
