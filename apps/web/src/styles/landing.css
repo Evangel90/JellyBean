@@ -24,7 +24,7 @@
 .lp-hero p.lead{font-size:clamp(17px,1.6vw,21px);line-height:1.5;color:var(--lp-hero-soft);max-width:34em;margin-top:22px}
 .lp-cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
 .lp-cta .btn{min-height:54px;padding:0 26px;font-size:17px;border-radius:16px}
-.lp-fine{margin-top:18px;font-size:var(--fs-sm);color:var(--lp-hero-soft)}
+.jb .lp-fine{margin-top:18px;font-size:var(--fs-sm);color:var(--lp-hero-soft)}
 .lp-blob{position:absolute;border-radius:50%;background:var(--lp-hero-2);pointer-events:none}
 .lp-float{position:absolute;pointer-events:none}
 
@@ -103,6 +103,21 @@
 .lp-facts{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
 .lp-fact{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;background:var(--surface);border:1px solid var(--border);font-weight:600}
 .lp-fact.no{color:var(--text-3);text-decoration:line-through;background:transparent}
+
+/* built on Concordium */
+.lp-built{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:36px}
+.lp-bcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);padding:24px;display:flex;flex-direction:column;gap:10px}
+.lp-bcard .tag{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--brand-ink)}
+.lp-bcard h3{font-family:var(--font-display);font-size:21px;font-weight:800;letter-spacing:-.015em;line-height:1.15}
+.lp-bcard p{color:var(--text-2);font-size:15.5px;line-height:1.5}
+.jb .lp-bcard a{margin-top:auto;padding-top:6px;display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--brand-ink);text-decoration:none}
+.jb .lp-bcard a:hover{text-decoration:underline}
+.jb .lp-next{margin-top:28px;color:var(--text-2);font-size:15.5px;line-height:1.5;max-width:52em}
+.jb .lp-next a{color:var(--brand-ink);font-weight:700}
+@media (max-width: 1100px){ .lp-built{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width: 640px){ .lp-built{grid-template-columns:minmax(0,1fr)} .lp-bcard{padding:20px} }
+/* On a phone the closing banner's loose beans sat on top of its headline. */
+@media (max-width: 640px){ .lp-close > svg{display:none} }
 
 /* closing */
 .lp-close{background:#FF7B3A;color:#1B1340;border-radius:clamp(28px,5vw,64px);margin-inline:clamp(8px,2vw,24px);padding:clamp(40px,6vw,88px) var(--lp-pad);text-align:center;position:relative;overflow:hidden}

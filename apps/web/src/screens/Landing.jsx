@@ -16,6 +16,53 @@ const ITEMS = [
   { id: 'game', name: 'Space game', note: 'Ages 13 and up', price: 1.5, minAge: 13, color: 'cherry', icon: 'i-play' },
   { id: 'console', name: 'Game console', note: 'Any age', price: 50, minAge: 0, color: 'sky', icon: 'i-gift' },
 ];
+// What runs on Concordium testnet today, each with a record a visitor can open.
+const TX = 'https://ccdexplorer.io/testnet/transaction/';
+const BUILT = [
+  {
+    tag: 'Identity',
+    title: 'An 18+ proof that reveals no birthdate',
+    text: 'The parent’s wallet proves “over 18” in zero knowledge with Concordium Verify & Access. Our verifier then writes a record naming the parent’s account, and every agent points to it.',
+    link: 'Open a proof record',
+    href: `${TX}cda2d5debb500932d17c48a1c2c4c318e602328c1445bc88aa228075c1822418`,
+  },
+  {
+    tag: 'Agent Registry',
+    title: 'The rules live on the agent’s badge',
+    text: 'Each agent is a token in the Concordium Agent Registry. Its age band, limit per purchase, paused switch and adult proof are stored on that token, so a shop needs nothing from us to read them.',
+    link: 'Check Maya’s badge',
+    href: '/check?badge=JyP9Vd7z2nNJMgAatVwM3',
+  },
+  {
+    tag: 'x402 payments',
+    title: 'Every payment says what it was for',
+    text: 'Agents pay by x402 from their own account. Each payment carries a short memo, and our facilitator pays the network fee, only for registered agent wallets.',
+    link: 'Open the agent’s account',
+    href: 'https://ccdexplorer.io/testnet/account/4dpPfYsHApew3epYxJNdfPAnDJPgEAwnG3baWwouipvEV41obC',
+  },
+  {
+    tag: 'Audit trail',
+    title: 'A “no” is a record too',
+    text: 'When a shop refuses, it signs the reason and the refusal is written to the agent’s own account, next to its payments. The parent’s timeline is read straight from chain.',
+    link: 'Get refused in the demo shop',
+    href: '/store',
+  },
+  {
+    tag: 'Parent control',
+    title: 'The parent’s wallet signs',
+    text: 'A real family signs in with a Concordium wallet. Registering an agent, changing a rule, pausing and removing are signed there. Only the demo family’s keys are held by the server, so anyone can try it.',
+    link: 'Sign in with a wallet',
+    href: '/sign-in',
+  },
+  {
+    tag: 'Second chain',
+    title: 'The same adult, on Ethereum too',
+    text: 'Each demo agent has an Ethereum key bound to its registry record. A shop on an EVM chain can trace that key to the same accountable adult and the same rules.',
+    link: 'Open the binding',
+    href: `${TX}91d4da78ef8d3f5f4751516cede698f3490c4d9707e7fb456d56369c39a8157f`,
+  },
+];
+
 const TINT = { grape: ['#E7DEFF', '#5B2BE0'], cherry: ['#FFDCE5', '#C01F4A'], sky: ['#D6EDFF', '#0F6DB8'] };
 
 function verdict(item) {
@@ -88,6 +135,7 @@ export default function Landing() {
             <a href="#how">How it works</a>
             <a href="#parents">Parents</a>
             <a href="#shops">Shops</a>
+            <a href="#built">On chain</a>
           </nav>
           <ThemeToggle />
           <Link className="btn btn-light" href="/sign-in">Get started</Link>
@@ -99,13 +147,13 @@ export default function Landing() {
         <span className="lp-blob" style={{ width: 300, height: 300, left: -120, bottom: -140 }}></span>
         <div className="lp-wrap">
           <div>
-            <h1>Pocket money with a grown-up behind it.</h1>
-            <p className="lead">Every child gets a money agent that teaches, saves and shops. Every agent has a verified adult accountable for it, and shops check the rules before they take a payment.</p>
+            <h1>Their first money agent. Your rules.</h1>
+            <p className="lead">A friendly AI agent that teaches your child about money, looks after their pocket money and shops for them, only inside the rules you set. Every shop checks those rules before it takes a payment, and you see every yes and every no.</p>
             <div className="lp-cta">
               <Link className="btn btn-light" href="/sign-in">Get started</Link>
               <TryDemo className="btn btn-clear" />
             </div>
-            <p className="lp-fine">Running on Concordium testnet. Proving you’re over 18 never reveals your birthdate.</p>
+            <p className="lp-fine">Live on Concordium testnet. Proving you’re over 18 never reveals your birthdate, and every payment in the demo is a real transaction you can open.</p>
           </div>
           <div className="lp-stage">
             <Bean color="honey" size={86} className="lp-float" style={{ left: '4%', top: '2%', '--r1': '-18deg', '--d': '120ms' }} />
@@ -123,6 +171,19 @@ export default function Landing() {
                 <span>Refused at the till<small>Age limit · sent to parent</small></span>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="lp-sec" id="why" style={{ paddingBottom: 0 }}>
+        <div className="lp-wrap">
+          <h2>AI agents are starting to spend money. A child’s agent needs an adult who answers for it.</h2>
+          <p className="sub">Today a shop cannot tell who is behind an agent, how old its user is, or what it is allowed to buy. JellyBean puts the answers on the agent’s public badge, where any shop can read them before it sells.</p>
+          <div className="lp-facts">
+            <span className="lp-fact"><span className="ic i-check sm" aria-hidden="true"></span>A verified adult is accountable</span>
+            <span className="lp-fact"><span className="ic i-check sm" aria-hidden="true"></span>The child’s age band</span>
+            <span className="lp-fact"><span className="ic i-check sm" aria-hidden="true"></span>A limit per purchase</span>
+            <span className="lp-fact"><span className="ic i-check sm" aria-hidden="true"></span>Paused or active</span>
           </div>
         </div>
       </section>
@@ -204,7 +265,8 @@ export default function Landing() {
             <ul className="lp-list">
               <li><span className="ic i-check" aria-hidden="true"></span>Pause an agent with one tap; every shop refuses until you resume.</li>
               <li><span className="ic i-check" aria-hidden="true"></span>Change the spending limit or age band with one signature.</li>
-              <li><span className="ic i-check" aria-hidden="true"></span>Top up from a family jar. The balance is the budget.</li>
+              <li><span className="ic i-check" aria-hidden="true"></span>Top up from a family jar. The agent can never spend more than its balance.</li>
+              <li><span className="ic i-check" aria-hidden="true"></span>Your child earns by finishing money lessons and saves towards family goals.</li>
             </ul>
             <div className="lp-cta"><Link className="btn btn-primary" href="/parent">See the parent view</Link><Link className="btn btn-secondary" href="/kid">See the child view</Link></div>
           </div>
@@ -215,10 +277,30 @@ export default function Landing() {
         <div className="lp-wrap lp-duo">
           <div>
             <h2>For shops: one check before you take payment.</h2>
-            <p className="sub">Put the guard in front of a priced route. It reads the agent’s badge and rules from the Concordium Agent Registry, takes the payment if they pass, and records a signed refusal if they don’t.</p>
+            <p className="sub">Put the guard in front of a priced route. It reads the agent’s badge and rules from the Concordium Agent Registry, takes the payment if they pass, and records a signed refusal if they don’t. You need no account with us and no access to our data.</p>
             <div className="lp-cta"><Link className="btn btn-primary" href="/merchants">Add the check</Link><Link className="btn btn-secondary" href="/store">Visit the demo shop</Link></div>
           </div>
           <pre className="lp-code" aria-label="Example code"><code><span className="k">import</span> {'{ sell }'} <span className="k">from</span> <span className="s">'@jellybean/guard'</span>;{'\n\n'}<span className="c">{'// Checks the badge and rules, then takes payment.'}</span>{'\n'}app.get(<span className="s">'/items/:id'</span>, sell({'\n'}  {'{ payTo, facilitatorUrl, signer }'},{'\n'}  (req) =&gt; catalogue.find(req.params.id),{'\n'}  (item) =&gt; deliver(item),{'\n'}));</code></pre>
+        </div>
+      </section>
+
+      <section className="lp-sec" id="built" style={{ paddingBottom: 0 }}>
+        <div className="lp-wrap">
+          <h2>Built on Concordium. Every claim is a record you can open.</h2>
+          <p className="sub">For hackathon judges and anyone who wants to check: this is what runs on testnet today.</p>
+          <div className="lp-built">
+            {BUILT.map((b) => (
+              <article key={b.tag} className="lp-bcard">
+                <span className="tag">{b.tag}</span>
+                <h3>{b.title}</h3>
+                <p>{b.text}</p>
+                {b.href.startsWith('/')
+                  ? <Link href={b.href}>{b.link} <span className="ic i-arrow sm" aria-hidden="true"></span></Link>
+                  : <a href={b.href} target="_blank" rel="noreferrer">{b.link} <span className="ic i-external sm" aria-hidden="true"></span></a>}
+              </article>
+            ))}
+          </div>
+          <p className="lp-next"><strong>Not built yet:</strong> payments on Ethereum, a regulated stablecoin in place of test CCD, and agent keys held outside our server. The <a href="https://github.com/Evangel90/JellyBean/blob/main/docs/GO-LIVE.md" target="_blank" rel="noreferrer">go-live plan</a> covers each.</p>
         </div>
       </section>
 
@@ -257,6 +339,7 @@ export default function Landing() {
           <Link href="/check">Check a badge</Link>
           <Link href="/merchants">For shops</Link>
           <Link href="/store">Demo shop</Link>
+          <a href="https://github.com/Evangel90/JellyBean" target="_blank" rel="noreferrer">Source code</a>
         </span>
       </footer>
     </div>
