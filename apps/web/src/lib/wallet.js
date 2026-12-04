@@ -11,6 +11,7 @@
 //   no_account     the wallet has no account connected to this site
 //   wrong_network  the wallet is on another network than Testnet
 //   wrong_account  the wallet's selected account is not the one this family signed in with
+//   no_funds       the account has too little CCD to pay the fee for what it is asked to sign
 //   rejected       the person said no in the wallet
 //   failed         anything else; `message` carries the reason
 
@@ -23,6 +24,7 @@ const TEXT = {
   no_account: 'Your wallet has no account connected to this site. Open the wallet, pick an account, and allow this site to connect.',
   wrong_network: 'Your wallet is on another network. Switch it to Testnet (in the wallet: Settings, then Network), and try again.',
   wrong_account: 'Your wallet is on a different account from the one you signed in with. Switch back to that account in the wallet, and try again.',
+  no_funds: 'Your wallet account has too little test CCD to pay the network fee. It needs about 30 CCD for each step. Add test CCD to the account, and this carries on by itself.',
   rejected: 'You declined this in your wallet. Nothing was sent.',
   failed: 'The wallet could not do that.',
 };
@@ -133,6 +135,10 @@ async function walletFor(account) {
 /** Throws unless the wallet is on Testnet and on `account`. Sends nothing and shows no prompt. */
 export async function checkWallet(account) {
   await walletFor(account);
+  // A registry call costs 14 to 27 CCD on testnet. With less, the wallet cannot send it and the request just times out.
+  const me = await fetch('/api/families/me').then((res) => (res.ok ? res.json() : null), () => null);
+  const balance = me?.parent?.address === account ? me.parent.balanceMicroCcd : null;
+  if (balance != null && BigInt(balance) < 30_000_000n) throw new WalletError('no_funds');
 }
 
 async function postJson(path, body) {

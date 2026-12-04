@@ -1,7 +1,7 @@
 // Routes for families that sign with the parent's own wallet: checking a sign-in signature,
 // setting a family up, and the queue of transactions waiting for the wallet.
 import { Router } from 'express';
-import { explorerAccount, verifyAccountSignature } from '@jellybean/concordium';
+import { balanceOf, explorerAccount, verifyAccountSignature } from '@jellybean/concordium';
 import { DEMO, answerWallet, currentFamily, family, familyIdOf } from './family-context.ts';
 import { fail } from './shared.ts';
 
@@ -33,14 +33,16 @@ export function walletRoutes() {
   const router = Router();
 
   // Who is signed in, and how they sign.
-  router.get('/families/me', (_req, res) => {
+  router.get('/families/me', async (_req, res) => {
     const who = currentFamily();
+    // The parent's wallet pays the fee for what it signs, so the page warns when it cannot. Null when the chain did not answer.
+    const balance = await balanceOf(who.owner.address).then((micro) => micro.toString(), () => null);
     res.json({
       id: who.id,
       demo: who.demo,
       /** 'server': this server signs for the parent (demo). 'wallet': the parent's wallet signs. */
       signing: who.demo ? 'server' : 'wallet',
-      parent: { address: who.owner.address, url: explorerAccount(who.owner.address) },
+      parent: { address: who.owner.address, url: explorerAccount(who.owner.address), balanceMicroCcd: balance },
       jar: { address: who.jar.address, url: explorerAccount(who.jar.address) },
     });
   });
