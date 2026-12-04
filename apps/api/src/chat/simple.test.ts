@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { isNo, isYes, purchaseConfirmed, type ChatMessage } from './confirm.ts';
-import { toMicro } from './claude.ts';
+import { toMicro } from './agent.ts';
 import { OFFER_QUESTION, intentOf, matchItems, offeredItem, simpleTurn } from './simple.ts';
 import type { BuyResult, ShopItem, Toolbox } from './tools.ts';
 import { readMessages } from '../chat.ts';
@@ -45,6 +45,14 @@ describe('intent matching', () => {
     ['Yes, buy it!', 'yes'],
     ['Not now', 'no'],
     ['why is the sky blue', 'unknown'],
+    ['Why did the shop say no?', 'whyNo'],
+    ["Why can't I buy the comic?", 'whyNo'],
+    ['Why is saving good?', 'saving'],
+    ['What are needs and wants?', 'needs'],
+    ['Who are you?', 'who'],
+    ['Thanks Bean!', 'thanks'],
+    ['Can I buy the bike bell?', 'buy'],
+    ['No thanks', 'no'],
     ['someone at school is bullying me', 'worry'],
     ['', 'unknown'],
   ])('%s -> %s', (text, kind) => {
@@ -156,9 +164,9 @@ describe('other requests', () => {
     const turn = await simpleTurn(say('what lessons are there?'), toolbox(), names);
     expect(turn.cards).toEqual([{ type: 'lesson', id: 'l1', title: 'Needs and wants', status: 'todo', rewardMicroCcd: '500000' }]);
   });
-  it('says so when goals are not available, and when it is in simple mode', async () => {
+  it('says so when goals are not available, and offers what it can do for anything else', async () => {
     expect((await simpleTurn(say('my goals'), toolbox(), names)).reply).toContain('can’t see your goals');
-    expect((await simpleTurn(say('why is the sky blue'), toolbox(), names)).reply).toContain('simple mode');
+    expect((await simpleTurn(say('why is the sky blue'), toolbox(), names)).reply).toContain('How much do I have?');
   });
 });
 

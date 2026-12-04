@@ -14,6 +14,11 @@ export type Intent =
   | { kind: 'lessons' }
   | { kind: 'goals' }
   | { kind: 'hello' }
+  | { kind: 'whyNo' }
+  | { kind: 'saving' }
+  | { kind: 'needs' }
+  | { kind: 'who' }
+  | { kind: 'thanks' }
   | { kind: 'unknown' };
 
 export interface Turn {
@@ -32,6 +37,12 @@ const BUY_WORD = /\b(buy|purchase|order)\b/;
 const LESSONS = /\b(lessons?|learn|teach|quiz|earn)\b/;
 const GOALS = /\b(goals?|saving|savings|save|saved)\b/;
 const HELLO = /^(hi|hello|hey|hiya|good (morning|afternoon|evening))\b|\bwhat can you do\b|^help\b/;
+// Set answers for the questions a child asks around a purchase, a refusal and saving.
+const WHY_NO = /\bwhy\b.*\b(no|not|can'?t|cannot|couldn'?t|refused?|won'?t)\b|\b(rules?|limit|allowed)\b|\bsaid no\b/;
+const SAVING = /\b(why|what|how)\b.*\b(save|saving|savings)\b/;
+const NEEDS = /\bneeds?\b.*\bwants?\b|\bwants?\b.*\bneeds?\b/;
+const WHO = /\bwho are you\b|\bwhat are you\b|\byour name\b|\bare you (a )?(real|robot|person|human|ai)\b/;
+const THANKS = /^(thanks|thank you|thx|ta|cheers|ok thanks|great|cool|nice|awesome|bye|goodbye|see you)\b/;
 const FILLER = new Set(['a', 'an', 'the', 'some', 'me', 'my', 'it', 'that', 'this', 'one', 'please', 'now', 'too', 'for', 'to', 'of', 'and', 'can', 'you', 'i', 'buy', 'get', 'cost', 'costs']);
 
 const words = (value: string) => plain(value).split(' ').filter((w) => w && !FILLER.has(w));
@@ -43,6 +54,10 @@ export function intentOf(text: string): Intent {
   if (WORRY.test(said)) return { kind: 'worry' };
   if (isYes(text)) return { kind: 'yes' };
   if (isNo(text)) return { kind: 'no' };
+  if (WHY_NO.test(said)) return { kind: 'whyNo' };
+  if (NEEDS.test(said)) return { kind: 'needs' };
+  if (SAVING.test(said)) return { kind: 'saving' };
+  if (WHO.test(said)) return { kind: 'who' };
   if (SHOP.test(said)) return { kind: 'shop' };
   if (BALANCE.test(said)) return { kind: 'balance' };
   const buy = BUY.exec(said);
@@ -54,6 +69,7 @@ export function intentOf(text: string): Intent {
   if (LESSONS.test(said)) return { kind: 'lessons' };
   if (GOALS.test(said)) return { kind: 'goals' };
   if (HELLO.test(said)) return { kind: 'hello' };
+  if (THANKS.test(said)) return { kind: 'thanks' };
   return { kind: 'unknown' };
 }
 
@@ -92,7 +108,6 @@ export function offeredItem(messages: ChatMessage[], items: ShopItem[]): ShopIte
 }
 
 const itemCard = (item: ShopItem, offer: boolean): Card => ({ type: 'item', offer, ...item });
-const SIMPLE_NOTE = 'I’m in simple mode right now, so I only know a few things.';
 const MENU = 'You can ask me: “How much do I have?”, “What can I buy?”, “What lessons are there?” or “My goals”.';
 
 /** One reply from the simple helper. `messages` ends with the child's new message. */
@@ -105,7 +120,28 @@ export async function simpleTurn(messages: ChatMessage[], tools: Toolbox, names:
       return { reply: 'That sounds important. Please talk to your parent, guardian or another adult you trust. They can help you. I can only help with money things.', cards: [] };
 
     case 'hello':
-      return { reply: `Hi! I’m ${names.agent}, your money helper. ${SIMPLE_NOTE} ${MENU}`, cards: [] };
+      return { reply: `Hi! I’m ${names.agent}, your money helper. ${MENU}`, cards: [] };
+
+    case 'who':
+      return { reply: `I’m ${names.agent}, your money helper. I’m a computer helper, not a person. I look after your jar, and I can only spend what is in it.`, cards: [] };
+
+    case 'thanks':
+      return { reply: 'You’re welcome! I’m here when you want to look at your jar, your lessons or your goals.', cards: [] };
+
+    case 'whyNo':
+      return {
+        reply: 'Your parent or guardian set some rules for me, like how much one thing can cost and what is right for your age. Every shop checks those rules before it sells to me. When a shop says no, nothing is taken from your jar. You can save up, pick something else, or ask your parent or guardian about it.',
+        cards: [],
+      };
+
+    case 'saving':
+      return {
+        reply: 'Saving means keeping some money now so you can get something bigger later. Each bit you keep gets you closer. Waiting also gives you time to check you still want it. Ask me for “My goals” to see what you are saving for.',
+        cards: [],
+      };
+
+    case 'needs':
+      return { reply: 'A need is something you must have, like food or a warm coat. A want is something nice to have, like a toy or a game. It is smart to look after needs first, then choose your wants slowly.', cards: [] };
 
     case 'balance': {
       const { balanceMicroCcd } = await tools.getBalance();
@@ -190,7 +226,7 @@ export async function simpleTurn(messages: ChatMessage[], tools: Toolbox, names:
     }
 
     default:
-      return { reply: `${SIMPLE_NOTE} I can’t answer that one yet. ${MENU}`, cards: [] };
+      return { reply: `I’m not sure about that one. I’m best at money things. ${MENU}`, cards: [] };
   }
 }
 
