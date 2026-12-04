@@ -1,6 +1,7 @@
 // The child's conversation with their agent.
-// With ANTHROPIC_API_KEY set the agent is Claude with tools; without it a small rule-based helper
-// answers the common requests and says so (`mode: 'simple'`). Either way the agent acts only through
+// With ANTHROPIC_API_KEY set the agent is Claude with tools. If Claude cannot answer and GEMINI_API_KEY
+// is set, Gemini answers with the same tools and rules. If neither can, a small rule-based helper
+// answers the common requests (`mode: 'simple'`). Whichever it is, the agent acts only through
 // this API's own public routes, and a purchase needs a clear yes from the child first.
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
@@ -9,6 +10,7 @@ import { FAMILY_HEADER, currentFamily, stateFile } from './family-context.ts';
 import { findAgent } from './family.ts';
 import { canSign, fail, signing } from './shared.ts';
 import { claudeTurn } from './chat/claude.ts';
+import { GeminiError, geminiTurn } from './chat/gemini.ts';
 import type { Card, ChatMessage } from './chat/confirm.ts';
 import { chatHistory } from './chat/history.ts';
 import { simpleTurn } from './chat/simple.ts';
@@ -21,7 +23,7 @@ const ANSWER_INLINE_MS = 8_000;
 const KEEP_MS = 15 * 60_000;
 const MAX_TICKETS = 200;
 
-type Answer = { reply: string; cards: Card[]; mode: 'claude' | 'simple' };
+type Answer = { reply: string; cards: Card[]; mode: 'claude' | 'gemini' | 'simple' };
 
 /**
  * Checks and trims what the browser sent: the last 20 messages, each at most 500 characters, ending
@@ -78,11 +80,20 @@ export function chatRoutes() {
         try {
           answer = { ...(await claudeTurn(messages, tools, persona)), mode: 'claude' };
         } catch (err) {
-          // The model could not be reached or refused the request: the simple helper answers, and says so.
+          // Claude could not be reached or refused the request: the next one in line answers.
           if (err instanceof Anthropic.AuthenticationError) console.error('chat: the Anthropic API key was not accepted');
           else if (err instanceof Anthropic.RateLimitError) console.error('chat: rate limited by the Anthropic API');
           else if (err instanceof Anthropic.APIError) console.error(`chat: Anthropic API error ${err.status}: ${err.message}`);
           else console.error('chat: Claude turn failed:', (err as Error).message);
+        }
+      }
+      // A model throws only before it has tried a purchase, so the same message is safe to hand on.
+      if (!answer && process.env.GEMINI_API_KEY) {
+        try {
+          answer = { ...(await geminiTurn(messages, tools, persona)), mode: 'gemini' };
+        } catch (err) {
+          if (err instanceof GeminiError) console.error(`chat: Gemini API error ${err.status ?? ''}: ${err.message}`);
+          else console.error('chat: Gemini turn failed:', (err as Error).message);
         }
       }
       answer ??= { ...(await simpleTurn(messages, tools, persona)), mode: 'simple' };
@@ -162,7 +173,7 @@ export function chatRoutes() {
   });
 
   // Lets the screen say up front whether it is talking to the AI or the simple helper.
-  router.get('/chat/mode', (_req, res) => void res.json({ mode: process.env.ANTHROPIC_API_KEY ? 'claude' : 'simple', enabled: canSign(), devSigner: canSign(), signing: signing() }));
+  router.get('/chat/mode', (_req, res) => void res.json({ mode: process.env.ANTHROPIC_API_KEY ? 'claude' : process.env.GEMINI_API_KEY ? 'gemini' : 'simple', enabled: canSign(), devSigner: canSign(), signing: signing() }));
 
   return router;
 }

@@ -75,6 +75,9 @@ services:
       # Optional: the child's chat uses Claude when this is set, a simple helper when it is not.
       - key: ANTHROPIC_API_KEY
         sync: false
+      # Optional: Gemini answers the chat when Claude cannot.
+      - key: GEMINI_API_KEY
+        sync: false
 
   - type: pserv
     name: jellybean-shop

@@ -53,4 +53,4 @@ export async function sendChat(tokenId, messages) {
   throw problem('lost');
 }
 
-const answer = (body) => ({ reply: body.reply, cards: Array.isArray(body.cards) ? body.cards : [], mode: body.mode === 'claude' ? 'claude' : 'simple' });
+const answer = (body) => ({ reply: body.reply, cards: Array.isArray(body.cards) ? body.cards : [], mode: body.mode === 'claude' || body.mode === 'gemini' ? body.mode : 'simple' });
