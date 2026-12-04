@@ -18,11 +18,11 @@ export function StatusPill({ status, style }) {
   );
 }
 
-export function Amount({ value, className = '' }) {
+export function Amount({ value, className = '', cur = 'CCD' }) {
   return (
     <span className={`amt ${className}`}>
       {value}
-      <span className="cur">CCD</span>
+      <span className="cur">{cur}</span>
     </span>
   );
 }
@@ -66,7 +66,7 @@ export function TimelineRow({ row, showWho = false }) {
       </span>
       <span className="tl-meta">{showWho ? row.metaWho : row.meta}</span>
       <span className="tl-right">
-        {row.hasAmt ? <Amount value={row.amt} className={row.amtCls} /> : null}
+        {row.hasAmt ? <Amount value={row.amt} className={row.amtCls} cur={row.cur} /> : null}
         <ExplorerLink href={row.txUrl}>{row.tx}</ExplorerLink>
       </span>
     </div>

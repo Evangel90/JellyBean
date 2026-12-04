@@ -142,6 +142,7 @@ export default function LinkedEthereum({ tokenId, disabled = false }) {
       {address ? (
         <span className="t-xs t-3">
           On Ethereum Sepolia. The link is recorded on Concordium{proofUrl ? <>: <ExplorerLink href={proofUrl}>see the record</ExplorerLink></> : '.'}
+          {data?.pay?.usdc != null ? <> It holds {data.pay.usdc} test USDC to pay shops there, under the same rules.</> : null}
         </span>
       ) : null}
       {!address && !busy && data && !data.canLink && !error ? (

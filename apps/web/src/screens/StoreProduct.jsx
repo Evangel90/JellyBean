@@ -26,6 +26,7 @@ const BEFORE_PAYMENT = {
   agent_key_not_held: 'This agent pays from a wallet the demo can’t sign for, so it can’t pay here yet.',
   agent_keys_not_held_here: 'Paying on an agent’s behalf is switched off on this server.',
   agent_has_no_wallet: 'This agent has no wallet registered, so it can’t pay.',
+  agent_has_no_ethereum_key: 'This agent has no Ethereum address linked yet. Its parent or guardian can link one on the agent’s page.',
 };
 
 function Mark({ ok }) {
@@ -60,6 +61,8 @@ export default function StoreProduct({ itemId = '', agentId = '' }) {
   // family gets their own first agent instead (or an empty box), never the demo's.
   // A link can name the agent (the demo tour does), which then stays as given.
   const [agentInput, setAgentInput] = useState(agentId || '1628');
+  // How to pay: test CCD on Concordium, or test USDC on Ethereum from the agent's linked address.
+  const [chain, setChain] = useState('concordium');
   useEffect(() => {
     let live = true;
     // Asked first, so a visitor who is not signed in never makes a call the API would refuse.
@@ -108,6 +111,9 @@ export default function StoreProduct({ itemId = '', agentId = '' }) {
 
   const look = lookOf(item.id, 'store');
   const price = ccd(item.priceMicroCcd);
+  // The shop's demo rate: 1 CCD of shelf price is 0.01 USDC.
+  const usdcPrice = (Number(item.priceMicroCcd) / 1e8).toFixed(2);
+  const onEth = chain === 'ethereum';
   const paying = state.phase === 'paying';
   const agentOk = /^\d{1,12}$/.test(agentInput.trim());
 
@@ -118,7 +124,7 @@ export default function StoreProduct({ itemId = '', agentId = '' }) {
     const id = agentInput.trim();
     setState({ phase: 'paying', tokenId: id });
     try {
-      const result = await buyWithAgent(id, item.id);
+      const result = await buyWithAgent(id, item.id, undefined, chain);
       setState({ phase: result.outcome === 'bought' ? 'sold' : 'refused', tokenId: id, result });
     } catch (error) {
       const known = BEFORE_PAYMENT[error.code];
@@ -145,7 +151,7 @@ export default function StoreProduct({ itemId = '', agentId = '' }) {
         {item.description || item.note ? <p style={{ margin: 0, fontSize: 17, lineHeight: 1.6, color: 'var(--kp-text-2)' }}>{item.description ?? item.note}</p> : null}
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
           <span style={{ font: '600 30px/1 Fraunces, serif' }}>
-            {price} <span style={{ font: "600 14px 'Work Sans', sans-serif", color: SOFT }}>CCD</span>
+            {onEth ? usdcPrice : price} <span style={{ font: "600 14px 'Work Sans', sans-serif", color: SOFT }}>{onEth ? 'USDC' : 'CCD'}</span>
           </span>
           <span style={{ font: "700 12px/1 'Work Sans', sans-serif", letterSpacing: '.08em', textTransform: 'uppercase', border: '1px dashed var(--kp-edge)', padding: '4px 6px', borderRadius: 4, color: SOFT }}>Testnet</span>
         </div>
@@ -154,7 +160,18 @@ export default function StoreProduct({ itemId = '', agentId = '' }) {
           {state.phase === 'pay' || paying ? (
             <form onSubmit={pay} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <strong style={{ fontSize: 17 }}>Pay with your agent</strong>
-              <p style={{ margin: 0, fontSize: 14, color: SOFT }}>Tell us which agent is buying. We’ll check its badge and its rules on Concordium before charging.</p>
+              <p style={{ margin: 0, fontSize: 14, color: SOFT }}>Tell us which agent is buying. We’ll check its badge and its rules on Concordium before charging{onEth ? ', even though the money moves on Ethereum' : ''}.</p>
+              <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <legend style={{ padding: 0, fontSize: 14, fontWeight: 600, marginBottom: 6 }}>Pay in</legend>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {[['concordium', 'CCD on Concordium'], ['ethereum', 'USDC on Ethereum']].map(([id, label]) => (
+                    <label key={id} style={{ flex: '1 1 150px', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px', borderRadius: 10, border: `1.5px solid ${chain === id ? INK : 'var(--kp-edge)'}`, background: chain === id ? 'var(--kp-bg)' : 'transparent', fontSize: 14, fontWeight: 600, cursor: paying ? 'not-allowed' : 'pointer' }}>
+                      <input type="radio" name="pay-chain" value={id} checked={chain === id} onChange={() => setChain(id)} disabled={paying} style={{ accentColor: INK }} />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <label htmlFor="agent-number" style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
                 Agent number
                 <input
@@ -179,7 +196,7 @@ export default function StoreProduct({ itemId = '', agentId = '' }) {
                 </button>
               </div>
               {paying ? (
-                <p role="status" style={{ margin: 0, fontSize: 13, color: SOFT }}>Checking the badge, then taking payment. On the test network this takes about half a minute. Please keep this page open.</p>
+                <p role="status" style={{ margin: 0, fontSize: 13, color: SOFT }}>{onEth ? 'Checking the badge on Concordium, then taking payment on Ethereum Sepolia.' : 'Checking the badge, then taking payment.'} On the test network this takes about half a minute. Please keep this page open.</p>
               ) : (
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, color: SOFT }}>
                   <span className="ic i-shield sm" aria-hidden="true"></span>
@@ -195,7 +212,7 @@ export default function StoreProduct({ itemId = '', agentId = '' }) {
                 <Mark ok />
                 <div>
                   <strong style={{ fontSize: 18 }}>Sold — thank you!</strong>
-                  <div style={{ fontSize: 14, color: SOFT }}>Paid {price} CCD by Agent #{tokenId}</div>
+                  <div style={{ fontSize: 14, color: SOFT }}>{state.result.chain === 'ethereum' ? `Paid ${state.result.paidUsdc} USDC on ${state.result.chainName} by Agent #${tokenId}` : `Paid ${price} CCD by Agent #${tokenId}`}</div>
                 </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '6px 16px', fontSize: 14, background: 'var(--kp-bg)', padding: '12px 14px', borderRadius: 10 }}>
@@ -216,6 +233,11 @@ export default function StoreProduct({ itemId = '', agentId = '' }) {
                 <a href={state.result.explorerUrl} target="_blank" rel="noreferrer" className="kp-link" style={{ font: MONO }}>
                   payment {shortHash(state.result.transaction)} ↗
                 </a>
+                {state.result.chain === 'ethereum' && state.result.auditUrl ? (
+                  <a href={state.result.auditUrl} target="_blank" rel="noreferrer" className="kp-link" style={{ font: MONO }}>
+                    Concordium record {shortHash(state.result.auditTransaction)} ↗
+                  </a>
+                ) : null}
                 <Link href="/store" className="kp-link">Back to the shop</Link>
               </div>
             </div>

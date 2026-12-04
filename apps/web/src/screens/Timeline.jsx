@@ -26,7 +26,8 @@ const csvCell = (value) => {
 function downloadCsv(rows) {
   const head = ['When (UTC)', 'Child and agent', 'What', 'Where', 'Amount (CCD)', 'Outcome', 'Rule checked', 'Transaction'];
   // Plain numbers and ISO times so a spreadsheet can sort and add them up.
-  const amount = (r) => (r.hasAmt ? r.amt.replace('−', '-').replace(/,/g, '') : '');
+  // USDC paid on another chain is not CCD, so it is left out of this column and named under "Where".
+  const amount = (r) => (r.hasAmt && r.cur !== 'USDC' ? r.amt.replace('−', '-').replace(/,/g, '') : '');
   const lines = rows.map((r) => [r.iso, r.who, r.what, r.where, amount(r), r.isRefused ? `Refused: ${r.reason.replace('— ', '')}` : 'Confirmed', r.rule, r.txUrl].map(csvCell).join(','));
   // The leading mark tells spreadsheet programs the file is UTF-8.
   const url = URL.createObjectURL(new Blob(['\uFEFF', [head.map(csvCell).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' }));
@@ -66,8 +67,14 @@ function Detail({ row, className = '', style }) {
       </dl>
       <div className="row between wrap">
         <span className="chain chain-ccd"><span className="glyph" aria-hidden="true"></span>Concordium testnet</span>
-        <ExplorerLink href={row.txUrl}>transaction {row.tx}</ExplorerLink>
+        <ExplorerLink href={row.txUrl}>{row.ext ? 'record' : 'transaction'} {row.tx}</ExplorerLink>
       </div>
+      {row.ext ? (
+        <div className="row between wrap">
+          <span className="t-sm t-2">Paid on {row.ext.chainName}</span>
+          {row.ext.url ? <ExplorerLink href={row.ext.url}>payment {row.ext.tx}</ExplorerLink> : <span className="t-xs t-3 t-mono">{row.ext.tx}</span>}
+        </div>
+      ) : null}
       {row.isRefused && row.k ? (
         <Link className="btn btn-secondary btn-sm" href={`/parent/agents/${row.k}`} style={{ alignSelf: 'flex-start' }}>
           Review {row.agentName}’s rules
@@ -170,7 +177,7 @@ export default function Timeline() {
                     <span className="tl-what">{r.what} {r.reason ? <span className="tl-reason">{r.reason}</span> : null}</span>
                     <span className="tl-meta">{r.metaWho}</span>
                     <span className="tl-right">
-                      {r.hasAmt ? <Amount value={r.amt} className={r.amtCls} /> : null}
+                      {r.hasAmt ? <Amount value={r.amt} className={r.amtCls} cur={r.cur} /> : null}
                       <span className="t-xs t-3 t-mono hide-phone">{r.tx}</span>
                     </span>
                   </button>

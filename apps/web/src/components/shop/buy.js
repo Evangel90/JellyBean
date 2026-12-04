@@ -15,15 +15,17 @@ function refused(code, status) {
  * Resolves with { outcome: 'bought', transaction, explorerUrl, item, balanceMicroCcd }
  * or { outcome: 'refused', reason, detail, auditTransaction, auditUrl, item }.
  * Rejects with an Error; `error.unsure` is true when a payment may have gone out anyway.
- * `shop` is 'outside' (the default) or 'family'.
+ * `shop` is 'outside' (the default) or 'family'. `chain` is 'concordium' (the default) or 'ethereum':
+ * the outside shop also takes test USDC on Ethereum, and then the answer carries `chainName`, `paidUsdc`
+ * and, for a sale, `auditUrl` (the record on Concordium) beside `explorerUrl` (the payment on Ethereum).
  */
-export async function buyWithAgent(tokenId, itemId, shop) {
+export async function buyWithAgent(tokenId, itemId, shop, chain) {
   let res;
   try {
     res = await fetch(`/api/agents/${encodeURIComponent(tokenId)}/buy`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', prefer: 'respond-async' },
-      body: JSON.stringify(shop && shop !== 'outside' ? { itemId, shop } : { itemId }),
+      body: JSON.stringify({ itemId, ...(shop && shop !== 'outside' ? { shop } : {}), ...(chain === 'ethereum' ? { chain } : {}) }),
     });
   } catch {
     throw Object.assign(new Error('The request could not be sent'), { unsure: false });

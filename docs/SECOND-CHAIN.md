@@ -1,7 +1,7 @@
 # Second chain: an Ethereum address that carries the agent's Concordium identity
 
 Status on 2 Dec 2026: **the identity link is live on Concordium testnet for both demo agents.**
-The payment on Ethereum Sepolia is not built, because it needs test funds we do not have (see "What remains").
+The payment on Ethereum Sepolia is built but has not settled once, because it needs test funds we do not have (see "The payment on Sepolia").
 
 ## What is proven on testnet
 
@@ -142,25 +142,61 @@ refused `unknown_agent`.
 - **The key is bound to the parent's account, not to the agent's.** CIS-8 says "the parent controls this key";
   the agent's record then points at it. That is the accountability we want, but it means the parent, not the
   agent, is the registered owner of the key.
-- **No spend history on Concordium yet for EVM payments.** A Sepolia payment carries no memo. The plan is an audit
-  record on Concordium carrying the Sepolia transaction hash; not built.
 
-## What remains: the payment on Sepolia
+## The payment on Sepolia
 
-Not built and not tested. It needs:
+Status on 4 Dec 2026: **built, and checked as far as it can be without test funds. No payment has settled yet.**
 
-1. **Test funds** (figures and faucet behaviour are from memory, not checked today):
-   - Test USDC for each paying agent address: 1 USDC each is plenty for a demo with items priced at cents.
-     Circle's faucet (https://faucet.circle.com, choose Ethereum Sepolia) hands out test USDC per address every few hours.
-     Sepolia USDC contract: `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238`.
-   - Sepolia ETH for whoever submits the transfer. With x402's `exact` scheme the payer only signs; the
-     facilitator pays gas. If we run our own facilitator it needs about 0.01 to 0.05 Sepolia ETH
-     (Google Cloud Web3 faucet, the pk910 proof-of-work faucet, or Alchemy's faucet, which asks for a mainnet balance).
-     The agents themselves need no ETH.
-2. A priced route in `merchant-outside` settled on Sepolia in test USDC (`@x402/evm`), with `checkEvmPayer`
-   in front of it using the key recovered from the payment signature.
-3. A CCD price for each item (or a fixed demo rate) so the limit can be applied.
-4. An audit record on Concordium carrying the Sepolia transaction hash, so the parent's timeline shows the purchase.
+### How it works
+
+1. The agent asks the shop for an item at `GET /evm/items/:id`, showing its badge and the Ethereum address that will pay.
+2. The shop's guard (`sellEvm` in `packages/guard/src/evm.ts`) checks the parent's rules on Concordium and answers 402
+   with the price in USDC. A refusal here is signed by the shop and recorded on the agent's Concordium account.
+3. The agent signs a USDC transfer authorisation (EIP-3009, the x402 `exact` scheme) with its linked Ethereum key. It
+   sends no transaction and needs no ETH.
+4. The guard recovers the public key from that signature, finds the agent the key is linked to, and checks the rules
+   again. Nothing the buyer typed is trusted for identity.
+5. The facilitator (`apps/api/src/evmpay.ts`, `POST /facilitator/evm/verify` and `/settle`) checks the payment, checks
+   on Concordium that the payer is a registered agent that is active and not paused, submits
+   `transferWithAuthorization` to the USDC contract and pays the gas.
+6. The facilitator then writes a zero-amount memo transfer to the agent's Concordium account:
+   `{ t: "buy", a, i, x: <Sepolia transaction>, n: "eip155:11155111", u: <USDC units> }`. The parent's timeline shows it
+   as a purchase paid in USDC, with links to both chains. The timeline accepts such a record only from the audit account.
+
+The agent's side is `buyItemEvm` in `packages/evm/src/buyer.ts`. The API buys with `POST /agents/:tokenId/buy`
+and `"chain": "ethereum"`. In the web app, the demo shop's product page has a "Pay in" choice.
+
+### What has been run
+
+- Live, on the Ethereum route, through the API, the shop and the guard: Pip buying a 50 CCD console is refused
+  `over_cap`; Bean (paused) is refused `paused`. Both refusals were written to Concordium
+  ([over the limit](https://ccdexplorer.io/testnet/transaction/370679c838f059bd3a1a9dea54a51425852ac5d866ef7989e1ec70fc33206e10),
+  [paused](https://ccdexplorer.io/testnet/transaction/6c1c06e3d85482df62ab8f0c4b5c84adf99e92ba53de2944536db9e63994784e)).
+- An allowed purchase reaches the facilitator and stops at `insufficient_funds`, because the agent's address holds no USDC.
+- A payment signed by Pip's key was dry-run against the real Sepolia USDC contract: it gets past the contract's
+  signature check and reverts only with "transfer amount exceeds balance". The same payment with the amount changed
+  reverts with "invalid signature".
+- Unit tests cover the payment checks (`packages/evm/src/pay.test.ts`).
+
+**Not run:** a settled payment, the Concordium record that follows it, and that record in the timeline.
+
+### What it needs to settle a payment
+
+| What | Address | From where |
+|---|---|---|
+| Test USDC for each paying agent (1 USDC is plenty: a 1 CCD item is 0.01 USDC) | Pip `0x46185C43daA6D8dCDCa3d7451f8D2643D55a11aA`, Bean `0xBb76dBC3eDe7937DBCC57E77dF56A006759d3015` | https://faucet.circle.com, choose Ethereum Sepolia |
+| Sepolia ETH for gas (0.01 is plenty) | the facilitator, `GET /facilitator/evm/supported` names it (on this machine `0x656582cDB43c91b49BbF10C7f35d3EA13c1015F5`) | Google Cloud's Web3 faucet, or any Sepolia faucet |
+
+The facilitator's and the demo shop's Ethereum keys are made on first use and kept in `.secrets/evm-keys.json` under
+`services`, so they differ per deployment.
+
+### Limits
+
+- **Prices.** The shop's USDC price is its CCD price times a fixed demo rate (`JB_USDC_PER_CCD`, default 0.01). The
+  parent's limit is still checked against the CCD price. A real shop would set USDC prices and convert for the check.
+- **The record is written after the money moves.** If the Concordium write fails, the sale stands and the answer says
+  the record is missing. A retry queue is not built.
+- **Our own facilitator.** It follows the x402 `exact` payload for EVM chains but is not the stock `@x402/evm` one.
 
 **Fallback: Base Sepolia.** The public x402 test facilitator is known to serve Base Sepolia, which removes the
 need for our own facilitator and its ETH; Circle's faucet also serves Base Sepolia (USDC

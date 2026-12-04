@@ -96,9 +96,12 @@ export function toRow(event, agent) {
     : event.reason === 'returned' ? 'Balance returned to the family jar'
     : 'Allowance received';
   const micro = BigInt(event.amountMicroCcd ?? '0');
-  const amt = event.type === 'refused' ? '' : micro < 0n ? `−${ccd(micro)}` : event.type === 'goal' ? ccd(micro) : `+${ccd(micro)}`;
+  // A purchase paid on another chain (USDC on Ethereum): the Concordium record carries no CCD, it points to the payment.
+  const ext = event.type === 'buy' && event.external ? event.external : null;
+  const amt = ext ? (ext.paidUsdc ? `−${ext.paidUsdc}` : '') : event.type === 'refused' ? '' : micro < 0n ? `−${ccd(micro)}` : event.type === 'goal' ? ccd(micro) : `+${ccd(micro)}`;
+  const cur = ext ? 'USDC' : 'CCD';
   const who = agent?.profile ? `${agent.profile.child} · ${agent.profile.agent}` : `Agent #${event.tokenId ?? ''}`;
-  const where = event.shop ?? (event.type === 'earn' ? 'Lessons' : '');
+  const where = ext ? ext.chainName : event.shop ?? (event.type === 'earn' ? 'Lessons' : '');
   return {
     id: event.transaction,
     k: agent?.tokenId ?? event.tokenId,
@@ -117,8 +120,11 @@ export function toRow(event, agent) {
     full: fullTime(event.time),
     amt,
     hasAmt: amt !== '',
-    amtText: amt === '' ? 'Not recorded' : `${amt} CCD`,
-    amtCls: micro < 0n ? 'neg' : event.type === 'goal' ? '' : 'pos',
+    amtText: amt === '' ? 'Not recorded' : `${amt} ${cur}`,
+    cur,
+    amtCls: ext || micro < 0n ? 'neg' : event.type === 'goal' ? '' : 'pos',
+    // The payment itself, when it was made on another chain.
+    ext: ext ? { chainName: ext.chainName, url: ext.explorerUrl, tx: shortHash(ext.transaction) } : null,
     tx: shortHash(event.transaction),
     txUrl: event.explorerUrl,
     isRefused: Boolean(refusal),
