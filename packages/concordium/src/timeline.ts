@@ -15,6 +15,8 @@ export interface TimelineEvent {
   counterparty?: string;
   transaction: string;
   explorerUrl: string;
+  /** Set when the payment itself was made on another chain; this record on Concordium only points to it. */
+  external?: { network: string; transaction: string; amount?: string };
 }
 
 interface ProxyTx {
@@ -65,6 +67,7 @@ function toEvent(tx: ProxyTx, memo: JellyMemo, agentAddress: string): TimelineEv
     counterparty: refused ? memo.m : outgoing ? tx.details.transferDestination : tx.details.transferSource,
     transaction: tx.transactionHash,
     explorerUrl: explorerTx(tx.transactionHash),
+    ...(memo.x && memo.n ? { external: { network: memo.n, transaction: memo.x, amount: memo.u } } : {}),
   };
 }
 
@@ -102,6 +105,8 @@ export async function agentTimeline(opts: { tokenId: string; agentAddress: strin
     const memo = decodeMemo(tx.details.memo);
     if (!memo || memo.a !== opts.tokenId) continue;
     if (memo.t === 'refused' && tx.details.transferSource !== opts.auditAddress) continue;
+    // A purchase made on another chain is vouched for by the audit account that settled it, and no one else.
+    if (memo.x && tx.details.transferSource !== opts.auditAddress) continue;
     events.push(toEvent(tx, memo, opts.agentAddress));
   }
   return events.sort((a, b) => b.time.localeCompare(a.time));

@@ -1,7 +1,7 @@
 // An independent shop. It has its own receiving account and no access to JellyBean's database.
 // Everything it knows about a buyer comes from the badge the agent presents and the chain.
 import express from 'express';
-import { sell, type GuardConfig, type Item } from '@jellybean/guard';
+import { sell, sellEvm, type EvmSellConfig, type GuardConfig, type Item } from '@jellybean/guard';
 
 /** A catalogue entry: what the guard needs to decide, plus the words the shop window shows. */
 export interface Listing extends Item {
@@ -68,7 +68,15 @@ export const CATALOGUE: Listing[] = [
   },
 ];
 
-export function createMerchant(config: GuardConfig) {
+/**
+ * The shop's price in USDC units (6 decimals) for an item priced in CCD. A fixed rate for the demo
+ * (JB_USDC_PER_CCD, default 0.01, so a 1 CCD book is 0.01 USDC); a real shop would set its own prices.
+ */
+const USDC_PER_CCD = Number(process.env.JB_USDC_PER_CCD ?? 0.01);
+export const usdcPrice = (item: Item) => BigInt(Math.max(1, Math.round(Number(item.priceMicroCcd) * USDC_PER_CCD)));
+
+/** `evm` is left out by a shop that only takes CCD. */
+export function createMerchant(config: GuardConfig, evm?: { payTo: string; network: string; asset: string; chain: string }) {
   const app = express();
 
   app.get('/items', (_req, res) => {
@@ -92,6 +100,28 @@ export function createMerchant(config: GuardConfig) {
       (item) => `Order confirmed: ${item.name}`,
     ),
   );
+
+  if (evm) {
+    const evmConfig: GuardConfig & EvmSellConfig = { ...config, evmPayTo: evm.payTo, usdcPrice };
+    // The same shelf, priced in USDC and paid on an EVM chain. The parent's rules are checked the same way.
+    app.get('/evm/items', (_req, res) => {
+      res.json({
+        chain: evm.chain,
+        network: evm.network,
+        asset: evm.asset,
+        payTo: evm.payTo,
+        items: CATALOGUE.map((i) => ({ id: i.id, name: i.name, usdc: usdcPrice(i).toString(), priceMicroCcd: i.priceMicroCcd.toString(), minAge: i.minAge ?? null, note: i.note })),
+      });
+    });
+    app.get(
+      '/evm/items/:id',
+      sellEvm(
+        evmConfig,
+        (req) => CATALOGUE.find((i) => i.id === req.params.id),
+        (item) => `Order confirmed: ${item.name}`,
+      ),
+    );
+  }
 
   return app;
 }

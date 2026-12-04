@@ -29,6 +29,7 @@ import { familyItemNames, familyShopRoutes } from './familyshop.ts';
 import { chatRoutes } from './chat.ts';
 import { childPinRoutes } from './childpin.ts';
 import { evmRoutes } from './evm.ts';
+import { evmFacilitatorRoutes } from './evmpay.ts';
 import { proofRoutes } from './proof.ts';
 import { apiKeyGuard } from './auth.ts';
 import { existsSync, readdirSync } from 'node:fs';
@@ -97,6 +98,9 @@ export function createApi() {
       res.json({ success: false, errorReason: String((err as Error).message ?? err) });
     }
   });
+
+  // Payments on an EVM chain: verify, settle (this service pays the gas) and record on Concordium.
+  app.use('/facilitator', evmFacilitatorRoutes(sponsor, inOrder));
 
   // A merchant account's public keys, read from chain and kept for a few minutes.
   const keyCache = new Map<string, { at: number; keys: string[] }>();

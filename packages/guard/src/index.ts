@@ -186,7 +186,7 @@ async function facilitatorExtra(url: string): Promise<Record<string, unknown>> {
   return extra;
 }
 
-async function post<T>(url: string, body: unknown): Promise<T> {
+export async function post<T>(url: string, body: unknown): Promise<T> {
   const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   return (await res.json()) as T;
 }
@@ -203,7 +203,7 @@ async function reportRefusal(config: GuardConfig, decision: Extract<Decision, { 
   }
 }
 
-async function sendRefusal(res: Response, config: GuardConfig, decision: Extract<Decision, { ok: false }>, item: Item) {
+export async function sendRefusal(res: Response, config: GuardConfig, decision: Extract<Decision, { ok: false }>, item: Item) {
   const auditTransaction = await reportRefusal(config, decision, item);
   res.status(403).json({ refused: true, reason: decision.reason, detail: decision.detail, item: { id: item.id, name: item.name }, auditTransaction });
 }

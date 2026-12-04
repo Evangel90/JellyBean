@@ -14,6 +14,7 @@ import {
   type LinkProgress,
   type LinkedKey,
 } from '@jellybean/evm';
+import { EVM_PAY, usdc, usdcBalanceOf } from '@jellybean/evm';
 import { cached, clearCache, findAgent, profileOf } from './family.ts';
 import { currentFamily, describedAs } from './family-context.ts';
 import { canSign, fail, inOrder } from './shared.ts';
@@ -57,6 +58,8 @@ export function evmRoutes() {
       chain: linked?.namespace ?? null,
       linkedTransaction: transaction,
       concordiumExplorerUrl: transaction ? explorerTx(transaction) : null,
+      // What the address can pay with on the EVM chain: test USDC. Null when that chain did not answer.
+      pay: linked ? { chainName: EVM_PAY.name, network: EVM_PAY.network, usdc: await usdcBalanceOf(linked.address).then(usdc, () => null) } : null,
     };
   };
 

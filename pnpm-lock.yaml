@@ -64,6 +64,9 @@ importers:
       '@jellybean/concordium':
         specifier: workspace:*
         version: link:../../packages/concordium
+      '@jellybean/evm':
+        specifier: workspace:*
+        version: link:../../packages/evm
       '@jellybean/guard':
         specifier: workspace:*
         version: link:../../packages/guard

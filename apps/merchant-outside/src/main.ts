@@ -1,4 +1,5 @@
 import { account, simulatedProofAllowed } from '@jellybean/concordium';
+import { EVM_PAY, serviceAddress } from '@jellybean/evm';
 import { createMerchant } from './server.ts';
 
 // The shop's own account. It receives payments and signs the refusal reports the shop sends to the facilitator.
@@ -16,8 +17,11 @@ const requireAdultProof = process.env.REQUIRE_ADULT_PROOF === '1';
 const trustedVerifiers = process.env.TRUSTED_VERIFIERS?.split(',').map((address) => address.trim()).filter(Boolean);
 const allowSimulatedProof = simulatedProofAllowed();
 
-createMerchant({ payTo, facilitatorUrl, requireAdultProof, trustedVerifiers, allowSimulatedProof, signer: merchant }).listen(port, () =>
+// Where the shop is paid in USDC on the EVM chain. Its own address, or one made and kept for the demo.
+const evmPayTo = process.env.MERCHANT_EVM_ADDRESS ?? serviceAddress('merchantOutside');
+
+createMerchant({ payTo, facilitatorUrl, requireAdultProof, trustedVerifiers, allowSimulatedProof, signer: merchant }, { payTo: evmPayTo, network: EVM_PAY.network, asset: EVM_PAY.usdc, chain: EVM_PAY.name }).listen(port, () =>
   console.log(
-    `Outside merchant on http://localhost:${port}, paid to ${payTo}. Adult proof ${requireAdultProof ? `required${allowSimulatedProof ? ' (simulated proofs accepted: testing only)' : ''}` : 'not required'}.`,
+    `Outside merchant on http://localhost:${port}, paid to ${payTo} (CCD) and ${evmPayTo} (USDC on ${EVM_PAY.name}). Adult proof ${requireAdultProof ? `required${allowSimulatedProof ? ' (simulated proofs accepted: testing only)' : ''}` : 'not required'}.`,
   ),
 );

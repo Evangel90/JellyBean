@@ -13,7 +13,8 @@ interface StoredKey {
   privateKey: `0x${string}`;
   address: string;
 }
-type KeyFile = { agents: Record<string, StoredKey> };
+/** `services` holds keys that belong to no agent: the facilitator that pays gas, and the demo shop's receiving address. */
+type KeyFile = { agents: Record<string, StoredKey>; services?: Record<string, StoredKey> };
 
 /** The public half of an agent's Ethereum key. */
 export interface EvmKey {
@@ -25,9 +26,9 @@ export interface EvmKey {
 }
 
 function read(dir: string): KeyFile {
-  if (!fs.existsSync(keyFile(dir))) return { agents: {} };
+  if (!fs.existsSync(keyFile(dir))) return { agents: {}, services: {} };
   const file = JSON.parse(fs.readFileSync(keyFile(dir), 'utf8')) as Partial<KeyFile>;
-  return { agents: file.agents ?? {} };
+  return { agents: file.agents ?? {}, services: file.services ?? {} };
 }
 
 function write(file: KeyFile, dir: string): void {
@@ -83,4 +84,35 @@ export async function personalSign(tokenId: string, bytesHex: string, dir = SECR
   if (!/^([0-9a-f]{2})+$/i.test(bytesHex)) throw new Error('The bytes to sign must be hex.');
   const signature = await privateKeyToAccount(stored.privateKey).signMessage({ message: { raw: `0x${bytesHex}` } });
   return signature.slice(2);
+}
+
+/**
+ * Signs EIP-712 typed data with the agent's Ethereum key (how a USDC payment is authorised).
+ * Returns the signature as 0x-prefixed hex: r, s, v.
+ */
+export async function signTypedDataFor(tokenId: string, typedData: Parameters<ReturnType<typeof privateKeyToAccount>['signTypedData']>[0], dir = SECRETS_DIR): Promise<`0x${string}`> {
+  const stored = read(dir).agents[tokenId];
+  if (!stored) throw new Error(`No Ethereum key is held for agent ${tokenId}.`);
+  return privateKeyToAccount(stored.privateKey).signTypedData(typedData);
+}
+
+/** The address of a service key (for example "facilitator"), created and saved on first use. Always in .secrets. */
+export function serviceAddress(name: string): string {
+  return serviceSigner(name).address;
+}
+
+/**
+ * The signer for a service key, for sending transactions. Only pay.ts uses it; it is exported so that
+ * module can, and must not be handed to a route or logged.
+ */
+export function serviceSigner(name: string) {
+  if (!/^[a-zA-Z][a-zA-Z0-9-]{0,40}$/.test(name)) throw new Error('A service key needs a simple name.');
+  const file = read(SECRETS_DIR);
+  file.services ??= {};
+  if (!file.services[name]) {
+    const privateKey = generatePrivateKey();
+    file.services[name] = { privateKey, address: privateKeyToAccount(privateKey).address };
+    write(file, SECRETS_DIR);
+  }
+  return privateKeyToAccount(file.services[name].privateKey);
 }

@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { account, balanceOf, buyItem, explorerTx, loadState, registry } from '@jellybean/concordium';
+import { EVM_PAY, buyItemEvm, evmTxUrl, usdc, usdcBalanceOf } from '@jellybean/evm';
 import { clearCache } from './family.ts';
 import { familyItems } from './familyshop.ts';
 import { currentFamily } from './family-context.ts';
@@ -100,7 +101,7 @@ export function shopRoutes() {
   });
 
   /** Runs one purchase to its end. Never throws: the answer is always a status and a JSON body. */
-  async function purchase(tokenId: string, itemId: string, shopId: ShopId): Promise<{ status: number; body: Record<string, unknown> }> {
+  async function purchase(tokenId: string, itemId: string, shopId: ShopId, chain: 'concordium' | 'ethereum' = 'concordium'): Promise<{ status: number; body: Record<string, unknown> }> {
     try {
       const shop = SHOPS[shopId];
       const item: ShopItem | undefined = (shopId === 'family' ? familyItems() : await outsideItems()).find((i) => i.id === itemId);
@@ -112,6 +113,32 @@ export function shopRoutes() {
       if (!record.agent_wallet || !record.token_address) return { status: 409, body: { error: 'agent_has_no_wallet' } };
       const agent = heldAccount(record.agent_wallet);
       if (!agent) return { status: 409, body: { error: 'agent_key_not_held' } };
+
+      // The same shop, paid in test USDC on the EVM chain from the agent's linked Ethereum address.
+      if (chain === 'ethereum') {
+        const paid = await inOrder(`evm:${tokenId}`, () =>
+          buyItemEvm({ url: `${merchantUrl}/evm/items/${encodeURIComponent(item.id)}`, tokenId, badge: record.token_address!, keysDir: currentFamily().dir }),
+        );
+        if (paid.outcome !== 'error') clearCache();
+        const on = { chain: 'ethereum', network: EVM_PAY.network, chainName: EVM_PAY.name };
+        if (paid.outcome === 'bought') {
+          const usdcBalance = await usdcBalanceOf(paid.payer).then(String, () => null);
+          return {
+            status: 200,
+            body: {
+              outcome: 'bought', ...on, transaction: paid.transaction, explorerUrl: evmTxUrl(paid.transaction), paidUsdc: usdc(paid.amount), usdcBalance,
+              // The record on the agent's Concordium account that points to the payment.
+              auditTransaction: paid.auditTransaction ?? null, auditUrl: paid.auditTransaction ? explorerTx(paid.auditTransaction) : null, item, shop,
+            },
+          };
+        }
+        if (paid.outcome === 'refused') {
+          return { status: 200, body: { outcome: 'refused', ...on, reason: paid.reason, detail: paid.detail, auditTransaction: paid.auditTransaction ?? null, auditUrl: paid.auditTransaction ? explorerTx(paid.auditTransaction) : null, item, shop } };
+        }
+        console.error('shop error (evm):', paid.status, paid.body);
+        const why = (paid.body as { error?: string } | null)?.error;
+        return { status: paid.status === 409 ? 409 : 502, body: { error: why ?? `The shop answered HTTP ${paid.status} and the purchase did not go through` } };
+      }
 
       // Every family has its own shelf in the family shop, so the agent says whose shop it is buying from.
       const url = shopId === 'family' ? `${familyUrl}/items/${encodeURIComponent(item.id)}?family=${encodeURIComponent(currentFamily().id)}` : `${merchantUrl}/items/${encodeURIComponent(item.id)}`;
@@ -159,15 +186,19 @@ export function shopRoutes() {
 
   router.post('/agents/:tokenId/buy', async (req, res) => {
     const tokenId = req.params.tokenId;
-    const body = (req.body ?? {}) as { itemId?: unknown; shop?: unknown };
+    const body = (req.body ?? {}) as { itemId?: unknown; shop?: unknown; chain?: unknown };
     const itemId = body.itemId;
     // Which shop to buy from. Left out, it is the outside shop, as before.
     const shopId = body.shop === undefined ? 'outside' : body.shop;
     if (!/^\d{1,12}$/.test(tokenId)) return void res.status(400).json({ error: 'invalid_token_id' });
-    if (typeof itemId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(itemId) || Object.keys(body).some((key) => key !== 'itemId' && key !== 'shop')) {
+    if (typeof itemId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(itemId) || Object.keys(body).some((key) => key !== 'itemId' && key !== 'shop' && key !== 'chain')) {
       return void res.status(400).json({ error: 'invalid_request' });
     }
     if (shopId !== 'outside' && shopId !== 'family') return void res.status(400).json({ error: 'unknown_shop' });
+    // Which chain to pay on. Left out, it is Concordium. Only the outside shop takes USDC on Ethereum.
+    const chain = body.chain === undefined ? 'concordium' : body.chain;
+    if (chain !== 'concordium' && chain !== 'ethereum') return void res.status(400).json({ error: 'unknown_chain' });
+    if (chain === 'ethereum' && shopId !== 'outside') return void res.status(400).json({ error: 'shop_does_not_take_ethereum' });
     if (!canSign()) return void res.status(403).json({ error: 'agent_keys_not_held_here' });
 
     if (/\brespond-async\b/i.test(req.header('prefer') ?? '')) {
@@ -176,13 +207,13 @@ export function shopRoutes() {
       const purchaseId = randomUUID();
       const ticket: { at: number; tokenId: string; answer?: { status: number; body: Record<string, unknown> } } = { at: Date.now(), tokenId };
       tickets.set(purchaseId, ticket);
-      void purchase(tokenId, itemId, shopId).then((answer) => {
+      void purchase(tokenId, itemId, shopId, chain).then((answer) => {
         ticket.answer = answer;
       });
       return void res.status(202).json({ status: 'pending', purchaseId });
     }
 
-    const answer = await purchase(tokenId, itemId, shopId);
+    const answer = await purchase(tokenId, itemId, shopId, chain);
     res.status(answer.status).json(answer.body);
   });
 

@@ -18,6 +18,7 @@ import {
   type Account,
   type TimelineEvent,
 } from '@jellybean/concordium';
+import { EVM_PAY, evmTxUrl, usdc } from '@jellybean/evm';
 
 interface RegistryRecord {
   external_reference?: unknown;
@@ -188,7 +189,11 @@ export function familyRoutes(deps: { sponsor: Account; shopNames: Record<string,
     return events.map((e) => ({
       ...e,
       itemName: e.itemId ? names[e.itemId] : undefined,
-      shop: e.counterparty ? (e.counterparty === treasury.address ? 'Family jar' : deps.shopNames[e.counterparty]) : undefined,
+      shop: e.external ? undefined : e.counterparty ? (e.counterparty === treasury.address ? 'Family jar' : deps.shopNames[e.counterparty]) : undefined,
+      // A purchase paid on another chain: where to see the payment itself, and what it cost there.
+      ...(e.external
+        ? { external: { ...e.external, chainName: e.external.network === EVM_PAY.network ? EVM_PAY.name : e.external.network, explorerUrl: e.external.network === EVM_PAY.network ? evmTxUrl(e.external.transaction) : null, paidUsdc: e.external.amount ? usdc(e.external.amount) : null } }
+        : {}),
     }));
   }
 

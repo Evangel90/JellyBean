@@ -18,6 +18,10 @@ export interface JellyMemo {
   x?: string;
   /** Account address of the merchant that refused, refusals only. */
   m?: string;
+  /** The network the external transaction is on, CAIP-2 (for example "eip155:11155111"). With `x`. */
+  n?: string;
+  /** What was paid on that network, in the token's smallest unit (USDC has 6 decimals). With `x`. */
+  u?: string;
 }
 
 export const MAX_MEMO_BYTES = 256;

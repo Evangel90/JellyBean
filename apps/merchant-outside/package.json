@@ -3,11 +3,17 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "scripts": { "start": "tsx src/main.ts" },
+  "scripts": {
+    "start": "tsx src/main.ts"
+  },
   "dependencies": {
     "@jellybean/concordium": "workspace:*",
+    "@jellybean/evm": "workspace:*",
     "@jellybean/guard": "workspace:*",
     "express": "^5.1.0"
   },
-  "devDependencies": { "@types/express": "^5.0.0", "tsx": "^4.19.0" }
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "tsx": "^4.19.0"
+  }
 }
