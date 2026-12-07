@@ -1,7 +1,7 @@
 # Second chain: an Ethereum address that carries the agent's Concordium identity
 
 Status on 7 Dec 2026: **the identity link is live on Concordium testnet for both demo agents.**
-The payment on Ethereum Sepolia is built but has not settled once, because it needs test funds we do not have (see "The payment on Sepolia").
+A payment in USDC on Ethereum Sepolia has settled, with its record on Concordium (7 Dec, see "The payment on Sepolia").
 
 ## What is proven on testnet
 
@@ -144,7 +144,8 @@ refused `unknown_agent`.
 
 ## The payment on Sepolia
 
-Status on 4 Dec 2026: **built, and checked as far as it can be without test funds. No payment has settled yet.**
+Status on 7 Dec 2026: **settled once, end to end.** Pip (agent 1645) bought a 1 CCD book for 0.01 USDC:
+[payment on Sepolia](https://sepolia.etherscan.io/tx/0xe9efa7d7c40b78b39c407a49f846d5e4f960205194a23dbc9181b86f86c8c334), [record on Concordium](https://ccdexplorer.io/testnet/transaction/d26f638e3ec27d68c08970dc4a56d8ba6b59fcc0644f72389a3ac0bc1687733b). The parent's timeline shows it as a purchase with both links.
 
 ### How it works
 
@@ -171,15 +172,20 @@ and `"chain": "ethereum"`. In the web app, the demo shop's product page has a "P
   `over_cap`; Bean (paused) is refused `paused`. Both refusals were written to Concordium
   ([over the limit](https://ccdexplorer.io/testnet/transaction/370679c838f059bd3a1a9dea54a51425852ac5d866ef7989e1ec70fc33206e10),
   [paused](https://ccdexplorer.io/testnet/transaction/6c1c06e3d85482df62ab8f0c4b5c84adf99e92ba53de2944536db9e63994784e)).
-- An allowed purchase reaches the facilitator and stops at `insufficient_funds`, because the agent's address holds no USDC.
+- Before the agents were funded, an allowed purchase reached the facilitator and stopped at `insufficient_funds`.
 - A payment signed by Pip's key was dry-run against the real Sepolia USDC contract: it gets past the contract's
   signature check and reverts only with "transfer amount exceeds balance". The same payment with the amount changed
   reverts with "invalid signature".
 - Unit tests cover the payment checks (`packages/evm/src/pay.test.ts`).
 
-**Not run:** a settled payment, the Concordium record that follows it, and that record in the timeline.
+- 7 Dec: `POST /agents/1645/buy` with `"chain": "ethereum"` answered `bought`. The USDC moved on Sepolia, the facilitator paid the gas, the
+  memo record was written to Pip's Concordium account, and `GET /agents/1645/timeline` returns it with the Sepolia transaction.
+
+**Not run:** a purchase by Bean, a purchase from the web page's "Pay in" choice, and Base Sepolia.
 
 ### What it needs to settle a payment
+
+On this machine both are in place (7 Dec): each agent holds about 20 test USDC and the facilitator 0.01 Sepolia ETH. A new deployment makes its own facilitator key and needs its own ETH.
 
 | What | Address | From where |
 |---|---|---|

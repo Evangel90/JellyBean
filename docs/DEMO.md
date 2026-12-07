@@ -38,5 +38,5 @@ Every step below is something the build does today on testnet, except where mark
 
 - The 18+ proof on chain is real and was checked by Concordium's verifier service, but a script holding the test parent's keys made it. Say that. The wallet flow is connected; do not say a wallet did it unless you have run it in the wallet.
 - Do not say the chat is AI unless `ANTHROPIC_API_KEY` is set and the screen no longer shows "simple mode".
-- Do not say payments work on a second chain unless a USDC purchase has settled on Sepolia and shows in the timeline. Until then, what is proven: an Ethereum key is bound to each agent's Concordium identity, and a shop can resolve an Ethereum payer to the agent's rules (`docs/SECOND-CHAIN.md`).
+- Second chain: one USDC purchase by Pip has settled on Ethereum Sepolia and shows in the timeline (links in `docs/SECOND-CHAIN.md`). Say it works on testnet with our own facilitator and a fixed demo exchange rate; do not call it production-ready. The deployed site has its own facilitator, which needs Sepolia ETH before it can do the same.
 - Keys are custodial in the demo family. A real family's parent signs in their own wallet; the server still holds agent keys. Say so if asked.

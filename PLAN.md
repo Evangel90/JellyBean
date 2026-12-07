@@ -30,7 +30,7 @@ The accountability layer for children's AI agents. A verified adult stands behin
 | Age proof bound to the proving account | Not stated in docs | Spike 3 |
 | How the agent's account is created and bound as `agentWallet` | **Proven on testnet.** Accounts derive from the platform identity; the agent key signs a wallet proof, the parent submits it. | Spike 4 |
 | Cross-chain key binding (CIS-8) on testnet | **Proven on testnet.** Both demo agents have an Ethereum key bound at `12801,0` and referenced from their registry record. | Spike 5, `docs/SECOND-CHAIN.md` |
-| x402 on Ethereum Sepolia | Built with USDC and our own facilitator. Refusals run live; **no payment has settled** (the agents hold no test USDC). | `docs/SECOND-CHAIN.md` |
+| x402 on Ethereum Sepolia | Built with USDC and our own facilitator. **Settled on testnet (7 Dec)**, with the record on Concordium. | `docs/SECOND-CHAIN.md` |
 | Recording a refusal with a data-only transaction | **Proven on testnet.** | Spike 1 |
 
 ## 3. Architecture

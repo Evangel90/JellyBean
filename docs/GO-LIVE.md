@@ -38,7 +38,7 @@ What it takes to move JellyBean from the testnet build to real families on Conco
 
 - Publish `@jellybean/guard` on npm with a hosted facilitator, so a shop adds one middleware call and an account.
 - Refusal reports are already signed by the shop's account and rate limited. Add an allow-list or a small stake for shops that report at volume.
-- Second chain: each demo agent's Ethereum key is bound to its registry identity (CIS-8) on testnet, and the guard applies the same rules to a shop paid in USDC on Ethereum Sepolia. Refusals on that route run live and are recorded on Concordium; a payment has not settled yet, for lack of test funds. Before mainnet: a real price source for converting a USDC price to the parent's CCD limit, and a retry queue for the Concordium record that follows a payment. See `docs/SECOND-CHAIN.md`.
+- Second chain: each demo agent's Ethereum key is bound to its registry identity (CIS-8) on testnet, and the guard applies the same rules to a shop paid in USDC on Ethereum Sepolia. Refusals on that route are recorded on Concordium, and one payment has settled end to end on testnet. Before mainnet: a real price source for converting a USDC price to the parent's CCD limit, and a retry queue for the Concordium record that follows a payment. See `docs/SECOND-CHAIN.md`.
 
 ## 6. Data and children's privacy
 
@@ -64,4 +64,4 @@ What it takes to move JellyBean from the testnet build to real families on Conco
 2. Postgres and the indexer.
 3. Stablecoin payments on testnet, then mainnet with a small pilot group.
 4. Guard on npm with the hosted facilitator.
-5. Second chain: settle payments, add the price source and the retry queue.
+5. Second chain: add the price source and the retry queue.
