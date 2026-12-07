@@ -70,8 +70,7 @@ describe('who may act as a family', () => {
     expect(newSandbox()).not.toBe(id);
     const sandbox = issueFamily(id);
     expect(familySession(sandbox, undefined, withPasscode)).toBe(id);
-    // With no passcode there are no sandboxes: the demo is the live family.
-    expect(familySession(sandbox, undefined, noPasscode)).toBeNull();
+    expect(familySession(sandbox, undefined, noPasscode)).toBe(id);
     for (const bad of ['sb-', 'sb-XYZ', `${id}0`, `sb-${'g'.repeat(24)}`, 'demo', parent]) expect(isSandbox(bad)).toBe(false);
     expect(() => issueFamily('sb-123')).toThrow();
     // A sandbox cookie cannot be turned into the live demo family.

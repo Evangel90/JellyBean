@@ -34,8 +34,11 @@ export function SandboxBanner({ kid = false }) {
     <div className="banner info" role="note" style={{ marginBottom: 20, alignItems: 'center', flexWrap: 'wrap' }}>
       <span className="ic i-info" aria-hidden="true"></span>
       <div style={{ flex: '1 1 240px' }}>
-        <strong>Demo sandbox.</strong> This is your own copy of the demo family. The agents, rules and shops are real, but every
-        payment and change is simulated: nothing is sent to a blockchain and nothing is spent.
+        <strong>Demo sandbox.</strong>{' '}
+        {family.liveDemo && !family.liveDemo.live && family.liveDemo.reasons?.length
+          ? <>The live demo cannot send real transactions right now ({family.liveDemo.reasons.join('; ')}), so you have your own copy instead. </>
+          : <>This is your own copy of the demo family. </>}
+        The agents, rules and shops are real, but every payment and change is simulated: nothing is sent to a blockchain and nothing is spent.
       </div>
       <button type="button" className="btn btn-ghost btn-sm" onClick={startOver} disabled={busy} style={{ flex: 'none' }}>
         {busy ? 'Starting over…' : 'Start over'}

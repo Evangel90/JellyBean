@@ -35,6 +35,7 @@ import { apiKeyGuard } from './auth.ts';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { SECRETS_DIR } from '@jellybean/concordium';
+import { demoStatus } from './demostatus.ts';
 import { DEMO, FAMILY_HEADER, currentFamily, family, familyIdOf, knownFamily, onFamilyForgotten, runAs, type Family } from './family-context.ts';
 import { walletAuthRoutes, walletRoutes } from './walletroutes.ts';
 
@@ -173,6 +174,9 @@ export function createApi() {
   };
   // Signing in with a wallet is how a family comes to exist, so it sits outside any family.
   app.use(walletAuthRoutes());
+
+  // Whether the live demo family can send real transactions now. The web app asks before opening the demo.
+  app.get('/demo/status', async (_req, res) => void res.json(await demoStatus()));
 
   // Everything below belongs to one family. Each family gets its own set of routers, built while
   // that family is "current", so the accounts and state files they hold are that family's own.

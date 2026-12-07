@@ -1,18 +1,32 @@
-// "Try the demo". Where a family passcode is set (any shared host), it opens a demo sandbox: a private
-// copy of the demo family in which every transaction is simulated, so a visitor can do anything without
-// spending or sending a thing. The real demo family, whose transactions are real, stays behind the passcode
-// (/sign-in/attempt); a browser that already has the passcode session gets it from here too. With no
-// passcode set (a developer's own machine) this opens the real demo family, as before.
+// "Try the demo". Opens the live demo family, whose transactions are real, whenever it can send them.
+// When it cannot (the API's /demo/status says it is out of test CCD, or the chain or the registry is
+// down), it opens a demo sandbox instead: a private copy of the demo family in which every transaction
+// is simulated, so the visitor can still try everything.
+//
+// Where a family passcode is set, the live family is behind it: "Try the demo" opens a sandbox, and a
+// browser that already has the passcode session gets the live family.
 //
 // `fresh` (in the JSON body or the form) starts a new sandbox in place of the one this browser has.
 // Answers JSON to a fetch and a redirect to a plain form post.
 import { NextResponse, type NextRequest } from 'next/server';
 import { DEMO_FAMILY, FAMILY_COOKIE, FAMILY_SECONDS, familyOf, isSandbox, issueFamily, newSandbox } from '@/lib/family';
 import { KID_COOKIE } from '@/lib/kidmode';
+import { api } from '@/lib/server-api';
 import { SESSION_COOKIE, cookieOptions, gate, overHttps, safeNext, signedIn } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 const headers = { 'cache-control': 'no-store' };
+
+/** Whether the live demo family can send real transactions now (the API checks balances and the chain). */
+async function liveDemoCanRun(): Promise<boolean> {
+  try {
+    const res = await api('/demo/status', {}, DEMO_FAMILY);
+    if (!res.ok) return false;
+    return ((await res.json()) as { live?: unknown }).live === true;
+  } catch {
+    return false;
+  }
+}
 
 export async function POST(request: NextRequest) {
   const wantsJson = (request.headers.get('content-type') ?? '').includes('application/json');
@@ -34,10 +48,13 @@ export async function POST(request: NextRequest) {
   const to = safeNext(next);
   const settings = gate();
   const current = familyOf(request.cookies.get(FAMILY_COOKIE)?.value);
+  const sandbox = () => (isSandbox(current) && !fresh ? current : newSandbox());
   let family: string;
-  if (!settings.on) family = DEMO_FAMILY;
-  else if (signedIn(request.cookies.get(SESSION_COOKIE)?.value, settings) && !fresh && !isSandbox(current)) family = DEMO_FAMILY;
-  else family = isSandbox(current) && !fresh ? current : newSandbox();
+  if (settings.on) {
+    family = signedIn(request.cookies.get(SESSION_COOKIE)?.value, settings) && !fresh && !isSandbox(current) ? DEMO_FAMILY : sandbox();
+  } else {
+    family = fresh ? newSandbox() : (await liveDemoCanRun()) ? DEMO_FAMILY : sandbox();
+  }
 
   const secure = overHttps(request.headers, request.nextUrl);
   const response = wantsJson

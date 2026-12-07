@@ -1,5 +1,6 @@
 // Routes for families that sign with the parent's own wallet: checking a sign-in signature,
 // setting a family up, and the queue of transactions waiting for the wallet.
+import { demoStatus } from './demostatus.ts';
 import { Router } from 'express';
 import { balanceOf, explorerAccount, verifyAccountSignature } from '@jellybean/concordium';
 import { DEMO, answerWallet, currentFamily, family, familyIdOf } from './family-context.ts';
@@ -42,6 +43,8 @@ export function walletRoutes() {
       demo: who.demo,
       /** A demo sandbox: a visitor's private copy of the demo family, where every transaction is simulated. */
       sandbox: Boolean(who.sandbox),
+      /** In a sandbox: why the live demo could not be used when it was opened (empty when the visitor chose the sandbox). */
+      ...(who.sandbox ? { liveDemo: await demoStatus() } : {}),
       /** 'server': this server signs for the parent (demo). 'wallet': the parent's wallet signs. */
       signing: who.demo ? 'server' : 'wallet',
       parent: { address: who.owner.address, url: explorerAccount(who.owner.address), balanceMicroCcd: balance },

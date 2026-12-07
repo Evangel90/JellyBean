@@ -3,7 +3,8 @@
 // There are three kinds (docs/FAMILIES.md). The demo family is the sample one whose keys the server
 // holds and whose transactions are real; where a family passcode is set, only the passcode opens it.
 // A demo sandbox ("sb-…") is a visitor's private copy of the demo family in which every transaction is
-// simulated: "Try the demo" makes one, with no passcode. A real family is one parent's Concordium account: the parent proves they hold it by signing a message in
+// simulated. "Try the demo" makes one when the live demo cannot send real transactions (it is out of
+// test CCD, or the chain cannot be reached), or, where a passcode is set, for anyone without it. A real family is one parent's Concordium account: the parent proves they hold it by signing a message in
 // their wallet (see lib/walletsignin.ts), and from then on their wallet signs their transactions.
 //
 // This file signs the cookie that says which one. The API proxy turns it into the `x-jb-family`
@@ -71,9 +72,6 @@ export function familySession(familyCookie: string | undefined, passcodeCookie: 
   const family = familyOf(familyCookie);
   if (!family) return null;
   if (family === DEMO_FAMILY && !signedIn(passcodeCookie, settings)) return null;
-  // Sandboxes only exist while the demo is behind a passcode. Without one, "Try the demo" opens the live
-  // demo family, so a browser still holding a sandbox cookie is asked to sign in again and lands there.
-  if (isSandbox(family) && !settings.on) return null;
   return family;
 }
 
