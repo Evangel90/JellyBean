@@ -221,8 +221,9 @@ function DemoChoice({ next, mode, initialError, autoFocus }) {
  * @param demo          how the demo opens here: 'open' | 'passcode' | 'setup' (server not configured)
  * @param initialError  a demo sign-in error carried back from a plain form post
  * @param startOnDemo   the visitor came for the demo, so the keyboard starts in its passcode field
+ * @param inDemo        this browser is already looking around the demo
  */
-export default function SignIn({ next = '/parent', demo = 'open', initialError = '', startOnDemo = false }) {
+export default function SignIn({ next = '/parent', demo = 'open', initialError = '', startOnDemo = false, inDemo = false }) {
   const theme = useTheme();
   return (
     <div className="jb" data-theme={theme} style={{ width: '100%', minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
@@ -238,6 +239,14 @@ export default function SignIn({ next = '/parent', demo = 'open', initialError =
           <h1 className="t-h1">Sign in</h1>
           <p className="t-lead">Use your own Concordium wallet to set up your family, or look around the demo family first.</p>
         </div>
+
+        {inDemo ? (
+          <div className="banner info" role="note" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="ic i-info" aria-hidden="true"></span>
+            <div style={{ flex: '1 1 220px' }}>You are looking around the demo. Connect your wallet below to set up your own family; that leaves the demo.</div>
+            <a className="btn btn-ghost btn-sm" href="/parent" style={{ flex: 'none' }}>Back to the demo</a>
+          </div>
+        ) : null}
 
         <WalletChoice next={next} />
         <DemoChoice next={next} mode={demo} initialError={initialError} autoFocus={startOnDemo} />
