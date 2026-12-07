@@ -567,7 +567,7 @@ export function allowanceRoutes() {
   // The weekly job. It only reads the settings file until something is actually due, then runs the
   // same payout as the button. Paused agents stay "due" and are looked at again on each check.
   // It is started once per family, inside that family's context, and its timers keep that context.
-  const schedulerOn = canSign() && process.env.JB_ALLOWANCE_JOB !== '0' && !process.env.VITEST;
+  const schedulerOn = canSign() && !currentFamily().sandbox && process.env.JB_ALLOWANCE_JOB !== '0' && !process.env.VITEST;
   const check = () => {
     try {
       const now = new Date();

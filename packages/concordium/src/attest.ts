@@ -9,6 +9,7 @@ import { DataBlob, TransactionExpiry, TransactionHash } from '@concordium/web-sd
 import { Transaction } from '@concordium/web-sdk/transactions';
 import { client, explorerTx } from './chain.ts';
 import { MAX_MEMO_BYTES } from './memo.ts';
+import { refuseRealSend } from './sim.ts';
 import type { Account } from './wallet.ts';
 
 /**
@@ -70,6 +71,7 @@ export function decodeAttestation(hex: string): AdultAttestation | undefined {
  * final. Returns the transaction hash, which is the value a parent writes to `jb.adultProof`.
  */
 export async function writeAttestation(verifier: Account, owner: string, proofReference: string): Promise<string> {
+  refuseRealSend('an 18+ attestation');
   const data = encodeAttestation({ v: 1, t: 'adult', o: owner, x: proofReference });
   const { nonce } = await client.getNextAccountNonce(verifier.accountAddress);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

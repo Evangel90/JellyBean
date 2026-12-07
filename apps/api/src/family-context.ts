@@ -9,11 +9,11 @@
 // AsyncLocalStorage, so code deep inside a route, or a job a route started, can ask for it.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Request } from 'express';
 import { AccountAddress } from '@concordium/web-sdk';
-import { SECRETS_DIR, account, confirmWalletCall, createAgentAccount, externalAccount, loadState, toWalletCall, type Account, type BuiltCall, type WalletCall } from '@jellybean/concordium';
+import { SECRETS_DIR, SimLedger, account, confirmWalletCall, createAgentAccount, externalAccount, loadState, toWalletCall, withSim, type Account, type BuiltCall, type WalletCall } from '@jellybean/concordium';
 
 export const FAMILY_HEADER = 'x-jb-family';
 export const DEMO = 'demo';
@@ -29,9 +29,14 @@ export interface PendingSignature {
 }
 
 export interface Family {
-  /** 'demo', or the parent's account address. */
+  /** 'demo', a sandbox id ('sb-…'), or the parent's account address. */
   id: string;
+  /** The server holds the parent's key: the demo family and its sandboxes. */
   demo: boolean;
+  /** A visitor's private copy of the demo family. Nothing it does is sent to a chain: see `sim`. */
+  sandbox?: boolean;
+  /** The sandbox's simulated ledger. Every transaction a sandbox sends goes here instead. */
+  sim?: SimLedger;
   /** The parent's account. In a real family its key is in the parent's wallet (`owner.external` is set). */
   owner: Account;
   /** The family jar: an account this server holds, which pays allowances, top-ups and lesson rewards. */
@@ -57,11 +62,15 @@ const isAddress = (value: string) => {
   }
 };
 
-/** The family named by a request, or null when the header is not 'demo' or a Concordium address. No header means the demo family. */
+/** A demo sandbox's id: "sb-" and 24 hex digits. The web app makes one for each visitor who tries the demo. */
+export const isSandboxId = (value: string): boolean => /^sb-[0-9a-f]{24}$/.test(value);
+
+/** The family named by a request, or null when the header is not 'demo', a sandbox id or a Concordium address. No header means the demo family. */
 export function familyIdOf(req: Pick<Request, 'headers'>): string | null {
   const raw = req.headers[FAMILY_HEADER];
   const value = (Array.isArray(raw) ? raw[0] : raw)?.trim();
   if (!value || value === DEMO) return DEMO;
+  if (isSandboxId(value)) return value;
   return isAddress(value) ? value : null;
 }
 
@@ -69,6 +78,61 @@ const jarName = (address: string) => `jar-${address}`;
 
 function demoFamily(): Family {
   return { id: DEMO, demo: true, owner: account('parent'), jar: account('treasury'), dir: SECRETS_DIR, cache: new Map(), pending: new Map() };
+}
+
+// ---- demo sandboxes ---------------------------------------------------------------------------
+
+export const SANDBOX_DIR = join(SECRETS_DIR, 'sandboxes');
+/** A sandbox is deleted this long after it was made. The web app's family cookie lasts 12 hours. */
+const SANDBOX_HOURS = 24;
+const MAX_SANDBOXES = Number(process.env.JB_MAX_SANDBOXES ?? 300);
+/** The demo family's own state files a sandbox starts from. Chat history and creation jobs start empty. */
+const SANDBOX_SEED = ['family.json', 'allowance.json', 'goals.json', 'lessons.json', 'familyshop.json', 'child-pins.json', 'proof.json'];
+
+const forgetters = new Set<(id: string) => void>();
+/** Called with a sandbox's id when it is deleted, so anything kept for it can be dropped. */
+export const onFamilyForgotten = (listener: (id: string) => void) => void forgetters.add(listener);
+
+/** Deletes sandboxes past their time and, past the limit, the oldest ones. */
+function pruneSandboxes(keep?: string): void {
+  if (!existsSync(SANDBOX_DIR)) return;
+  const all = readdirSync(SANDBOX_DIR)
+    .filter(isSandboxId)
+    .map((id) => ({ id, at: statSync(join(SANDBOX_DIR, id)).mtimeMs }))
+    .sort((a, b) => a.at - b.at);
+  const tooOld = Date.now() - SANDBOX_HOURS * 3_600_000;
+  const over = Math.max(0, all.length - MAX_SANDBOXES);
+  all.forEach(({ id, at }, i) => {
+    if (id === keep || (at >= tooOld && i >= over)) return;
+    rmSync(join(SANDBOX_DIR, id), { recursive: true, force: true });
+    families.delete(id);
+    for (const forget of forgetters) forget(id);
+  });
+}
+
+setInterval(() => {
+  try {
+    pruneSandboxes();
+  } catch (err) {
+    console.error('could not clear old demo sandboxes:', (err as Error).message);
+  }
+}, 3_600_000).unref();
+
+/** A visitor's private copy of the demo family: the same parent, children, agents and settings, with a simulated chain. */
+function sandboxFamily(id: string): Family {
+  const dir = join(SANDBOX_DIR, id);
+  if (!existsSync(dir)) {
+    pruneSandboxes();
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    for (const name of SANDBOX_SEED) if (existsSync(join(SECRETS_DIR, name))) copyFileSync(join(SECRETS_DIR, name), join(dir, name));
+    // The agents' Ethereum keys, so they can sign (simulated) USDC payments. Not the service keys.
+    const evm = join(SECRETS_DIR, 'evm-keys.json');
+    if (existsSync(evm)) {
+      const { agents } = JSON.parse(readFileSync(evm, 'utf8')) as { agents?: unknown };
+      writeFileSync(join(dir, 'evm-keys.json'), JSON.stringify({ agents: agents ?? {}, services: {} }), { mode: 0o600 });
+    }
+  }
+  return { id, demo: true, sandbox: true, sim: new SimLedger(join(dir, 'sim.json')), owner: account('parent'), jar: account('treasury'), dir, cache: new Map(), pending: new Map() };
 }
 
 async function realFamily(address: string): Promise<Family> {
@@ -93,7 +157,7 @@ async function realFamily(address: string): Promise<Family> {
 export function family(id: string): Promise<Family> {
   let hit = families.get(id);
   if (!hit) {
-    hit = id === DEMO ? Promise.resolve(demoFamily()) : realFamily(id);
+    hit = id === DEMO ? Promise.resolve(demoFamily()) : isSandboxId(id) ? Promise.resolve().then(() => sandboxFamily(id)) : realFamily(id);
     families.set(id, hit);
     hit.catch(() => families.delete(id));
   }
@@ -101,11 +165,13 @@ export function family(id: string): Promise<Family> {
 }
 
 /** True for the demo family and for a family that has signed in before. Looking does not create anything. */
-export const knownFamily = (id: string): boolean => id === DEMO || families.has(id) || existsSync(join(SECRETS_DIR, 'families', id));
+export const knownFamily = (id: string): boolean =>
+  id === DEMO || families.has(id) || existsSync(join(isSandboxId(id) ? SANDBOX_DIR : join(SECRETS_DIR, 'families'), id));
 
 /** Runs `work` as a family. Everything it awaits, and every job it starts, sees that family as current. */
 export function runAs<T>(who: Family, work: () => T): T {
-  return store.run(who, work);
+  // A sandbox's transactions, including those of every job started here, go to its simulated ledger.
+  return store.run(who, who.sim ? () => withSim(who.sim!, work) : work);
 }
 
 let fallback: Family | undefined;

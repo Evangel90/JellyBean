@@ -3,12 +3,13 @@
 // its own decision from the badge and the on-chain rules; this service cannot talk it into a sale.
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
-import { account, balanceOf, buyItem, explorerTx, loadState, registry } from '@jellybean/concordium';
+import { accountByAddress, balanceOf, buyItem, explorerTx, registry, simLedger } from '@jellybean/concordium';
 import { EVM_PAY, buyItemEvm, evmTxUrl, usdc, usdcBalanceOf } from '@jellybean/evm';
 import { clearCache } from './family.ts';
 import { familyItems } from './familyshop.ts';
 import { currentFamily } from './family-context.ts';
 import { canSign, inOrder } from './shared.ts';
+import { simulatedBuy, simulatedBuyEvm } from './sandbox-shop.ts';
 
 interface ShopItem {
   id: string;
@@ -80,8 +81,7 @@ export function shopRoutes() {
 
   /** The dev account whose address is the agent's registered wallet, if this service holds it. */
   function heldAccount(wallet: string) {
-    const name = Object.entries(loadState()?.accounts ?? {}).find(([, entry]) => entry.address === wallet)?.[0];
-    return name ? account(name) : undefined;
+    return accountByAddress(wallet);
   }
 
   router.get('/shops/outside/items', async (_req, res) => {
@@ -115,9 +115,13 @@ export function shopRoutes() {
       if (!agent) return { status: 409, body: { error: 'agent_key_not_held' } };
 
       // The same shop, paid in test USDC on the EVM chain from the agent's linked Ethereum address.
+      // In a demo sandbox the purchase is decided and paid here, in the sandbox's simulated ledger (sandbox-shop.ts).
+      const sandbox = simLedger() ? { shop: shopId, item, tokenId, badge: record.token_address, agent, merchantUrl } : null;
       if (chain === 'ethereum') {
         const paid = await inOrder(`evm:${tokenId}`, () =>
-          buyItemEvm({ url: `${merchantUrl}/evm/items/${encodeURIComponent(item.id)}`, tokenId, badge: record.token_address!, keysDir: currentFamily().dir }),
+          sandbox
+            ? simulatedBuyEvm(sandbox)
+            : buyItemEvm({ url: `${merchantUrl}/evm/items/${encodeURIComponent(item.id)}`, tokenId, badge: record.token_address!, keysDir: currentFamily().dir }),
         );
         if (paid.outcome !== 'error') clearCache();
         const on = { chain: 'ethereum', network: EVM_PAY.network, chainName: EVM_PAY.name };
@@ -142,9 +146,7 @@ export function shopRoutes() {
 
       // Every family has its own shelf in the family shop, so the agent says whose shop it is buying from.
       const url = shopId === 'family' ? `${familyUrl}/items/${encodeURIComponent(item.id)}?family=${encodeURIComponent(currentFamily().id)}` : `${merchantUrl}/items/${encodeURIComponent(item.id)}`;
-      const result = await inOrder(agent.address, () =>
-        buyItem({ url, agent, badge: record.token_address!, tokenId }),
-      );
+      const result = await inOrder(agent.address, () => (sandbox ? simulatedBuy(sandbox) : buyItem({ url, agent, badge: record.token_address!, tokenId })));
       // A sale moved money and a refusal wrote a record: either way the jar and the timeline are stale.
       if (result.outcome !== 'error') clearCache();
 

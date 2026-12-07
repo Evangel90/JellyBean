@@ -24,6 +24,7 @@ import {
   getRule,
   registry,
   transferWithMemo,
+  simLedger,
   type Account,
   type JellyMemo,
 } from '@jellybean/concordium';
@@ -280,6 +281,8 @@ export function goalRoutes() {
 
   /** What a memo transfer costs in microCCD at the chain's current rate. The amount sent does not change it. */
   async function feeFor(sender: Account, to: string, memo: JellyMemo, sponsored: boolean): Promise<bigint> {
+    // A demo sandbox charges no fees.
+    if (simLedger()) return 0n;
     const { nonce } = await client.getNextAccountNonce(sender.accountAddress);
     const energy = Transaction.getEnergyCost(build(sender, to, 1n, memo, nonce, sponsored));
     return convertEnergyToMicroCcd(energy, await chainParams()).microCcdAmount;
@@ -287,6 +290,8 @@ export function goalRoutes() {
 
   /** A memo transfer whose fee the sponsor account pays: the sender signs the transfer, the sponsor signs for the fee. */
   async function sendSponsored(sender: Account, to: string, amount: bigint, memo: JellyMemo): Promise<string> {
+    // In a demo sandbox this is a simulated transfer (transferWithMemo sends nothing there).
+    if (simLedger()) return transferWithMemo(sender, to, amount, memo);
     const attempt = async () => {
       const { nonce } = await client.getNextAccountNonce(sender.accountAddress);
       const signed = await Transaction.sign(build(sender, to, amount, memo, nonce, true), sender.signer);

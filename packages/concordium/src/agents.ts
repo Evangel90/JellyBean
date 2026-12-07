@@ -15,6 +15,7 @@ import {
 import { WALLET_PROXY, client, getJson } from './chain.ts';
 import { RULE_KEYS, registry, sendBuilt, signRaw, textHex, type BuiltCall } from './registry.ts';
 import { walletRefusal } from './walletcall.ts';
+import { refuseRealSend, simLedger } from './sim.ts';
 import { CODE_URI_FILE, SECRETS_DIR, WALLET_FILE, account, hdWallet, loadState, type Account, type WalletState } from './wallet.ts';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -60,6 +61,9 @@ let creating: Promise<unknown> = Promise.resolve();
  * with zero CCD. Calling again with a name that exists returns that account.
  */
 export function createAgentAccount(name: string): Promise<CreatedAccount> {
+  // In a demo sandbox the account exists only there.
+  const sim = simLedger();
+  if (sim) return sim.createAccount(name);
   const next = creating.then(() => deployAccount(name), () => deployAccount(name));
   creating = next.catch(() => undefined);
   return next;
@@ -93,6 +97,7 @@ async function deployAccount(name: string): Promise<CreatedAccount> {
   }
   const wallet = hdWallet(state);
   const signingKey = wallet.getAccountSigningKey(state.ip, state.identityIndex, credNumber).toString('hex');
+  refuseRealSend('creating an account');
   const signature = await signCredentialTransaction(payload, signingKey);
   const hash = await client.sendCredentialDeploymentTransaction(serializeCredentialDeploymentPayload([signature], payload), expiry);
   await client.waitForTransactionFinalization(hash);
@@ -136,6 +141,8 @@ function credentialPayload(state: WalletState, credNumber: number, idObject: any
 
 /** The dev wallet account with this address, e.g. to sign payments for an agent whose wallet the registry names. */
 export function accountByAddress(address: string): Account | undefined {
+  const simulated = simLedger()?.nameOfAddress(address);
+  if (simulated) return account(simulated);
   const name = Object.entries(loadState()?.accounts ?? {}).find(([, a]) => a.address === address)?.[0];
   return name ? account(name) : undefined;
 }

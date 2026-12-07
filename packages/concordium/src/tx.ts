@@ -1,13 +1,15 @@
 // Plain (non-x402) transactions: memo transfers from platform accounts and data-only audit records.
 import { AccountAddress, CcdAmount, TransactionExpiry } from '@concordium/web-sdk';
 import { Transaction } from '@concordium/web-sdk/transactions';
-import { client } from './chain.ts';
+import { chainBalanceOf, client } from './chain.ts';
+import { refuseRealSend, simLedger } from './sim.ts';
 import { encodeMemo, type JellyMemo } from './memo.ts';
 import type { Account } from './wallet.ts';
 
 // The builder's staged types do not expose `build` after `addMetadata`, so the builder is typed loosely here.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function send(sender: Account, initial: any) {
+  refuseRealSend('a transfer');
   const { nonce } = await client.getNextAccountNonce(sender.accountAddress);
   const tx = initial
     .addMetadata({ sender: sender.accountAddress, nonce, expiry: TransactionExpiry.futureMinutes(5) })
@@ -24,6 +26,8 @@ async function send(sender: Account, initial: any) {
 
 /** CCD transfer with a JellyBean memo, fee paid by the sender. Used for allowances and rewards. */
 export function transferWithMemo(sender: Account, to: string, microCcd: bigint, memo: JellyMemo): Promise<string> {
+  const sim = simLedger();
+  if (sim) return sim.transfer(sender.address, to, microCcd, memo, chainBalanceOf);
   return send(
     sender,
     Transaction.transfer(
@@ -43,5 +47,7 @@ export function writeRefusalRecord(sender: Account, agentAddress: string, memo: 
 
 /** Data-only record on chain. Refusals used this before they moved to the agent's account; kept for agents with no wallet. */
 export function writeAuditRecord(sender: Account, memo: JellyMemo): Promise<string> {
+  const sim = simLedger();
+  if (sim) return sim.transfer(sender.address, sender.address, 0n, memo, chainBalanceOf);
   return send(sender, Transaction.registerData({ data: encodeMemo(memo) }));
 }

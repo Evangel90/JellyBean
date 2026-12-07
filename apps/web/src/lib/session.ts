@@ -85,11 +85,11 @@ export function overHttps(headers: Headers, url: URL): boolean {
 }
 
 const PUBLIC_PAGES = new Set([
-  '/', '/check', '/merchants', '/store', '/store/product', '/wallet-setup',
+  '/', '/check', '/merchants', '/store', '/store/product', '/wallet-setup', '/simulated',
   '/sign-in', '/sign-in/who', '/sign-in/attempt', '/sign-in/demo', '/sign-in/wallet/challenge', '/sign-in/wallet/verify', '/sign-out',
 ]);
 
-/** Pages anyone may open: the landing page, badge check, merchant guide, the outside shop, the wallet guide and sign-in. */
+/** Pages anyone may open: the landing page, badge check, merchant guide, the outside shop, the wallet guide, the page about simulated transactions, and sign-in. */
 export function isPublicPage(pathname: string): boolean {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   return PUBLIC_PAGES.has(path || '/');

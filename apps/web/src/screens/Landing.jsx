@@ -84,8 +84,8 @@ function verdict(item) {
 }
 
 /**
- * "Try the demo": signs the visitor in as the demo family and opens it. A form post, so it works
- * without JavaScript; where the demo needs the family passcode the server sends them to /sign-in for it.
+ * "Try the demo": opens the demo. A form post, so it works without JavaScript. Where the server has a
+ * family passcode this is a private sandbox in which every transaction is simulated (see /sign-in/demo).
  */
 function TryDemo({ className, style }) {
   return (

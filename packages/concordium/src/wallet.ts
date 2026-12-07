@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AccountAddress, ConcordiumHdWallet, buildBasicAccountSigner } from '@concordium/web-sdk';
 import type { AccountSigner } from '@concordium/web-sdk';
+import { simLedger } from './sim.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export const SECRETS_DIR = path.join(ROOT, '.secrets');
@@ -70,6 +71,9 @@ export function hdWallet(state: WalletState): ConcordiumHdWallet {
 }
 
 export function account(name: string): Account {
+  // An account made inside a demo sandbox.
+  const simulated = simLedger()?.accountNamed(name);
+  if (simulated) return simulated;
   const state = loadState();
   const entry = state?.accounts[name];
   if (!state || !entry) throw new Error(`Account "${name}" not found. Run "pnpm identity" then "pnpm accounts".`);

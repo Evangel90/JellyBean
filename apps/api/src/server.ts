@@ -35,7 +35,7 @@ import { apiKeyGuard } from './auth.ts';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { SECRETS_DIR } from '@jellybean/concordium';
-import { DEMO, FAMILY_HEADER, currentFamily, family, familyIdOf, knownFamily, runAs, type Family } from './family-context.ts';
+import { DEMO, FAMILY_HEADER, currentFamily, family, familyIdOf, knownFamily, onFamilyForgotten, runAs, type Family } from './family-context.ts';
 import { walletAuthRoutes, walletRoutes } from './walletroutes.ts';
 
 // Refusal reports cost the sponsor a transaction each, so one merchant may only record this many per agent per window.
@@ -195,6 +195,7 @@ export function createApi() {
       return router;
     });
   const routers = new Map<string, Promise<express.Router>>();
+  onFamilyForgotten((id) => routers.delete(id));
   const routersFor = (id: string) => {
     let hit = routers.get(id);
     if (!hit) {

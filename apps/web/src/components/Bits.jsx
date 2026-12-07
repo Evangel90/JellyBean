@@ -28,7 +28,15 @@ export function Amount({ value, className = '', cur = 'CCD' }) {
 }
 
 /** Link out to the block explorer. */
+/** A link to the block explorer. A transaction simulated in a demo sandbox links to /simulated instead, and says so. */
 export function ExplorerLink({ href, children }) {
+  if (typeof href === 'string' && href.startsWith('/simulated')) {
+    return (
+      <a className="xlink" href={href} title="Simulated in your demo sandbox: nothing was sent">
+        {children} <span className="pill" style={{ fontSize: 11, padding: '1px 7px', marginLeft: 2 }}>simulated</span>
+      </a>
+    );
+  }
   return (
     <a className="xlink" href={href} target="_blank" rel="noreferrer">
       {children} <span className="ic i-external" aria-hidden="true"></span>

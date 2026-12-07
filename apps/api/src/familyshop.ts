@@ -149,6 +149,24 @@ function newId(name: string, taken: Set<string>): string {
   return `${base}-${randomUUID().slice(0, 6)}`;
 }
 
+/** Adds a delivered purchase to the current family's orders. Used by demo sandboxes, whose purchases never reach the shop's route. */
+export function recordFamilyOrder(order: { itemId: string; tokenId: string; transaction: string }): void {
+  const store = load();
+  const item = store.items.find((i) => i.id === order.itemId);
+  if (!item || store.orders.some((o) => o.transaction === order.transaction)) return;
+  store.orders.push({
+    id: randomUUID().slice(0, 8),
+    itemId: item.id,
+    itemName: item.name,
+    priceMicroCcd: item.priceMicroCcd,
+    tokenId: order.tokenId,
+    transaction: order.transaction,
+    time: new Date().toISOString(),
+    fulfilled: false,
+  });
+  save(store);
+}
+
 export function familyShopRoutes() {
   const router = Router();
   const merchant = account('merchantFamily');

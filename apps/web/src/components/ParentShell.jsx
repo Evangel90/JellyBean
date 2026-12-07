@@ -7,6 +7,7 @@ import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
 import { FamilyBadge } from './wallet/FamilyBadge';
 import { WalletSigner } from './wallet/WalletSigner';
+import { SandboxBanner } from './SandboxBanner';
 
 const NAV = [
   ['family', '/parent', 'i-home', 'Family'],
@@ -82,7 +83,7 @@ export function ParentShell({ current, title, back, crumbs = [], children }) {
             </span>
             <ThemeToggle />
           </header>
-          <main className="page" id="main">{children}</main>
+          <main className="page" id="main"><SandboxBanner />{children}</main>
           {/* Asks the parent's wallet to sign whatever a page has started. Does nothing for the demo family. */}
           <WalletSigner />
           <nav className="tabbar" aria-label="Main">

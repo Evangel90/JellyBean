@@ -3,6 +3,7 @@
 // refusals (zero-amount transfers from the audit account, carrying the refusing merchant's address).
 import { WALLET_PROXY, explorerTx, getJson } from './chain.ts';
 import { decodeMemo, type JellyMemo, type MemoType } from './memo.ts';
+import { simLedger } from './sim.ts';
 
 export interface TimelineEvent {
   type: MemoType;
@@ -17,6 +18,8 @@ export interface TimelineEvent {
   explorerUrl: string;
   /** Set when the payment itself was made on another chain; this record on Concordium only points to it. */
   external?: { network: string; transaction: string; amount?: string };
+  /** True for a transaction simulated in a demo sandbox: it was never sent. */
+  simulated?: boolean;
 }
 
 interface ProxyTx {
@@ -95,11 +98,27 @@ async function legacyRefusals(tokenId: string, agentAddress: string, auditAddres
  * since anyone can send a transfer to the agent.
  */
 export async function agentTimeline(opts: { tokenId: string; agentAddress: string; auditAddress: string }): Promise<TimelineEvent[]> {
+  // In a demo sandbox: the chain's history (none for an agent made in the sandbox) plus what was simulated there.
+  const sim = simLedger();
+  const onChain = !sim?.isSimAccount(opts.agentAddress);
   const [own, legacy] = await Promise.all([
-    accountTransactions(opts.agentAddress),
-    legacyRefusals(opts.tokenId, opts.agentAddress, opts.auditAddress).catch(() => [] as TimelineEvent[]),
+    onChain ? accountTransactions(opts.agentAddress) : Promise.resolve([] as ProxyTx[]),
+    onChain ? legacyRefusals(opts.tokenId, opts.agentAddress, opts.auditAddress).catch(() => [] as TimelineEvent[]) : Promise.resolve([] as TimelineEvent[]),
   ]);
   const events: TimelineEvent[] = [...legacy];
+  for (const t of sim?.transfersOf(opts.agentAddress) ?? []) {
+    const memo = t.memo;
+    if (!memo || memo.a !== opts.tokenId) continue;
+    if (memo.t === 'refused' && t.from !== opts.auditAddress) continue;
+    if (memo.x && t.from !== opts.auditAddress) continue;
+    const tx: ProxyTx = {
+      id: 0,
+      blockTime: Date.parse(t.time) / 1000,
+      transactionHash: t.hash,
+      details: { type: 'transferWithMemo', outcome: 'success', transferAmount: t.amountMicroCcd, transferSource: t.from, transferDestination: t.to },
+    };
+    events.push({ ...toEvent(tx, memo, opts.agentAddress), simulated: true });
+  }
   for (const tx of own) {
     if (tx.details.outcome !== 'success' || !tx.details.memo) continue;
     const memo = decodeMemo(tx.details.memo);

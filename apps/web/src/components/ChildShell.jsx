@@ -6,6 +6,7 @@ import { useTheme } from '@/lib/theme';
 import { BeanFace } from './BeanFace';
 import { MusicToggle } from '@/components/kid/MusicToggle';
 import { ThemeToggle } from './ThemeToggle';
+import { SandboxBanner } from './SandboxBanner';
 
 const TABS = [
   ['home', '/kid', 'i-home', 'Home'],
@@ -58,7 +59,7 @@ export function ChildShell({ current, agent = DEFAULT_AGENT, title, avatar = 'ta
             <ThemeToggle />
           </span>
         </header>
-        <main className="kid-main" id="main">{children}</main>
+        <main className="kid-main" id="main"><SandboxBanner kid />{children}</main>
       </div>
     </div>
   );

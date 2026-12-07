@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_FAMILY, FAMILY_SECONDS, familyOf, familySession, isAddress, issueFamily } from './family';
+import { DEMO_FAMILY, FAMILY_SECONDS, familyOf, familySession, isAddress, isSandbox, issueFamily, newSandbox } from './family';
 import { gate, issueSession } from './session';
 
 const env = { JB_SESSION_SECRET: 's'.repeat(32) } as unknown as NodeJS.ProcessEnv;
@@ -62,5 +62,19 @@ describe('who may act as a family', () => {
     // The passcode alone names no family.
     expect(familySession(undefined, passcodeSession, withPasscode)).toBeNull();
     expect(familySession(undefined, undefined, noPasscode)).toBeNull();
+  });
+
+  it('lets a demo sandbox in without the passcode, and only a well-formed one', () => {
+    const id = newSandbox();
+    expect(isSandbox(id)).toBe(true);
+    expect(newSandbox()).not.toBe(id);
+    const sandbox = issueFamily(id);
+    expect(familySession(sandbox, undefined, withPasscode)).toBe(id);
+    expect(familySession(sandbox, undefined, noPasscode)).toBe(id);
+    for (const bad of ['sb-', 'sb-XYZ', `${id}0`, `sb-${'g'.repeat(24)}`, 'demo', parent]) expect(isSandbox(bad)).toBe(false);
+    expect(() => issueFamily('sb-123')).toThrow();
+    // A sandbox cookie cannot be turned into the live demo family.
+    const [v, , expiry, mac] = sandbox.split('.');
+    expect(familyOf(`${v}.demo.${expiry}.${mac}`)).toBeNull();
   });
 });

@@ -2,8 +2,9 @@
 // Sign-in. Two ways in:
 //  - your own family: connect the Concordium browser wallet and sign a short message with it.
 //    The wallet holds your key; this site never sees it.
-//  - the demo: a sample family on testnet whose keys this server holds. Where the server has a
-//    family passcode, it is asked for here, and it guards the demo only.
+//  - the demo: a sample family whose keys this server holds. Where the server has a family passcode,
+//    "Try the demo" opens a private sandbox in which every transaction is simulated, and the passcode
+//    opens the live demo family, whose transactions are real.
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Bean } from '@/components/art/Bean';
@@ -106,21 +107,26 @@ function WalletChoice({ next }) {
   );
 }
 
-/** The demo family: straight in, or behind the family passcode where the server has one. */
+/**
+ * The demo. Where the server has a family passcode, "Try the demo" opens a private sandbox in which
+ * every transaction is simulated, and the passcode (folded away below it) opens the live demo family,
+ * whose transactions are real. With no passcode, the button opens the live demo family directly.
+ */
 function DemoChoice({ next, mode, initialError, autoFocus }) {
   const [passcode, setPasscode] = useState('');
   const [show, setShow] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState('');
   const [error, setError] = useState(initialError);
+  const [live, setLive] = useState(Boolean(initialError) && mode === 'passcode');
 
-  const submit = async (e) => {
+  const open = async (e, kind) => {
     e.preventDefault();
     if (busy || mode === 'setup') return;
-    if (mode === 'passcode' && !passcode.trim()) return setError('Type the family passcode first.');
-    setBusy(true);
+    if (kind === 'live' && !passcode.trim()) return setError('Type the family passcode first.');
+    setBusy(kind);
     setError('');
     try {
-      const res = await fetch(mode === 'passcode' ? '/sign-in/attempt' : '/sign-in/demo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passcode, next }) });
+      const res = await fetch(kind === 'live' ? '/sign-in/attempt' : '/sign-in/demo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passcode, next }) });
       const body = await res.json().catch(() => null);
       if (res.ok && body?.ok) {
         // A full page load, so every page starts with the new session.
@@ -131,47 +137,72 @@ function DemoChoice({ next, mode, initialError, autoFocus }) {
     } catch {
       setError('The sign-in request could not be sent. Check your connection and try again.');
     }
-    setBusy(false);
+    setBusy('');
   };
 
+  const sandbox = mode === 'passcode';
   return (
-    // Works as a plain form post too, for a browser without JavaScript.
-    <form className="card col" id="demo" style={{ gap: 14, padding: 'clamp(16px, 5vw, 24px)' }} method="post" action={mode === 'passcode' ? '/sign-in/attempt' : '/sign-in/demo'} onSubmit={submit} noValidate aria-labelledby="demo-title">
-      <input type="hidden" name="next" value={next} />
-      <div className="col" style={{ gap: 6 }}>
-        <h2 className="t-h4" id="demo-title">Try the demo</h2>
-        <p className="t-sm t-2" style={{ margin: 0 }}>
-          A sample family on Concordium Testnet, with two children and their agents already set up. This server holds the demo
-          family’s keys and signs for it, so there is no wallet to connect. Everyone who opens the demo shares the same family.
-        </p>
-      </div>
-
-      {mode === 'passcode' ? (
-        <div className="field">
-          <label htmlFor="passcode">Family passcode</label>
-          <div className="input-group" style={{ paddingInline: 12, gap: 10 }}>
-            <span className="ic i-lock" aria-hidden="true" style={{ color: 'var(--text-3)' }}></span>
-            <input
-              id="passcode"
-              name="passcode"
-              type={show ? 'text' : 'password'}
-              value={passcode}
-              onChange={(e) => setPasscode(e.target.value)}
-              autoComplete="current-password"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              maxLength={200}
-              autoFocus={autoFocus}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? 'passcode-error' : 'passcode-hint'}
-            />
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShow((v) => !v)} aria-pressed={show} style={{ marginRight: -6, flex: 'none' }}>
-              {show ? 'Hide' : 'Show'}
-            </button>
-          </div>
-          <span className="hint" id="passcode-hint">The demo on this server is behind one shared passcode. It is not needed for your own wallet.</span>
+    <section className="card col" id="demo" style={{ gap: 14, padding: 'clamp(16px, 5vw, 24px)' }} aria-labelledby="demo-title">
+      {/* Works as a plain form post too, for a browser without JavaScript. */}
+      <form className="col" style={{ gap: 14 }} method="post" action="/sign-in/demo" onSubmit={(e) => open(e, 'sandbox')} noValidate>
+        <input type="hidden" name="next" value={next} />
+        <div className="col" style={{ gap: 6 }}>
+          <h2 className="t-h4" id="demo-title">Try the demo</h2>
+          {sandbox ? (
+            <p className="t-sm t-2" style={{ margin: 0 }}>
+              A sample family with two children and their agents already set up. You get your own copy: the agents, their rules and
+              the shops all work, but every payment and change is simulated, so nothing is sent to a blockchain and nothing is spent.
+            </p>
+          ) : (
+            <p className="t-sm t-2" style={{ margin: 0 }}>
+              A sample family on Concordium Testnet, with two children and their agents already set up. This server holds the demo
+              family’s keys and signs for it, so there is no wallet to connect. Everyone who opens the demo shares the same family.
+            </p>
+          )}
         </div>
+        <button type="submit" className="btn btn-secondary" disabled={Boolean(busy) || mode === 'setup'} style={{ width: '100%' }}>
+          {busy === 'sandbox' ? 'Opening…' : 'Try the demo'}
+        </button>
+      </form>
+
+      {sandbox ? (
+        live ? (
+          <form className="col" style={{ gap: 12, borderTop: '1px solid var(--border)', paddingTop: 14 }} method="post" action="/sign-in/attempt" onSubmit={(e) => open(e, 'live')} noValidate>
+            <input type="hidden" name="next" value={next} />
+            <div className="field">
+              <label htmlFor="passcode">Family passcode</label>
+              <div className="input-group" style={{ paddingInline: 12, gap: 10 }}>
+                <span className="ic i-lock" aria-hidden="true" style={{ color: 'var(--text-3)' }}></span>
+                <input
+                  id="passcode"
+                  name="passcode"
+                  type={show ? 'text' : 'password'}
+                  value={passcode}
+                  onChange={(e) => setPasscode(e.target.value)}
+                  autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={200}
+                  autoFocus={autoFocus || !initialError}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? 'passcode-error' : 'passcode-hint'}
+                />
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShow((v) => !v)} aria-pressed={show} style={{ marginRight: -6, flex: 'none' }}>
+                  {show ? 'Hide' : 'Show'}
+                </button>
+              </div>
+              <span className="hint" id="passcode-hint">Opens the live demo family, whose payments are real transactions on Concordium Testnet.</span>
+            </div>
+            <button type="submit" className="btn btn-ghost" disabled={Boolean(busy)} style={{ width: '100%' }}>
+              {busy === 'live' ? 'Opening…' : 'Open the live demo'}
+            </button>
+          </form>
+        ) : (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLive(true)} style={{ alignSelf: 'center' }}>
+            Have the family passcode?
+          </button>
+        )
       ) : null}
 
       <div aria-live="assertive">
@@ -181,11 +212,7 @@ function DemoChoice({ next, mode, initialError, autoFocus }) {
           <Problem id="passcode-error">{error}</Problem>
         ) : null}
       </div>
-
-      <button type="submit" className="btn btn-secondary" disabled={busy || mode === 'setup'} style={{ width: '100%' }}>
-        {busy ? 'Opening…' : mode === 'passcode' ? 'Open the demo' : 'Try the demo'}
-      </button>
-    </form>
+    </section>
   );
 }
 

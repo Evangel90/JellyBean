@@ -3,6 +3,7 @@
 // Ethereum Sepolia by default. Set JB_EVM_CHAIN=base-sepolia for Base Sepolia.
 import { createPublicClient, createWalletClient, hashTypedData, http, parseAbi, parseSignature, recoverPublicKey, type Hex } from 'viem';
 import { baseSepolia, sepolia } from 'viem/chains';
+import { refuseRealSend, simLedger } from '@jellybean/concordium';
 import { serviceSigner, signTypedDataFor } from './keys.ts';
 import { addressOfPublicKey, normalAddress } from './resolve.ts';
 
@@ -25,7 +26,7 @@ export const EVM_PAY = {
   domain: { name: 'USDC', version: '2', chainId: picked.chain.id, verifyingContract: picked.usdc as Hex },
 };
 
-export const evmTxUrl = (hash: string) => `${picked.explorer}/tx/${hash}`;
+export const evmTxUrl = (hash: string) => (hash.startsWith('sim-') ? `/simulated?tx=${hash}` : `${picked.explorer}/tx/${hash}`);
 export const evmAddressUrl = (address: string) => `${picked.explorer}/address/${address}`;
 
 /** USDC has 6 decimals: "10000" is 0.01 USDC. */
@@ -135,7 +136,11 @@ export const liveChain: ChainView = {
   nonceUsed: (address, nonce) => reader().readContract({ address: EVM_PAY.usdc, abi: USDC_ABI, functionName: 'authorizationState', args: [address as Hex, nonce as Hex] }),
 };
 
-export const usdcBalanceOf = (address: string) => liveChain.usdcBalance(address);
+/** Test-USDC balance. In a demo sandbox, with the sandbox's simulated payments applied. */
+export const usdcBalanceOf = (address: string): Promise<bigint> => {
+  const sim = simLedger();
+  return sim ? sim.usdcBalance(address, () => liveChain.usdcBalance(address)) : liveChain.usdcBalance(address);
+};
 export const ethBalanceOf = (address: string) => reader().getBalance({ address: address as Hex });
 
 export type EvmVerdict = { isValid: true; payer: string; publicKey: string } | { isValid: false; invalidReason: string; payer?: string };
@@ -166,6 +171,7 @@ export const facilitatorEvmAddress = () => serviceSigner('facilitator').address;
  * Returns the transaction hash once it is mined. Throws with a plain reason if it could not be sent or reverted.
  */
 export async function settleEvmPayment(payment: EvmPayment): Promise<string> {
+  refuseRealSend('a USDC payment');
   const a = payment.payload.authorization;
   const { v, r, s, yParity } = parseSignature(payment.payload.signature as Hex);
   const signer = serviceSigner('facilitator');

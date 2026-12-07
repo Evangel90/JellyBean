@@ -6,7 +6,7 @@
 // until someone leaves child mode. That asks for the family passcode (demo family, when one is set)
 // or a fresh signature from the parent's wallet (a wallet family).
 import { createHmac } from 'node:crypto';
-import { DEMO_FAMILY, isAddress, sessionKey } from './family';
+import { isFamilyId, sessionKey } from './family';
 import { sameSecret } from './session';
 
 export const KID_COOKIE = 'jb_kid';
@@ -32,7 +32,7 @@ export function kidOf(value: string | undefined, family: string | null, now = Da
   if (!family || !value || value.length > 260) return null;
   const parts = value.split('.');
   if (parts.length !== 5 || parts[0] !== 'k2' || !/^\d{1,12}$/.test(parts[1]!) || !/^\d{13,14}$/.test(parts[3]!)) return null;
-  if (parts[2] !== DEMO_FAMILY && !isAddress(parts[2])) return null;
+  if (!isFamilyId(parts[2])) return null;
   const expires = Number(parts[3]);
   if (expires <= now || expires > now + KID_SECONDS * 1000 + 60_000) return null;
   if (!sameSecret(parts[4]!, sign(`k2.${parts[1]}.${parts[2]}.${parts[3]}`, env))) return null;

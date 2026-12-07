@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { CcdAmount, ContractAddress, Energy, Parameter, ReceiveName, TransactionExpiry } from '@concordium/web-sdk';
 import { Transaction } from '@concordium/web-sdk/transactions';
 import { client } from './chain.ts';
+import { refuseRealSend, simLedger } from './sim.ts';
 import type { Account } from './wallet.ts';
 
 const MCP_URL = process.env.REGISTRY_MCP_URL ?? 'https://agent-registry-mcp.concordium.com/mcp';
@@ -21,6 +22,13 @@ let seq = 0;
 
 /** Calls one tool on the registry service and returns its structured result. */
 export async function registry<T = any>(tool: string, args: Record<string, unknown> = {}): Promise<T> {
+  // In a demo sandbox, reads are the registry's answer with the sandbox's changes applied, and build_* tools build nothing.
+  const sim = simLedger();
+  if (sim) return sim.registry(tool, args, () => askRegistry(tool, args)) as Promise<T>;
+  return askRegistry<T>(tool, args);
+}
+
+async function askRegistry<T>(tool: string, args: Record<string, unknown>): Promise<T> {
   // The hosted service drops the odd connection under parallel calls; these are safe to repeat
   // because nothing here changes chain state (build_* tools only prepare a call).
   let lastError: unknown;
@@ -78,6 +86,9 @@ export interface BuiltCall {
 
 /** Signs and submits a contract call built by the registry service. Returns the transaction hash. */
 export async function sendBuilt(built: BuiltCall, sender: Account): Promise<string> {
+  const sim = simLedger();
+  if (sim && built.receive_name.startsWith('sim.')) return sim.applyBuilt(built.receive_name, built.parameter_hex);
+  refuseRealSend(built.receive_name);
   // A parent's own wallet signs this one; we wait for it.
   if (sender.external) return sender.external(built);
   const { nonce } = await client.getNextAccountNonce(sender.accountAddress);

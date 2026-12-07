@@ -40,6 +40,8 @@ export function walletRoutes() {
     res.json({
       id: who.id,
       demo: who.demo,
+      /** A demo sandbox: a visitor's private copy of the demo family, where every transaction is simulated. */
+      sandbox: Boolean(who.sandbox),
       /** 'server': this server signs for the parent (demo). 'wallet': the parent's wallet signs. */
       signing: who.demo ? 'server' : 'wallet',
       parent: { address: who.owner.address, url: explorerAccount(who.owner.address), balanceMicroCcd: balance },

@@ -12,7 +12,8 @@ import {
 import { ExactConcordiumScheme as FacilitatorScheme } from '@x402/concordium/exact/facilitator';
 import { ExactConcordiumScheme as ServerScheme } from '@x402/concordium/exact/server';
 import type { PaymentPayload, PaymentRequirements } from '@x402/core/types';
-import { client } from './chain.ts';
+import { chainBalanceOf, client } from './chain.ts';
+import { simLedger } from './sim.ts';
 import { decodeMemo, encodeMemo, type JellyMemo } from './memo.ts';
 import type { Account } from './wallet.ts';
 
@@ -25,8 +26,43 @@ const server = new ServerScheme();
 export function createFacilitator(sponsor: Account): FacilitatorScheme {
   const [host, port] = parseGrpcUrl(getConcordiumGrpcUrl(NETWORK));
   const signer = toConcordiumFacilitatorSigner(sponsor.address, sponsor.signingKey, { host, port, useTls: true });
-  return new FacilitatorScheme({ signer });
+  const facilitator = new FacilitatorScheme({ signer });
+  // A payment made inside a demo sandbox (see createMemoPayment) is settled in the sandbox's ledger.
+  // Any other payment inside a sandbox is refused rather than sent.
+  const verify = facilitator.verify.bind(facilitator);
+  const settle = facilitator.settle.bind(facilitator);
+  facilitator.verify = (async (payment: PaymentPayload, requirements: PaymentRequirements) => {
+    const simulated = simPaymentOf(payment);
+    if (simLedger()) {
+      return simulated ? { isValid: true, payer: simulated.from } : { isValid: false, invalidReason: 'demo sandbox: only simulated payments are accepted here' };
+    }
+    if (simulated) return { isValid: false, invalidReason: 'a simulated payment is only valid inside a demo sandbox' };
+    return verify(payment, requirements);
+  }) as typeof facilitator.verify;
+  facilitator.settle = (async (payment: PaymentPayload, requirements: PaymentRequirements) => {
+    const simulated = simPaymentOf(payment);
+    const sim = simLedger();
+    if (simulated && sim) {
+      try {
+        const transaction = await sim.transfer(simulated.from, simulated.to, BigInt(simulated.amount), simulated.memo, chainBalanceOf);
+        return { success: true, transaction, network: NETWORK, payer: simulated.from };
+      } catch (err) {
+        return { success: false, errorReason: String((err as Error).message ?? err), transaction: '', network: NETWORK, payer: simulated.from };
+      }
+    }
+    if (simulated || sim) return { success: false, errorReason: 'demo sandbox: this payment was not sent', transaction: '', network: NETWORK };
+    return settle(payment, requirements);
+  }) as typeof facilitator.settle;
+  return facilitator;
 }
+
+interface SimPayment {
+  from: string;
+  to: string;
+  amount: string;
+  memo: JellyMemo;
+}
+const simPaymentOf = (payment: PaymentPayload): SimPayment | undefined => (payment?.payload as { simulated?: SimPayment } | undefined)?.simulated;
 
 /** What a facilitator advertises for this network: the account that sponsors fees. */
 export function facilitatorExtra(facilitator: FacilitatorScheme): Record<string, unknown> {
@@ -63,6 +99,11 @@ export async function createMemoPayment(
   const feePayer = requirements.extra?.feePayer;
   if (typeof feePayer !== 'string' || !feePayer) throw new Error('requirements.extra.feePayer is missing');
   if ((requirements.asset ?? 'CCD').toUpperCase() !== 'CCD') throw new Error('Only CCD payments are supported for now');
+  // In a demo sandbox nothing is signed: the payment says what it would move, and the facilitator settles it in the sandbox.
+  if (simLedger()) {
+    const simulated: SimPayment = { from: payer.address, to: requirements.payTo, amount: String(requirements.amount), memo };
+    return { x402Version: X402_VERSION, accepted: requirements, payload: { simulated } } as unknown as PaymentPayload;
+  }
 
   const { nonce } = await client.getNextAccountNonce(payer.accountAddress);
   const nowSeconds = Math.floor(Date.now() / 1000);
@@ -102,6 +143,8 @@ function toJsonSafe(value: unknown): unknown {
 
 /** Reads the JellyBean memo out of an x402 payment payload, before it is settled. */
 export function memoFromPayment(payment: PaymentPayload): JellyMemo | undefined {
+  const simulated = simPaymentOf(payment);
+  if (simulated) return simulated.memo;
   const tx = (payment.payload as { signedTransaction?: { payload?: { memo?: unknown } } }).signedTransaction;
   const hex = tx?.payload?.memo;
   if (typeof hex !== 'string') return undefined;

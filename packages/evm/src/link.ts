@@ -30,6 +30,8 @@ const REJECT_REASONS: Record<string, string> = {
 
 /** Runs a built call on a node without sending it, so a call the contract would refuse costs no fee. */
 async function dryRun(built: BuiltCall, sender: Account): Promise<void> {
+  // A call built in a demo sandbox is a placeholder for the sandbox's ledger: there is nothing to run.
+  if (built.receive_name.startsWith('sim.')) return;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const result: any = await client.invokeContract({
     invoker: sender.accountAddress,

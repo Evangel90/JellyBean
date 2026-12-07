@@ -10,3 +10,4 @@ export * from './timeline.ts';
 export * from './refusal.ts';
 export * from './attest.ts';
 export * from './walletcall.ts';
+export * from './sim.ts';
