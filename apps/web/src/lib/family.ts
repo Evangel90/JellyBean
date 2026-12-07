@@ -71,6 +71,9 @@ export function familySession(familyCookie: string | undefined, passcodeCookie: 
   const family = familyOf(familyCookie);
   if (!family) return null;
   if (family === DEMO_FAMILY && !signedIn(passcodeCookie, settings)) return null;
+  // Sandboxes only exist while the demo is behind a passcode. Without one, "Try the demo" opens the live
+  // demo family, so a browser still holding a sandbox cookie is asked to sign in again and lands there.
+  if (isSandbox(family) && !settings.on) return null;
   return family;
 }
 
