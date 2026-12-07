@@ -4,7 +4,7 @@ Status: **deployed on 7 Dec 2026.**
 
 | Piece | Where | Address |
 |---|---|---|
-| Web app | Vercel project `jellybean` (root directory `apps/web`) | https://jellybean-blue.vercel.app |
+| Web app | Vercel project `jellybean` (root directory `apps/web`) | https://usejellybean.vercel.app (`jellybean-blue.vercel.app` redirects here; `jellybean.vercel.app` belongs to someone else) |
 | API and outside shop | Railway project `jellybean`, one service `jellybean-api` with `JB_SERVICE=all`, volume `jellybean-api-volume` at `/app/.secrets` | https://jellybean-api-production.up.railway.app |
 
 The live deploy runs the API and the shop in **one** Railway service (`JB_SERVICE=all`) instead of the two
