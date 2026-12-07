@@ -1,14 +1,26 @@
 # Putting JellyBean on a public URL (Vercel and Railway)
 
-Status: **prepared, not deployed.** The web app goes on Vercel. The API and the outside shop are
-long-running servers that keep state on disk and in memory, which Vercel's functions cannot do, so they
-run on Railway from the `Dockerfile` at the repo root.
+Status: **deployed on 7 Dec 2026.**
 
-Tested on 7 Dec 2026, locally with Docker: the image builds; the API and the shop run as two
-containers on a private network with a volume at `/app/.secrets`, seeded only from
-`JB_WALLET_JSON_B64` and `JB_STATE_SEED_B64`; the API's public routes answer, a keyed route answers 401
-without the key and 200 with it, and the facilitator comes up with the funded Sepolia address. Nothing
-has been created on Railway or Vercel; what that leaves unproven is under "Not verified".
+| Piece | Where | Address |
+|---|---|---|
+| Web app | Vercel project `jellybean` (root directory `apps/web`) | https://jellybean-blue.vercel.app |
+| API and outside shop | Railway project `jellybean`, one service `jellybean-api` with `JB_SERVICE=all`, volume `jellybean-api-volume` at `/app/.secrets` | https://jellybean-api-production.up.railway.app |
+
+The live deploy runs the API and the shop in **one** Railway service (`JB_SERVICE=all`) instead of the two
+the steps below describe: it needs half the resources and no private networking. The shop shares the API's
+volume, so `JB_WALLET_JSON_B64` and `JB_STATE_SEED_B64` were removed after the first start. Railway (the
+`jellybean` project) is on a different Railway account from the earlier `behest` projects, because the
+free plan would not provision a third project.
+
+Checked from outside after the deploy: `/health` 200, `/family` 401 without the key, the web app's `/`
+and `/api/health` 200, `/api/family` 401 signed out, `/parent` 307 to sign-in; signing in with the
+passcode sets `jb_session` HTTP-only and `Secure`, after which `/parent` and `/api/family` answer 200. A
+restart found every file on the volume and left it alone. `/badge/0` reads from Concordium testnet, so
+outbound gRPC works from Railway.
+
+Why two hosts: the API and the outside shop are long-running servers that keep state on disk and in
+memory, which Vercel's functions cannot do, so they run on Railway from the `Dockerfile` at the repo root.
 
 ## What is exposed and what protects it
 
@@ -190,18 +202,11 @@ then starts whichever service `JB_SERVICE` names:
 
 ## Not verified
 
-Nothing was created on Railway or Vercel, so these are untested:
+The deploy above settled: the 26 KB `JB_STATE_SEED_B64` variable (Railway accepted it), outbound gRPC from
+Railway, the Vercel build from `apps/web`, the `Secure` cookie behind Vercel, and writing to the volume.
+The two-service layout (`RAILWAY_PRIVATE_DOMAIN`) was not used and is still untried. Still open:
 
-- That Railway accepts a variable the size of `JB_STATE_SEED_B64` (about 26 KB today). If it does not,
-  deploy without it and copy the files onto the volume (`railway volume files`), or send the new
-  facilitator address Sepolia ETH.
-- The shop and the API finding each other at `RAILWAY_PRIVATE_DOMAIN`. Both servers listen on every
-  interface, IPv6 included. If it fails, set `JB_SERVICE=all` on the API and drop the shop service.
-- File ownership on the mounted volume (the container runs as root).
-- Outbound gRPC to `grpc.testnet.concordium.com:20000` from Railway.
-- The build on Vercel with `apps/web` as the root directory, and the 300-second `maxDuration` on your plan.
-- The `Secure` cookie flag depends on the host sending `X-Forwarded-Proto: https`. Locally it was tested by
-  sending that header by hand.
+- A slow action (over 60 seconds) end to end through Vercel's 300-second `maxDuration` on the Hobby plan.
 - The address the wrong-passcode limit sees comes from `X-Forwarded-For`, which a visitor may be able to
   influence; the overall limit of 40 per 10 minutes does not depend on it.
 - The verified-adult proof needs Concordium's verifier service (`VERIFIER_SERVICE_URL`, default

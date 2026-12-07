@@ -9,3 +9,6 @@ dist
 .DS_Store
 .next-agent
 apps/web/tsconfig.tsbuildinfo
+.vercel
+.env*
+!.env.example
