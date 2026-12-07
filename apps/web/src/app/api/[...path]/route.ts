@@ -7,7 +7,7 @@ import { FAMILY_HEADER, apiBase } from '@/lib/server-api';
 import { SESSION_COOKIE, SIGN_IN_FIRST, gate, isPublicApi } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
-// For hosts that enforce a per-route limit (Vercel does; `next start` on Render does not).
+// For hosts that enforce a per-route limit (Vercel does; plain `next start` does not).
 export const maxDuration = 300;
 
 /** How long we wait for the API to start answering. Slow actions answer 202 and are polled, so this is generous. */

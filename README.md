@@ -80,7 +80,7 @@ JB_FAMILY_PASSCODE='a long phrase' JB_SESSION_SECRET=$(openssl rand -hex 32) pnp
 The passcode is one shared secret for a demo, not an account per person: everyone who has it can do
 everything a parent can. The real sign-in is the parent's own wallet. `/sign-out` ends a session.
 
-[docs/DEPLOY.md](docs/DEPLOY.md) has the Render Blueprint (`render.yaml`), the steps, and the risks of
+[docs/DEPLOY.md](docs/DEPLOY.md) has the steps for Vercel (web) and Railway (API and shop, from the `Dockerfile`), and the risks of
 hosting custodial testnet keys.
 
 ## Honest limits of this build

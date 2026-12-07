@@ -1,0 +1,14 @@
+**/node_modules
+.git
+.secrets
+.env
+.env.*
+!.env.example
+**/.next
+**/.next-agent
+**/dist
+*.log
+apps/web/src
+apps/web/public
+apps/web/design
+docs
