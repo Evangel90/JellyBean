@@ -1,6 +1,6 @@
 # Second chain: an Ethereum address that carries the agent's Concordium identity
 
-Status on 2 Dec 2026: **the identity link is live on Concordium testnet for both demo agents.**
+Status on 7 Dec 2026: **the identity link is live on Concordium testnet for both demo agents.**
 The payment on Ethereum Sepolia is built but has not settled once, because it needs test funds we do not have (see "The payment on Sepolia").
 
 ## What is proven on testnet
@@ -16,7 +16,7 @@ field and was not changed, so Concordium payments keep working.
 
 1645 was linked by the spike (`scripts/spike5-evm-link.ts`), 1628 by the API route
 (`POST /agents/1628/evm/link`), about 30 seconds end to end. Four Concordium transactions in total, all
-from the parent account. No Ethereum transaction was sent; neither address has any funds or history on Sepolia.
+from the parent account. Linking sends no Ethereum transaction.
 
 Read back from chain after linking:
 
@@ -95,8 +95,7 @@ authorisation, and the payer's public key is recoverable from that signature.
 
 ```ts
 import { publicKeyFromSignature } from '@jellybean/evm';
-// packages/guard/src/evm.ts. Not yet re-exported from the package: add `export * from './evm.ts'` to
-// packages/guard/src/index.ts (or an "./evm" entry in its package.json exports) before importing it by name.
+// packages/guard/src/evm.ts, re-exported from the package's index.
 import { checkEvmPayer } from '@jellybean/guard';
 
 // hash = EIP-712 digest of the transfer authorisation in the payment payload

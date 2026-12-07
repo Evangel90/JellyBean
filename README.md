@@ -85,9 +85,9 @@ hosting custodial testnet keys.
 
 ## Honest limits of this build
 
-- **Keys are custodial.** The API holds the parent, treasury and agent keys and signs for them. The pages say so. The live product has the parent sign in their own wallet.
-- **The 18+ proof is real, but no wallet made it.** Both demo agents carry an attestation backed by a zero-knowledge "over 18" proof that Concordium's verifier service checked and anchored. A script holding the test parent's keys made that proof (`infra/verifier/dev-prove.ts`); connecting the parent's own wallet is the remaining step. Testnet identities are issued without document checks.
-- **An Ethereum key is linked to each agent, but nothing is paid on Ethereum.** See [docs/SECOND-CHAIN.md](docs/SECOND-CHAIN.md).
+- **Keys are custodial in the demo family.** There the API holds the parent, treasury and agent keys and signs for them, and the pages say so. A real family signs in with the parent's Concordium wallet, which signs the parent's transactions; the server still holds the jar's and the agents' keys. That path was checked by a script playing the wallet, not yet with the browser extension ([docs/FAMILIES.md](docs/FAMILIES.md)).
+- **The 18+ proof is real, but no wallet made it.** Both demo agents carry an attestation backed by a zero-knowledge "over 18" proof that Concordium's verifier service checked and anchored. A script holding the test parent's keys made that proof (`infra/verifier/dev-prove.ts`). The onboarding page asks the parent's own wallet for the same proof, but nobody has completed it in the wallet yet. Testnet identities are issued without document checks.
+- **An Ethereum key is linked to each agent, and paying in USDC on Ethereum Sepolia is built, but no payment has settled.** The parent's rules are applied and refusals are recorded on that route; a sale stops for lack of test USDC. See [docs/SECOND-CHAIN.md](docs/SECOND-CHAIN.md).
 - **Test CCD, not a stablecoin.** Testnet stablecoins are issued by request.
 - **No database.** Family state lives in JSON files next to the dev keys.
 

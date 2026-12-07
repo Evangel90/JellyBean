@@ -6,7 +6,7 @@ What it takes to move JellyBean from the testnet build to real families on Conco
 
 - **How it works:** the parent proves "over 18" once with Concordium Verify & Access. Our verifier account then writes one record on chain (an attestation) that names the parent's account and the audit anchor of the proof. Each agent's `jb.adultProof` rule points to that record. A shop's guard follows the pointer and accepts it only if a verifier it trusts sent the record and the record names the agent's current owner. A parent cannot forge it by writing the rule themselves, copying another family's value, or keeping it after the agent changes hands.
 - **Built and running on testnet:** the attestation, the guard's check (`requireAdultProof`, `trustedVerifiers`), the badge page's "verified adult" using the same check, the API routes (`/proof/status`, `/proof/apply`), Concordium's verifier service in Docker (`infra/verifier`), and the request and verify routes for the real proof (`/proof/request`, `/proof/verify`).
-- **Not connected:** the parent's wallet. The request is created and anchored by the live verifier service, and a proof made from the parent account's credential has been checked against the chain, but no wallet is wired to the page and the full run through the service has not been made. `infra/verifier/README.md` lists exactly what has been run.
+- **Wired, not yet run by a person:** the parent's wallet. The onboarding page asks the Concordium browser wallet for the proof and posts it to `/proof/verify`. The demo agents' attestation rests on a real proof, checked and anchored by the verifier service, that a script holding the test parent's keys made (`infra/verifier/dev-prove.ts`). Nobody has yet completed the proof in the browser extension. `infra/verifier/README.md` lists what has been run.
 - **The proof is tied to the account.** We ask for a proof from the account's own credential, not from the identity alone. The proof names that credential, the chain says which account it belongs to, and we attest only if it is the parent's account. (The tutorial's default, an identity-only proof, names no account.) Still to confirm: that the Concordium ID wallet offers this kind of proof.
 - **Testing shortcut, to remove:** a development build can write an attestation with no proof. It is marked `dev-simulated` on chain and shown as "simulated" on every screen. Shops accept it only when `ALLOW_SIMULATED_PROOF` is not `0`; that is the default today so the demo can run. **Mainnet: set `ALLOW_SIMULATED_PROOF=0` on the API and every shop, set `REQUIRE_ADULT_PROOF=1`, and run with the dev signer off (which removes `/proof/dev-attest`).**
 - **Mainnet:** identities come from licensed identity providers, so "over 18" rests on a checked document; testnet identities are issued without checks. The verifier key moves to a key service, the service's anchor account is separated from the attestation account, and attestations get an expiry or a way to withdraw one (today a shop can only stop trusting a whole verifier).
@@ -20,8 +20,9 @@ What it takes to move JellyBean from the testnet build to real families on Conco
 
 ## 2. Keys: the parent signs, we don't
 
-- **Now:** the API holds the parent, treasury and agent keys (custodial, development only).
-- **Mainnet:** every rule change, pause, top-up and revoke is signed in the parent's wallet (Concordium Wallet for Web or mobile via WalletConnect). The agent's key lives in a managed key service with spending bounded by the account balance, and the roadmap moves it to a parent-held or threshold key.
+- **Now, a real family:** the parent signs in with their Concordium browser wallet, and every registry call (register, rule change, pause, revoke, attaching the proof) is handed to that wallet to sign and send. The server never has the parent's key. It still holds the family jar's key and the agents' keys. Checked on testnet by a script playing the wallet (`scripts/e2e-wallet-family.ts`); the real extension has not signed yet. See `docs/FAMILIES.md`.
+- **Now, the demo family:** the API holds the parent, treasury and agent keys (custodial, development only).
+- **Mainnet:** no demo custody; the parent's wallet is the only way in, on desktop or on mobile via WalletConnect, and the parent funds the jar from it. The agent's key lives in a managed key service with spending bounded by the account balance, and the roadmap moves it to a parent-held or threshold key.
 
 ## 3. Money: a regulated stablecoin
 
@@ -37,7 +38,7 @@ What it takes to move JellyBean from the testnet build to real families on Conco
 
 - Publish `@jellybean/guard` on npm with a hosted facilitator, so a shop adds one middleware call and an account.
 - Refusal reports are already signed by the shop's account and rate limited. Add an allow-list or a small stake for shops that report at volume.
-- Second chain: bind the agent's Ethereum key to the same registry identity (CIS-8) so a shop on an EVM chain applies the same rules. Not built yet; the registry supports it.
+- Second chain: each demo agent's Ethereum key is bound to its registry identity (CIS-8) on testnet, and the guard applies the same rules to a shop paid in USDC on Ethereum Sepolia. Refusals on that route run live and are recorded on Concordium; a payment has not settled yet, for lack of test funds. Before mainnet: a real price source for converting a USDC price to the parent's CCD limit, and a retry queue for the Concordium record that follows a payment. See `docs/SECOND-CHAIN.md`.
 
 ## 6. Data and children's privacy
 
@@ -59,8 +60,8 @@ What it takes to move JellyBean from the testnet build to real families on Conco
 
 ## Order of work
 
-1. Wallet signing and the 18+ proof (removes custody and makes the central claim true).
+1. Run wallet signing and the 18+ proof with the real wallet, then remove the demo family's custody (makes the central claim true).
 2. Postgres and the indexer.
 3. Stablecoin payments on testnet, then mainnet with a small pilot group.
 4. Guard on npm with the hosted facilitator.
-5. Second chain.
+5. Second chain: settle payments, add the price source and the retry queue.
