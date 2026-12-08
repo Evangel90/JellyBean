@@ -548,6 +548,39 @@ export function allowanceRoutes() {
     };
   };
 
+  /**
+   * Sends money from the family jar to the parent's own wallet. Only for a family that signed in with
+   * a wallet: the demo family's "parent" is a server account, and its sandboxes are simulated.
+   * Body: `{ all: true }` for everything the jar can send after the network fee, or
+   * `{ amountMicroCcd: "<digits>" }`. The jar pays the fee out of what it holds, so the most it can
+   * send is its balance less the fee (with a margin).
+   */
+  let withdrawing = false;
+  router.post('/treasury/withdraw', async (req, res) => {
+    const body = (req.body ?? {}) as { all?: unknown; amountMicroCcd?: unknown };
+    const all = body.all === true;
+    if (!all && (typeof body.amountMicroCcd !== 'string' || !/^\d{1,15}$/.test(body.amountMicroCcd))) return void res.status(400).json({ error: 'invalid_request' });
+    if (currentFamily().demo) return void res.status(403).json({ error: 'demo_family_cannot_withdraw' });
+    if (withdrawing || running) return void res.status(409).json({ error: 'busy', message: 'A payment from the family jar is already on its way. Try again in a minute.' });
+    withdrawing = true;
+    try {
+      const [balance, fee] = await Promise.all([chainBalance(treasury.address), transferFee()]);
+      const max = balance - (fee * 11n) / 10n;
+      if (max <= 0n) return void res.status(409).json({ error: 'jar_too_low', balanceMicroCcd: balance.toString() });
+      const amount = all ? max : BigInt(body.amountMicroCcd as string);
+      if (amount <= 0n) return void res.status(400).json({ error: 'invalid_request' });
+      if (amount > max) return void res.status(409).json({ error: 'amount_too_high', maxMicroCcd: max.toString() });
+      const memo: JellyMemo = { v: 1, t: 'withdraw', a: '0' };
+      const transaction = await asTreasury(() => withNonceRetry(() => transferWithMemo(treasury, parent.address, amount, memo)));
+      clearCache();
+      res.json({ transaction, explorerUrl: explorerTx(transaction), amountMicroCcd: amount.toString(), to: parent.address });
+    } catch (err) {
+      fail(res, err);
+    } finally {
+      withdrawing = false;
+    }
+  });
+
   router.post('/treasury/payout', (_req, res) => {
     if (!canSign()) return void res.status(403).json({ error: 'sign_in_your_wallet' });
     try {

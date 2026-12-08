@@ -8,6 +8,7 @@ import { Amount, Banner, CopyButton, ExplorerLink } from '@/components/Bits';
 import { ParentShell } from '@/components/ParentShell';
 import { AddressQr } from '@/components/treasury/AddressQr';
 import { FundFromWallet } from '@/components/treasury/FundFromWallet';
+import { WithdrawToWallet } from '@/components/treasury/WithdrawToWallet';
 import { MAX_WEEKLY_MICRO, errorText, payoutDay, payoutDayLong, payoutHour, payoutReason, putApi, runJob, toMicro } from '@/components/treasury/api';
 import { signerOf, useFamily } from '@/lib/familyme';
 import { ccd, clock, shortHash, useApi } from '@/lib/live';
@@ -357,6 +358,13 @@ export default function Treasury() {
               <p className="t-xs t-3">This is the demo family’s jar. With your own family you add funds from your wallet on this page.</p>
             </section>
           )}
+          {ownWallet && parentAddress ? (
+            <section className="card col" style={{ gap: 12 }}>
+              <h2 className="t-label">Take money out</h2>
+              <p className="t-sm t-2">Send CCD from the family jar back to your own wallet ({shortHash(parentAddress)}).</p>
+              <WithdrawToWallet balanceMicroCcd={data.balanceMicroCcd} onDone={reload} />
+            </section>
+          ) : null}
         </aside>
       </div>
     </ParentShell>

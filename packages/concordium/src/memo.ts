@@ -2,7 +2,7 @@
 import { Buffer } from 'node:buffer';
 import { DataBlob } from '@concordium/web-sdk';
 
-export type MemoType = 'buy' | 'earn' | 'allowance' | 'goal' | 'refused';
+export type MemoType = 'buy' | 'earn' | 'allowance' | 'goal' | 'refused' | 'withdraw';
 
 export interface JellyMemo {
   v: 1;

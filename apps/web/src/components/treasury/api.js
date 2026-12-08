@@ -9,12 +9,13 @@ async function send(method, path, body) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw Object.assign(new Error(json?.error ?? `HTTP ${res.status}`), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(json?.error ?? `HTTP ${res.status}`), { status: res.status, body: json });
   return json;
 }
 
 export const getApi = (path) => send('GET', path);
 export const putApi = (path, body) => send('PUT', path, body);
+export const postApi = (path, body) => send('POST', path, body);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
