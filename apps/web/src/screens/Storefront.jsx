@@ -25,7 +25,7 @@ export default function Storefront() {
         {' · test network'}
       </div>
       <header className="kp-head">
-        <Link href="/store" className="kp-logo">
+        <Link href="/" className="kp-logo">
           {'Kite '}<span style={{ color: RUST }}>&amp;</span>{' Pebble'}
         </Link>
         <span style={{ marginLeft: 'auto', font: "700 12px/1 'Work Sans', sans-serif", letterSpacing: '.08em', textTransform: 'uppercase', border: '1px dashed var(--kp-edge)', padding: '4px 6px', borderRadius: 4, color: SOFT }}>Testnet</span>

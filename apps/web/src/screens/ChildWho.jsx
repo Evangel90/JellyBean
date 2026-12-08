@@ -153,7 +153,7 @@ export default function ChildWho({ next = null, current = null, wantsParent = fa
   return (
     <div className="jb child kid kw" data-theme={theme}>
       <style>{CSS}</style>
-      <header className="kw-top"><Logo href="/kid/who" /><ThemeToggle /></header>
+      <header className="kw-top"><Logo href="/" /><ThemeToggle /></header>
 
       <main className="kw-main" id="main">
         {picked?.pinSet ? (

@@ -42,7 +42,7 @@ function Frame({ children }) {
   return (
     <div className="kp" data-theme={theme}>
       <header className="kp-head">
-        <Link href="/store" className="kp-logo">
+        <Link href="/" className="kp-logo">
           {'Kite '}<span style={{ color: RUST }}>&amp;</span>{' Pebble'}
         </Link>
         <Link href="/store" className="kp-link" style={{ marginLeft: 'auto' }}>← All things</Link>

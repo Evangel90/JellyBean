@@ -36,7 +36,7 @@ export function ParentShell({ current, title, back, crumbs = [], children }) {
       <a className="skip" href="#main">Skip to content</a>
       <div className="shell">
         <aside className="side" aria-label="Main">
-          <Logo href="/parent" style={{ padding: '4px 12px 22px' }} />
+          <Logo href="/" style={{ padding: '4px 12px 22px' }} />
           {NAV.map(([key, href, icon, label]) => (
             <Link key={key} className="nav" href={href} title={label} aria-current={key === current ? 'page' : undefined}>
               <span className={`ic ${icon}`} aria-hidden="true"></span>
