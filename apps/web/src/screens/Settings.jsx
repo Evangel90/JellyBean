@@ -135,7 +135,7 @@ export default function Settings() {
             <h2 className="t-h4">Sign out</h2>
             <p className="t-sm t-2">Ends this session on this device. To come back, connect your wallet again or open the demo.</p>
             {/* A plain link on purpose: the sign-out route must not be prefetched. */}
-            <a className="btn btn-secondary btn-sm" href="/sign-out" style={{ alignSelf: 'flex-start' }}>Sign out</a>
+            <a className="btn btn-danger-outline btn-sm" href="/sign-out" style={{ alignSelf: 'flex-start' }}>Sign out</a>
           </section>
         </aside>
       </div>

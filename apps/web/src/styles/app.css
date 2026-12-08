@@ -55,7 +55,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .jb .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .jb .who{min-width:0}
 .jb .who .pill{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.jb .who-out{display:inline-flex;align-items:center;min-height:44px;padding-inline:6px;font-weight:600;white-space:nowrap}
+.jb .who-out{color:var(--neg);display:inline-flex;align-items:center;min-height:44px;padding-inline:6px;font-weight:600;white-space:nowrap}
 .jb .wallet-panel{position:fixed;right:16px;bottom:16px;z-index:40;width:min(400px,calc(100vw - 32px));box-shadow:var(--shadow-2);border:1px solid var(--border-strong);background-color:var(--surface);overflow-wrap:anywhere}
 .jb .wallet-panel.info{background-image:linear-gradient(var(--info-soft),var(--info-soft))}
 .jb .wallet-panel.warn{background-image:linear-gradient(var(--warn-soft),var(--warn-soft))}
