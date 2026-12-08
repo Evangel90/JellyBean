@@ -18,6 +18,7 @@ const pillButton = { minHeight: 44, padding: '0 18px', borderRadius: 999, border
 
 // Errors that happen before any payment is made, in the shop's words.
 const BEFORE_PAYMENT = {
+  child_mode: 'This device is in child mode, so it can only pay with that child’s own agent. Use the agent number filled in, or leave child mode first.',
   not_found: 'There is no agent with that number. Check it and try again.',
   invalid_token_id: 'That doesn’t look like an agent number. It should be digits only.',
   invalid_request: 'That request could not be read. Please try again.',
@@ -68,7 +69,12 @@ export default function StoreProduct({ itemId = '', agentId = '' }) {
     // Asked first, so a visitor who is not signed in never makes a call the API would refuse.
     fetch('/sign-in/who')
       .then((res) => (res.ok ? res.json() : null))
-      .then((who) => (who?.signedIn && !who.demo ? fetch('/api/children').then((res) => (res.ok ? res.json() : null)) : null))
+      .then((who) => {
+        // A child's device can only pay with that child's own agent.
+        if (who?.kid && live) setAgentInput(who.kid);
+        return who;
+      })
+      .then((who) => (who?.signedIn && !who.demo && !who.kid ? fetch('/api/children').then((res) => (res.ok ? res.json() : null)) : null))
       .then((body) => {
         const mine = body?.children?.map((child) => child.tokenId);
         if (live && mine) setAgentInput((typed) => (typed === '1628' ? mine[0] ?? '' : typed));
