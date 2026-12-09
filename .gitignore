@@ -12,3 +12,19 @@ apps/web/tsconfig.tsbuildinfo
 .vercel
 .env*
 !.env.example
+
+# Internal working files, kept locally
+PLAN.md
+docs/AGENT-BRIEF.md
+docs/DEMO.md
+docs/DEMO-VIDEO.md
+apps/web/AGENTS.md
+apps/web/design/
+tools/
+
+# Demo recordings and slide exports (linked from the README instead)
+*.mp4
+*.mov
+*.srt
+*.pptx
+*.key
