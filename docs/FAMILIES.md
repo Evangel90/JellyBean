@@ -10,7 +10,7 @@ JellyBean runs many families on one server. Two kinds exist.
 | Parent's transactions | Signed by the server | Handed to the wallet, which signs and sends them |
 | Family jar | The `treasury` account | An account the server creates for the family at first sign-in (`jar-<address>`) |
 | State files | `.secrets/` | `.secrets/families/<parent address>/` |
-| Agent keys | Held by the server | Held by the server (an agent has to pay on its own) |
+| Agent keys | Held by the server | Held by the server today; on mainnet created on the child's paired device and bound by the parent's wallet |
 
 ## How a request finds its family
 
@@ -74,7 +74,5 @@ The family shop's catalogue and its paid route are called without a session (by 
 ## Not done
 
 - Email sign-up for parents without a wallet.
-- The real browser extension has not signed anything yet: sign-in, a registry call and the 18+ proof all need a person with the wallet installed.
 - Requests waiting for a wallet are kept in memory. A restart fails the job in progress; trying again works.
-- The 18+ proof made by a wallet has not been run end to end by a person (see `infra/verifier/README.md`).
 - State is still JSON files, now one folder per family. Postgres is the next step.

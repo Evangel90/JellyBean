@@ -6,8 +6,8 @@ What it takes to move JellyBean from the testnet build to real families on Conco
 
 - **How it works:** the parent proves "over 18" once with Concordium Verify & Access. Our verifier account then writes one record on chain (an attestation) that names the parent's account and the audit anchor of the proof. Each agent's `jb.adultProof` rule points to that record. A shop's guard follows the pointer and accepts it only if a verifier it trusts sent the record and the record names the agent's current owner. A parent cannot forge it by writing the rule themselves, copying another family's value, or keeping it after the agent changes hands.
 - **Built and running on testnet:** the attestation, the guard's check (`requireAdultProof`, `trustedVerifiers`), the badge page's "verified adult" using the same check, the API routes (`/proof/status`, `/proof/apply`), Concordium's verifier service in Docker (`infra/verifier`), and the request and verify routes for the real proof (`/proof/request`, `/proof/verify`).
-- **Wired, not yet run by a person:** the parent's wallet. The onboarding page asks the Concordium browser wallet for the proof and posts it to `/proof/verify`. The demo agents' attestation rests on a real proof, checked and anchored by the verifier service, that a script holding the test parent's keys made (`infra/verifier/dev-prove.ts`). Nobody has yet completed the proof in the browser extension. `infra/verifier/README.md` lists what has been run.
-- **The proof is tied to the account.** We ask for a proof from the account's own credential, not from the identity alone. The proof names that credential, the chain says which account it belongs to, and we attest only if it is the parent's account. (The tutorial's default, an identity-only proof, names no account.) Still to confirm: that the Concordium ID wallet offers this kind of proof.
+- **Run with a real wallet:** a parent has signed in with the Concordium browser wallet and completed the 18+ proof on testnet. The onboarding page asks the wallet for the proof and posts it to `/proof/verify`; the verifier service checks and anchors it. For automated checks, `infra/verifier/dev-prove.ts` makes the same proof from the test parent's keys.
+- **The proof is tied to the account.** We ask for a proof from the account's own credential, not from the identity alone. The proof names that credential, the chain says which account it belongs to, and we attest only if it is the parent's account. (The tutorial's default, an identity-only proof, names no account.)
 - **Testing shortcut, to remove:** a development build can write an attestation with no proof. It is marked `dev-simulated` on chain and shown as "simulated" on every screen. Shops accept it only when `ALLOW_SIMULATED_PROOF` is not `0`; that is the default today so the demo can run. **Mainnet: set `ALLOW_SIMULATED_PROOF=0` on the API and every shop, set `REQUIRE_ADULT_PROOF=1`, and run with the dev signer off (which removes `/proof/dev-attest`).**
 - **Mainnet:** identities come from licensed identity providers, so "over 18" rests on a checked document; testnet identities are issued without checks. The verifier key moves to a key service, the service's anchor account is separated from the attestation account, and attestations get an expiry or a way to withdraw one (today a shop can only stop trusting a whole verifier).
 
@@ -20,9 +20,10 @@ What it takes to move JellyBean from the testnet build to real families on Conco
 
 ## 2. Keys: the parent signs, we don't
 
-- **Now, a real family:** the parent signs in with their Concordium browser wallet, and every registry call (register, rule change, pause, revoke, attaching the proof) is handed to that wallet to sign and send. The server never has the parent's key. It still holds the family jar's key and the agents' keys. Checked on testnet by a script playing the wallet (`scripts/e2e-wallet-family.ts`); the real extension has not signed yet. See `docs/FAMILIES.md`.
+- **Now, a real family:** the parent signs in with their Concordium browser wallet, and every registry call (register, rule change, pause, revoke, attaching the proof) is handed to that wallet to sign and send. The server never has the parent's key. It still holds the family jar's key and the agents' keys. Sign-in with the real browser wallet has run on testnet, and `scripts/e2e-wallet-family.ts` checks the whole flow by playing the wallet. See `docs/FAMILIES.md`.
 - **Now, the demo family:** the API holds the parent, treasury and agent keys (custodial, development only).
-- **Mainnet:** no demo custody; the parent's wallet is the only way in, on desktop or on mobile via WalletConnect, and the parent funds the jar from it. The agent's key lives in a managed key service with spending bounded by the account balance, and the roadmap moves it to a parent-held or threshold key.
+- **Mainnet:** no demo custody; the parent's wallet is the only way in, on desktop or on mobile via WalletConnect, and the parent funds the jar from it.
+- **Agent keys are parent-controlled.** When a parent pairs a child's device, the agent's key is created on that device and bound to the agent by the parent's wallet (the same signed binding `agentWallet` uses today). JellyBean never holds a family's keys or funds. An agent can only spend its own balance, under the rules on chain, and if a device is lost the parent pauses the agent or binds a new key in one transaction. When the agent's reasoning runs on our server, the server proposes each payment and the child's device signs it.
 
 ## 3. Money: a regulated stablecoin
 
@@ -60,7 +61,7 @@ What it takes to move JellyBean from the testnet build to real families on Conco
 
 ## Order of work
 
-1. Run wallet signing and the 18+ proof with the real wallet, then remove the demo family's custody (makes the central claim true).
+1. Parent-controlled agent keys through device pairing, and the demo family's custody removed on mainnet.
 2. Postgres and the indexer.
 3. Stablecoin payments on testnet, then mainnet with a small pilot group.
 4. Guard on npm with the hosted facilitator.

@@ -133,16 +133,14 @@ Run against the live service (0.3.1, testnet, 2 Dec 2026):
   request id again answered 410 `request_expired`.
 - The attestation write, the rule on agents, and the guard's check: run with the simulated attestation.
 
-Not run (each would have cost transactions that were not budgeted):
+Run since:
 
-- `POST /proof/verify` with an unaltered presentation, i.e. the success answer of the service and the real
-  attestation that follows. The pieces on either side of it are tested; the join is not.
-  `pnpm exec tsx infra/verifier/dev-prove.ts --submit` runs exactly this with the dev keys (two transactions from
-  the verifier account, about 10 CCD; it held 10.1 CCD when this was written, so top it up first).
-- Anything with a real wallet: the WalletConnect session, the wallet's own presentation (it may wrap it as
-  `verifiablePresentationJson`, which the API unwraps as the tutorial does), and whether the Concordium ID wallet
-  offers an account-based proof when asked for `accountCredential` only. If it does not, step 4 above fails and
-  nothing is attested; see "If the wallet cannot make an account-based proof".
+- `POST /proof/verify` with an unaltered presentation from `dev-prove.ts --submit`: the service accepted it and
+  anchored it, and the verifier wrote the real attestation the demo agents carry.
+- The real Concordium browser wallet: a parent signed in and completed the 18+ proof on testnet.
+
+`pnpm exec tsx infra/verifier/dev-prove.ts --submit` repeats the scripted path with the dev keys (two
+transactions from the verifier account, about 10 CCD, so check its balance first).
 
 ## dev-prove.ts: the wallet's part, with the dev keys
 
@@ -156,9 +154,9 @@ API_URL=http://localhost:4020 pnpm exec tsx infra/verifier/dev-prove.ts --submit
 ```
 
 An attestation made this way carries a real audit anchor and no `dev-simulated` marker, because a real proof was
-checked. Say plainly in the demo that the wallet was a script.
+checked.
 
-## What the wallet step still needs (web)
+## How the wallet step is wired (web)
 
 1. Add `@concordium/verification-web-ui` and a WalletConnect project id (`NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`).
 2. On `session_approved` (it gives the session `topic`): `POST /api/proof/request {connectionId: topic}`, then
